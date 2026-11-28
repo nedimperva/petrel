@@ -41,6 +41,8 @@ export default function Sidebar(p: {
   noteId: number | null;
   onNote(id: number): void;
   here: Place;
+  /** A list (a collection, the inbox, the tasks) is open beside the page: that list is where you are. */
+  listOpen?: boolean;
   docked: boolean;
   root: string;
   onNew(): void;
@@ -81,6 +83,9 @@ export default function Sidebar(p: {
     (data()?.folders ?? []).filter((f) => f.path === path || (path !== "" && f.path.startsWith(`${path}/`))).reduce((a, f) => a + f.count, 0);
   const copyTops = () => tops().filter((f) => toCopy(f.path, faces()));
   const pageTops = () => tops().filter((f) => !toCopy(f.path, faces()));
+  // One lit row: the list you are in; with no list open, a pinned note you opened from here, else its collection.
+  const pinHere = () => !p.listOpen && !!data()?.pins.some((n) => n.id === p.noteId);
+  const lit = (place: Place) => p.here === place && !pinHere();
   const open = (folder: string) => p.here === `c:${folder}` || (p.here?.startsWith(`c:${folder}/`) ?? false);
 
   async function rename(folder: string, name: string) {
@@ -162,7 +167,7 @@ export default function Sidebar(p: {
         <button
           type="button"
           class="side-row"
-          classList={{ on: p.here === `c:${f.path}`, child }}
+          classList={{ on: lit(`c:${f.path}`), child }}
           onClick={pick(() => p.onCollection(f.path))}
           onDblClick={() => setRenaming(f.path)}
           onKeyDown={(e) => e.key === "F2" && (e.preventDefault(), setRenaming(f.path))}
@@ -212,7 +217,7 @@ export default function Sidebar(p: {
       </button>
 
       <div class="side-group">
-        <button type="button" class="side-row" classList={{ on: p.here === "today" }} onClick={pick(p.onToday)}>
+        <button type="button" class="side-row" classList={{ on: lit("today") }} onClick={pick(p.onToday)}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
             <rect x="4" y="5" width="16" height="15" rx="2" />
             <path d="M8 3v4M16 3v4M4 10h16" />
@@ -220,14 +225,14 @@ export default function Sidebar(p: {
           <span class="side-name">Today</span>
           <span class="side-count">{now()}</span>
         </button>
-        <button type="button" class="side-row" classList={{ on: p.here === "inbox" }} onClick={pick(p.onInbox)}>
+        <button type="button" class="side-row" classList={{ on: lit("inbox") }} onClick={pick(p.onInbox)}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z" />
           </svg>
           <span class="side-name">Inbox</span>
           <span class="side-count" classList={{ keep: !!data()?.inbox }}>{data()?.inbox || ""}</span>
         </button>
-        <button type="button" class="side-row" classList={{ on: p.here === "tasks" }} onClick={pick(p.onTasks)}>
+        <button type="button" class="side-row" classList={{ on: lit("tasks") }} onClick={pick(p.onTasks)}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="4" y="4" width="16" height="16" rx="3" />
             <path d="M8 12l3 3 5-6" />
@@ -239,7 +244,7 @@ export default function Sidebar(p: {
           <div class="side-pins" aria-label="Pinned">
             <For each={data()?.pins}>
               {(n) => (
-                <button type="button" class="side-row side-pin" classList={{ on: p.noteId === n.id }} onClick={pick(() => p.onNote(n.id))} title={`${n.title}, pinned. Unpin with p in the library or from Ctrl K.`}>
+                <button type="button" class="side-row side-pin" classList={{ on: p.noteId === n.id && pinHere(), open: p.noteId === n.id && !pinHere() }} onClick={pick(() => p.onNote(n.id))} title={`${n.title}, pinned. Unpin with p in the library or from Ctrl K.`}>
                   <span class="side-slot pin-mark" aria-hidden="true" />
                   <span class="side-name">{n.title || "Untitled"}</span>
                 </button>

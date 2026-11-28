@@ -373,8 +373,6 @@ export interface Api {
   recordCopy(id: number, app?: string | null): Promise<number>;
   copyCounts(): Promise<Record<string, number>>;
   copyCountsIn(app: string): Promise<Record<string, number>>;
-  /** The app in front when the picker opened, and what was selected there. Once per picker. */
-  pickerContext(): Promise<CaptureContext>;
   readClipboard(): Promise<string>;
   openTasks(): Promise<OpenTask[]>;
   tickTask(id: number, line: number, text: string): Promise<UndoToken>;
@@ -531,7 +529,6 @@ async function tauriApi(): Promise<Api> {
     recordCopy: (id, app) => invoke("record_copy", { id, app: app ?? null }),
     copyCounts: () => invoke("copy_counts"),
     copyCountsIn: (app) => invoke("copy_counts_in", { app }),
-    pickerContext: () => invoke("picker_context"),
     readClipboard: () => invoke("read_clipboard"),
     openTasks: () => invoke("open_tasks"),
     tickTask: (id, line, text) => invoke("tick_task", { id, line, text }),

@@ -15,15 +15,9 @@
 }
 .day-heading-row {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: baseline;
   gap: var(--s-3);
-}
-.day-heading-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  margin-bottom: 4px;
 }
 .day-title {
   margin: 0;
@@ -45,10 +39,6 @@
   gap: 4px;
   padding-top: 2px;
   color: var(--muted);
-}
-.day-new-entry {
-  margin-right: 4px;
-  color: var(--ink-2);
 }
 
 /* ---- simple calendar chooser in the right margin ------------------------------------------------------------ */
@@ -348,29 +338,14 @@
   text-decoration: underline;
 }
 
-.day-inbox-card {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: var(--r-md);
-  background: var(--sunk);
-  border: 1px solid var(--line);
+.day-inbox-line {
+  padding: 2px 0;
+  color: var(--accent-ink);
   font-size: var(--t-sm);
-  color: var(--ink-2);
   text-align: left;
-  transition: background var(--d-fast) var(--ease), border-color var(--d-fast) var(--ease);
 }
-.day-inbox-card:hover {
-  background: var(--hover);
-  border-color: var(--line-strong);
-  color: var(--ink);
-}
-.day-inbox-card b {
-  color: var(--ink);
-  font-weight: 600;
+.day-inbox-line:hover {
+  text-decoration: underline;
 }
 
 /* First steps on the empty page: a quiet list, not a dialog. */

@@ -39,12 +39,10 @@ pub struct AppState {
     pub hotkey: Mutex<desktop::Hotkey>,
     /// The quick picker's hotkey.
     pub picker_hotkey: Mutex<desktop::Hotkey>,
-    /// What was selected when the capture key was pressed, on its way to the capture window.
+    /// The window in front when a Quick Bar key was pressed, and its selection, on its way to the Quick Bar.
     pub capture_context: Mutex<Option<context::Pending>>,
     /// The Linux primary selection the last capture saw, so an old selection is not brought in twice.
     pub last_primary: Mutex<Option<String>>,
-    /// The app in front (and its selection) when the picker was opened: copies count per app, `{{selection}}`.
-    pub picker_context: Mutex<Option<context::Pending>>,
     /// The live folder (`watch.rs`); replaced when the folder changes.
     pub watcher: Mutex<Option<watch::Watcher>>,
 }
@@ -165,7 +163,6 @@ fn run_cli() -> Option<i32> {
 /// Opens the unified Quick Bar in capture mode, or switches/focuses it if already open.
 pub fn open_capture(app: &tauri::AppHandle) {
     remember_context(app);
-    remember_picker_context(app);
     match warm::open(app, "quickbar", "capture") {
         warm::Open::Focus(w) => {
             let _ = w.show();
@@ -179,7 +176,6 @@ pub fn open_capture(app: &tauri::AppHandle) {
 
 /// Opens the unified Quick Bar in copy mode, or switches/focuses it if already open.
 pub fn open_picker(app: &tauri::AppHandle) {
-    remember_picker_context(app);
     remember_context(app);
     match warm::open(app, "quickbar", "copy") {
         warm::Open::Focus(w) => {
@@ -224,30 +220,10 @@ fn prewarm(app: &tauri::AppHandle) {
     });
 }
 
-/// Starts reading what was selected in the window in front, unless Settings turned it off. It must run before the
-/// capture window is made: once that window has the focus the other app's selection is out of reach.
+/// Starts reading the window in front, once per hotkey, for both tabs of the Quick Bar: its app and title always
+/// (the picker ranks by app), its selection unless Settings turned that off. It must run before the Quick Bar
+/// takes the focus: after that the other app's selection is out of reach.
 fn remember_context(app: &tauri::AppHandle) {
-    let Some(state) = app.try_state::<AppState>() else { return };
-    let on = state
-        .store
-        .lock()
-        .ok()
-        .and_then(|s| s.setting("ui.capture_selection").ok().flatten())
-        .is_none_or(|v| v != "0");
-    let rx = if on {
-        let last = state.last_primary.lock().ok().and_then(|l| l.clone());
-        Some(context::start(last))
-    } else {
-        None
-    };
-    if let Ok(mut slot) = state.capture_context.lock() {
-        *slot = rx;
-    };
-}
-
-/// The app in front when the picker is called, read before the picker takes the focus; its selection too
-/// (for `{{selection}}`) unless Settings turned that off.
-fn remember_picker_context(app: &tauri::AppHandle) {
     let Some(state) = app.try_state::<AppState>() else { return };
     let selection = state
         .store
@@ -257,7 +233,7 @@ fn remember_picker_context(app: &tauri::AppHandle) {
         .is_none_or(|v| v != "0");
     let last = state.last_primary.lock().ok().and_then(|l| l.clone());
     let rx = if selection { context::start(last) } else { context::start_app_only() };
-    if let Ok(mut slot) = state.picker_context.lock() {
+    if let Ok(mut slot) = state.capture_context.lock() {
         *slot = Some(rx);
     };
 }
@@ -386,7 +362,6 @@ fn main() {
                 picker_hotkey: Mutex::new(desktop::Hotkey::default()),
                 capture_context: Mutex::new(None),
                 last_primary: Mutex::new(None),
-                picker_context: Mutex::new(None),
                 watcher: Mutex::new(None),
             });
             app.manage(warm::State::default());
@@ -523,7 +498,6 @@ fn main() {
             notes::trash_folder,
             notes::reveal_folder,
             notes::settle_conflict,
-            commands::picker_context,
             commands::read_clipboard,
             notes::link_targets,
             notes::resolve_link,

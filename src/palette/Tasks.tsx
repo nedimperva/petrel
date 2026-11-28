@@ -16,7 +16,8 @@ export default function Tasks(p: {
   rev?: number;
   /** Currently open note id, highlighted in the task list. */
   activeNoteId?: number | null;
-  onSelect(noteId: number): void;
+  /** `text`: the task, so the page can show its line. */
+  onSelect(noteId: number, text?: string): void;
   onTicked(noteId: number): void;
   onClose?: () => void;
 }) {
@@ -29,8 +30,10 @@ export default function Tasks(p: {
     try {
       const list = await (await api()).openTasks();
       setTasks(list);
-      // Select the first task's note automatically if no note is open yet
-      if (!p.activeNoteId && list.length) p.onSelect(list[0].noteId);
+      // The page beside shows a task's note: the open one if it has tasks, else the first task's.
+      const mine = list.findIndex((t) => t.noteId === p.activeNoteId);
+      if (mine >= 0) setI(mine);
+      else if (list.length) (setI(0), p.onSelect(list[0].noteId, list[0].text));
     } catch (e) {
       setTasks([]);
       say(errText(e), { error: true });
@@ -87,7 +90,7 @@ export default function Tasks(p: {
         e.preventDefault();
         input.blur();
         const t = shown()[0];
-        if (t) (setI(0), p.onSelect(t.noteId));
+        if (t) (setI(0), p.onSelect(t.noteId, t.text));
       } else if (e.target === input && e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -102,12 +105,12 @@ export default function Tasks(p: {
       if (!n) return;
       const next = (i() + 1) % n;
       setI(next);
-      p.onSelect(shown()[next].noteId);
+      p.onSelect(shown()[next].noteId, shown()[next].text);
     } else if (e.key === "ArrowUp" || e.key === "k") {
       if (!n) return;
       const next = (i() + n - 1) % n;
       setI(next);
-      p.onSelect(shown()[next].noteId);
+      p.onSelect(shown()[next].noteId, shown()[next].text);
     } else if (e.key === "x") {
       void tick(shown()[i()]);
     } else if (e.key === "/") {
@@ -154,8 +157,8 @@ export default function Tasks(p: {
                 {(r) => (
                   <div
                     class="ws-task-row"
-                    classList={{ on: r.k === i() || p.activeNoteId === r.t.noteId }}
-                    onClick={() => (setI(r.k), p.onSelect(r.t.noteId))}
+                    classList={{ on: r.k === i() }}
+                    onClick={() => (setI(r.k), p.onSelect(r.t.noteId, r.t.text))}
                   >
                     <button
                       type="button"

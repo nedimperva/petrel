@@ -1,14 +1,12 @@
-// The unified Global Quick Bar (`petrel --capture` or `petrel --picker`): ONE frameless floating bar with zero
-// sub-modals and zero screen swaps.
+// The Quick Bar (`petrel --capture` or `petrel --picker`): one frameless window with two tabs.
 //
-// - Copy mode (Super+V / Ctrl+Shift+Space): search prompts, snippets or pages on the left; preview AND edit
-//   `{{blanks}}` directly inline on the right (no FillBlanks screen swap!). Enter copies & closes, Ctrl+Enter
-//   pastes into the front app, Alt ←/→ switches versions, Ctrl+J runs the prompt on the front app's selection
-//   inline, Ctrl+O opens in main Petrel.
-// - Capture mode (Super+N / Ctrl+Alt+Space): write immediately with auto-quote card, Keep Going fold, `@topic` /
-//   `@today` / `@fri` / `@Note` routing, 1-click inline destination chips in the footer (no Destination modal!),
-//   and a quiet Scratch pad toggle (`.scratch/1.md`, while Ctrl 1..5 still reaches all 5 scratch pages).
-// - Ctrl+Tab (or clicking the Copy / Capture pill) switches mode cleanly in place.
+// - Copy: only the things to copy (prompts, snippets, any collection marked to copy), grouped under their
+//   collection. A click picks a row; Enter, a double click or Copy copies. `{{blanks}}` are filled in place on
+//   the right, Ctrl Enter pastes into the app in front, Alt ←/→ switches versions, Ctrl J runs a prompt on the
+//   selection, Ctrl O opens the card in Petrel. Pages are not here: they are notes, found with Ctrl K.
+// - Capture: write at once, with the selection as a quote card, `@` routing, the places in the foot, and five
+//   scratch pages on Ctrl 1–5.
+// - Ctrl Tab, or a click on the tab, switches in place; what was typed in Capture stays.
 
 import { autocompletion, startCompletion, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from "@codemirror/state";
@@ -37,7 +35,6 @@ import { kindOf } from "./library/Card";
 import { toCopy, topOf } from "./library/faces";
 import Mark, { faces, hueClass, loadFaces } from "./library/Mark";
 import { blankNames, codePreview, highlightParts, subOf } from "./library/preview";
-import ReadNote from "./library/ReadNote";
 import { completionTheme } from "./notes/links";
 import { createNoteSaver, type SaveState } from "./notes/saver";
 import { fold } from "./palette/match";
@@ -60,12 +57,15 @@ const earlierEnd = StateField.define<number>({
   },
 });
 const quoteLine = Decoration.line({ class: "cap-quote-line" });
+const hidden = Decoration.replace({});
+/** The selection at the top reads as a card: its lines on a wash, without the Markdown `>` marks. */
 const quoteCard = EditorView.decorations.compute(["doc"], (s) => {
   const b = new RangeSetBuilder<Decoration>();
   for (let n = 1; n <= s.doc.lines; n++) {
     const line = s.doc.line(n);
     if (!line.text.startsWith(">")) break;
     b.add(line.from, line.from, quoteLine);
+    b.add(line.from, line.from + (line.text.startsWith("> ") ? 2 : 1), hidden);
   }
   return b.finish();
 });
@@ -132,7 +132,6 @@ export default function QuickBar() {
   let listEl: HTMLDivElement | undefined;
   let peekEl: HTMLDivElement | undefined;
   const [q, setQ] = createSignal("");
-  const [scope, setScope] = createSignal<string>("all");
   const [i, setI] = createSignal(0);
   const [vi, setVi] = createSignal(0);
   const [here, setHere] = createSignal<Record<string, number>>({});
@@ -155,23 +154,15 @@ export default function QuickBar() {
     text.trim() ? new Set((await (await api()).searchNotes(text, 80).catch(() => [])).map((n) => n.id)) : new Set<number>(),
   );
 
-  const copyScopes = createMemo(() => {
+  /** Only things to copy: a page is a note, and notes are found with Ctrl K, not pasted from here. */
+  const copyable = createMemo(() => (data()?.all ?? []).filter((n) => toCopy(n.folder, faces())));
+  /** Collections, most used first: the order of the headings when nothing is typed. */
+  const groupOrder = createMemo(() => {
     const d = data();
-    if (!d) return [] as string[];
     const seen = new Map<string, number>();
-    for (const n of d.all) {
-      const top = topOf(n.folder);
-      if (top && toCopy(n.folder, faces())) seen.set(top, (seen.get(top) ?? 0) + (d.counts[n.path] ?? 0) + 1);
-    }
+    for (const n of copyable()) seen.set(topOf(n.folder), (seen.get(topOf(n.folder)) ?? 0) + (d?.counts[n.path] ?? 0) + 1);
     return [...seen.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([top]) => top);
   });
-  const scopes = createMemo(() => [
-    { id: "all", label: "All to copy" },
-    ...copyScopes().map((top) => ({ id: `c:${top}`, label: folderName(top) })),
-    { id: "pages", label: "Pages" },
-  ]);
-
-  const isPage = (n: NoteSummary) => !toCopy(n.folder, faces());
   const rows = createMemo(() => {
     const d = data();
     if (!d) return [];
@@ -181,22 +172,21 @@ export default function QuickBar() {
     const score = (n: NoteSummary) => {
       const t = fold(n.title);
       let s = (h[n.path] ?? 0) * 1000 + (d.counts[n.path] ?? 0);
-      if (n.folder) s += 2;
       for (const w of words) s += t.startsWith(w) ? 30 : t.includes(w) ? 15 : 0;
       return s;
     };
-    const hits = d.all
+    const hits = copyable()
       .filter((n) => !words.length || deep.has(n.id) || words.every((w) => fold(n.title + " " + n.folder + " " + n.preview).includes(w)))
       .sort((a, b) => score(b) - score(a) || b.modifiedAt - a.modifiedAt);
-    const sc = scope();
-    if (sc === "pages") return hits.filter(isPage).slice(0, 40);
-    if (sc.startsWith("c:")) {
-      const top = sc.slice(2);
-      return hits.filter((n) => topOf(n.folder) === top).slice(0, 40);
-    }
-    const copyable = hits.filter((n) => !isPage(n));
-    const pages = words.length ? hits.filter(isPage).slice(0, 10) : [];
-    return [...copyable.slice(0, 40), ...pages];
+    // Rows stay under their collection's heading. While searching, the collection with the best hit comes first.
+    const rank = new Map<string, number>();
+    if (words.length) hits.forEach((n, k) => rank.has(topOf(n.folder)) || rank.set(topOf(n.folder), k));
+    else groupOrder().forEach((top, k) => rank.set(top, k));
+    const at = new Map(hits.map((n, k) => [n.id, k]));
+    return hits
+      .slice()
+      .sort((a, b) => (rank.get(topOf(a.folder)) ?? 999) - (rank.get(topOf(b.folder)) ?? 999) || at.get(a.id)! - at.get(b.id)!)
+      .slice(0, 60);
   });
 
   createEffect(() => {
@@ -218,36 +208,33 @@ export default function QuickBar() {
   const shown = () => version()?.text ?? body() ?? sel()?.preview ?? "";
   const isCodeSel = () => {
     const n = sel();
-    return !!n && !isPage(n) && kindOf(n.folder) === "code";
+    return !!n && kindOf(n.folder) === "code";
   };
 
   // Live inline blanks for the currently highlighted item (resets per item/version)
   const blankState = createBlanks(shown, selectionText);
-  const shownBlanks = () => {
-    const n = sel();
-    return n && !isPage(n) ? blankState.list() : [];
-  };
+  const shownBlanks = () => (sel() ? blankState.list() : []);
 
-  let lastPointer = { x: -1, y: -1 };
-  let kbLock = false;
   const scrollActive = () => queueMicrotask(() => listEl?.querySelector(".palette-row.on")?.scrollIntoView({ block: "nearest" }));
   const stepRow = (by: number) => {
     const n = rows().length;
     if (!n) return;
-    kbLock = true;
     setI((i() + by + n) % n);
     setVi(0);
     setRun(null);
     scrollActive();
   };
-  const stepScope = (back: boolean) => {
-    const list = scopes();
-    const cur = Math.max(0, list.findIndex((s) => s.id === scope()));
-    const next = list[(cur + (back ? list.length - 1 : 1)) % list.length];
-    setScope(next.id);
-    setI(0);
+  /** Tab with no blanks to fill: to the first row of the next collection (Shift Tab: the one before). */
+  const stepGroup = (back: boolean) => {
+    const list = rows();
+    if (!list.length) return;
+    const starts = list.map((n, k) => (k === 0 || topOf(list[k - 1].folder) !== topOf(n.folder) ? k : -1)).filter((k) => k >= 0);
+    const cur = starts.filter((k) => k <= i()).length - 1;
+    const next = starts[(cur + (back ? starts.length - 1 : 1)) % starts.length];
+    setI(next);
     setVi(0);
     setRun(null);
+    scrollActive();
   };
 
   const closeCopy = async () => {
@@ -258,9 +245,9 @@ export default function QuickBar() {
   };
 
   async function doCopy(n: NoteSummary | undefined, paste: boolean, shift = false) {
-    if (!n) return;
-    const out = !isPage(n) && shownBlanks().length ? blankState.out() : shown();
-    if (!isPage(n) && shownBlanks().length) void blankState.keep();
+    if (!n || closing) return;
+    const out = shownBlanks().length ? blankState.out() : shown();
+    if (shownBlanks().length) void blankState.keep();
     if (version()) void keepVersion(n.path, version()!.name);
     if (!(await copyFilled(n, out, ctx()?.app ?? null))) return;
     if (paste) {
@@ -268,6 +255,10 @@ export default function QuickBar() {
       rest();
       return void (await api()).pasteIntoFront(shift).catch((e) => console.warn("paste", e));
     }
+    // copyFilled says "Copied"; the bar stays a moment so that is seen, and its going is explained.
+    closing = true;
+    await new Promise((r) => setTimeout(r, 350));
+    closing = false;
     await closeCopy();
   }
 
@@ -576,9 +567,15 @@ export default function QuickBar() {
       completionTheme,
     ]);
     const s = await api();
-    const [fs, usedFiled, last] = await Promise.all([topFolders().catch(() => []), filedCounts(), lastCapture(settings)]);
+    const [fs, usedFiled, last, recent] = await Promise.all([
+      topFolders().catch(() => []),
+      filedCounts(),
+      lastCapture(settings),
+      s.listNotes({ limit: 8 }).catch(() => [] as NoteSummary[]),
+    ]);
     folders = fs;
-    setQuickTargets(placeRows("", fs, [], usedFiled, "").filter((r) => r.t.kind !== "day").slice(0, 4));
+    const pages = recent.filter((n) => n.folder !== "inbox" && !n.folder.startsWith("journal")).slice(0, 3);
+    setQuickTargets(placeRows("", fs, pages, usedFiled, "").filter((r) => r.t.kind !== "day"));
     void Promise.all([1, 2, 3, 4, 5].map((n) => s.scratchPage(n).then((t) => !!t.trim(), () => false))).then(setFilled);
     if (last && !editor.text()) {
       const old = last.body.replace(/\s+$/, "");
@@ -692,7 +689,9 @@ export default function QuickBar() {
       return;
     }
 
-    // Copy mode keys
+    // Copy mode keys. Enter or Space on a focused control (a version, the selection's ×, Back) presses it.
+    const on = e.target as HTMLElement | null;
+    if ((e.key === "Enter" || e.key === " ") && on?.tagName === "BUTTON" && !on.classList.contains("picker-row")) return;
     const r = run();
     if (r) {
       if (e.key === "Escape") {
@@ -737,14 +736,11 @@ export default function QuickBar() {
       e.preventDefault();
       stepRow(-1);
     } else if (!inBlank && e.key === "Tab") {
-      // Tab jumps straight into the item's inline blanks when it has any; otherwise steps scope!
-      if (!e.shiftKey && shownBlanks().length && focusFirstBlank()) {
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
+      // Into the card's blanks when it has any; otherwise on to the next collection.
       e.preventDefault();
-      stepScope(e.shiftKey);
+      e.stopPropagation();
+      if (!e.shiftKey && shownBlanks().length && focusFirstBlank()) return;
+      stepGroup(e.shiftKey);
     } else if (!inBlank && e.key === "Enter") {
       e.preventDefault();
       void doCopy(sel(), mod, e.shiftKey);
@@ -752,10 +748,6 @@ export default function QuickBar() {
       e.preventDefault();
       if (q()) {
         setQ("");
-        setI(0);
-        setVi(0);
-      } else if (scope() !== "all") {
-        setScope("all");
         setI(0);
         setVi(0);
       } else {
@@ -771,7 +763,6 @@ export default function QuickBar() {
     const m: Mode = openMode === "capture" ? "capture" : "copy";
     setMode(m);
     setQ("");
-    setScope("all");
     setI(0);
     setVi(0);
     setRun(null);
@@ -781,7 +772,8 @@ export default function QuickBar() {
     applyPrefs(parsePrefs(settings));
     void refetch();
     void loadUsed().then(setUsed, () => {});
-    const ctxPromise = Promise.all([s.pickerContext().catch(() => null), s.captureContext().catch(() => null)]);
+    // Read once per hotkey, for both tabs (src-tauri/src/main.rs, remember_context).
+    const ctxPromise = s.captureContext().catch(() => null);
     await s.showWindow();
     if (m === "capture") {
       await bootCapture(settings, null);
@@ -789,8 +781,7 @@ export default function QuickBar() {
     } else {
       searchInput?.focus();
     }
-    void ctxPromise.then(async ([pCtx, cCtx]) => {
-      const merged = pCtx?.text || pCtx?.app ? pCtx : cCtx;
+    void ctxPromise.then(async (merged) => {
       setCtx(merged);
       if (merged?.app) setHere(await s.copyCountsIn(merged.app).catch(() => ({})));
       if (merged && editor) {
@@ -846,133 +837,97 @@ export default function QuickBar() {
   };
   const saveLabel = () => (note() || save() !== "saved" ? { saved: "Saved", dirty: "Editing", saving: "Saving…", error: "Not saved" }[save()] : "");
 
+  const places = () => quickTargets().filter((r) => !toCopy(r.folder, faces())).slice(0, 3);
+  const hints = () =>
+    (
+      [
+        ["Enter", "copy"],
+        ctx()?.app && ["Ctrl Enter", `paste into ${ctx()!.app}`],
+        shownBlanks().length > 0 && ["Tab", "next blank"],
+        !!selectionText() && !isCodeSel() && ["Ctrl J", "run on selection"],
+      ].filter(Boolean) as [string, string][]
+    ).slice(0, 3);
+
   return (
     <div class="quickbar" classList={{ leaving: leaving() }} data-tauri-drag-region>
-      {/* Unified Top Bar: Mode Switcher + Search/Hint */}
       <header class="qb-top" data-tauri-drag-region>
-        <div class="seg qb-mode-seg" role="tablist" aria-label="Quick Bar mode">
-          <button type="button" role="tab" aria-selected={mode() === "copy"} classList={{ on: mode() === "copy" }} onClick={() => void switchMode("copy")}>
+        <div class="qb-tabs" role="tablist" aria-label="Quick Bar">
+          <button type="button" role="tab" class="qb-tab" aria-selected={mode() === "copy"} classList={{ on: mode() === "copy" }} onClick={() => void switchMode("copy")} title="Ctrl Tab">
             Copy
           </button>
-          <button type="button" role="tab" aria-selected={mode() === "capture"} classList={{ on: mode() === "capture" }} onClick={() => void switchMode("capture")}>
+          <button type="button" role="tab" class="qb-tab" aria-selected={mode() === "capture"} classList={{ on: mode() === "capture" }} onClick={() => void switchMode("capture")} title="Ctrl Tab">
             Capture
           </button>
         </div>
-
-        <Show
-          when={mode() === "copy"}
-          fallback={
-            <div class="qb-cap-bar" data-tauri-drag-region>
-              <span class="muted small" data-tauri-drag-region>
-                {page() ? `Scratch pad ${page()}` : "Quick capture · @topic or click a place below"}
-              </span>
-              <span class="grow" data-tauri-drag-region />
-              <button
-                type="button"
-                class="chip small"
-                classList={{ on: page() > 0 }}
-                onClick={() => void openScratch(page() || 1)}
-                title="Persistent scratch pad (Ctrl 1..5)"
-              >
-                Scratch{filled().some(Boolean) ? ` (${filled().filter(Boolean).length})` : ""}
-              </button>
-            </div>
-          }
-        >
-          <div class="qb-search-wrap">
-            <input
-              ref={searchInput}
-              class="qb-search"
-              placeholder="Find a prompt, snippet or page…"
-              value={q()}
-              onInput={(e) => (setQ(e.currentTarget.value), setI(0), setVi(0), setRun(null))}
-            />
-            <Show when={selectionText()}>
-              <span class="picker-sel-pill" title={`From ${ctx()?.app || "front app"} — fills {{selection}}`}>
-                <span class="picker-sel-dot" aria-hidden="true" />
-                <span class="picker-sel-text">
-                  <Show when={ctx()?.app}><b>{ctx()!.app}</b> · </Show>“{selectionSnippet()}”
-                </span>
-                <button type="button" class="picker-sel-x" aria-label="Clear selection" onClick={() => (setSelCleared(true), searchInput?.focus())}>×</button>
-              </span>
-            </Show>
-          </div>
+        <span class="grow" data-tauri-drag-region />
+        <Show when={mode() === "copy" && selectionText()}>
+          <span class="qb-from" title={`Fills {{selection}}`}>
+            from {ctx()?.app || "the app in front"}: <span class="qb-from-text">“{selectionSnippet()}”</span>
+            <button type="button" class="chip-x" aria-label="Leave the selection out" onClick={() => (setSelCleared(true), searchInput?.focus())}>
+              ×
+            </button>
+          </span>
+        </Show>
+        <Show when={mode() === "capture" && page()}>
+          <span class="qb-from">Scratch page {page()}</span>
         </Show>
       </header>
 
-      {/* COPY MODE BODY */}
+      {/* COPY */}
       <Show when={mode() === "copy"}>
-        <div class="picker-scopes" role="tablist" aria-label="Scope">
-          <For each={scopes()}>
-            {(sc) => (
-              <button
-                type="button"
-                role="tab"
-                class="picker-scope"
-                aria-selected={scope() === sc.id}
-                classList={{ on: scope() === sc.id }}
-                onClick={() => (setScope(sc.id), setI(0), setVi(0), setRun(null), searchInput?.focus())}
-              >
-                {sc.label}
-              </button>
-            )}
-          </For>
-        </div>
+        <input
+          ref={searchInput}
+          class="qb-search"
+          placeholder="Find something to copy…"
+          value={q()}
+          onInput={(e) => (setQ(e.currentTarget.value), setI(0), setVi(0), setRun(null))}
+        />
         <div class="picker-body">
           <div class="palette-list" ref={listEl}>
             <For each={rows()}>
               {(n, k) => {
-                const pg = () => isPage(n);
                 const text = () => bodies()?.get(n.id) ?? n.preview;
-                const vs = () => (pg() || !hasVersions(n.folder, faces()) ? [] : lastFirst(versionsOf(text()), last()?.[n.path]));
-                const bCount = () => (pg() ? 0 : blankNames(vs().length > 1 ? vs()[0].text : text()).length);
+                const vs = () => (!hasVersions(n.folder, faces()) ? [] : lastFirst(versionsOf(text()), last()?.[n.path]));
+                const bCount = () => blankNames(vs().length > 1 ? vs()[0].text : text()).length;
+                const first = () => k() === 0 || topOf(rows()[k() - 1].folder) !== topOf(n.folder);
+                const second = () => {
+                  const u = used()[n.path];
+                  if (u) return `${u[0]} · ${ago(u[1])}`;
+                  const sub = subOf(n.folder, topOf(n.folder));
+                  return [sub, vs().length > 1 ? `${vs().length} versions` : ""].filter(Boolean).join(" · ");
+                };
                 return (
                   <>
-                    <Show when={scope() === "all" && pg() && (k() === 0 || !isPage(rows()[k() - 1]))}>
-                      <div class="picker-section">Pages</div>
+                    <Show when={first()}>
+                      <div class="picker-section">{folderName(topOf(n.folder))}</div>
                     </Show>
                     <button
                       type="button"
                       class={`palette-row picker-row ${hueClass(n.folder)}`}
                       classList={{ on: k() === i() }}
-                      onPointerMove={(e) => {
-                        const dx = Math.abs(e.clientX - lastPointer.x);
-                        const dy = Math.abs(e.clientY - lastPointer.y);
-                        if (kbLock && dx < 4 && dy < 4) return;
-                        kbLock = false;
-                        lastPointer = { x: e.clientX, y: e.clientY };
-                        if (k() !== i()) (setI(k()), setVi(0), setRun(null));
-                      }}
                       onClick={() => {
                         setI(k());
                         setVi(0);
                         setRun(null);
-                        if (!pg() && bCount()) setTimeout(focusFirstBlank);
-                        else void doCopy(n, false);
+                        // A click picks; it never copies. With blanks, straight into the first one.
+                        if (bCount()) setTimeout(focusFirstBlank);
+                        else searchInput?.focus();
                       }}
+                      onDblClick={() => void doCopy(n, false)}
                     >
-                      <span class="picker-row-mark">
-                        <Mark folder={n.folder} size={12} />
-                      </span>
                       <span class="row-two">
                         <span class="row-label">{renderHighlighted(n.title)}</span>
-                        <Show
-                          when={used()[n.path]}
-                          fallback={
-                            <span class="row-used">
-                              {folderName(n.folder)}
-                              {vs().length > 1 ? ` · ${vs().length}v` : ""}
-                            </span>
-                          }
-                        >
-                          {(u) => <span class="row-used">{u()[0]} · {ago(u()[1])}</span>}
+                        <Show when={second()}>
+                          <span class="row-used">{second()}</span>
                         </Show>
                       </span>
                       <Show
                         when={here()[n.path]}
                         fallback={
                           <Show when={bCount()}>
-                            <span class="row-sub picker-blanks">{bCount()} {bCount() === 1 ? "blank" : "blanks"}</span>
+                            <span class="row-sub picker-blanks">
+                              {bCount()} {bCount() === 1 ? "blank" : "blanks"}
+                            </span>
                           </Show>
                         }
                       >
@@ -984,11 +939,10 @@ export default function QuickBar() {
               }}
             </For>
             <Show when={data() && !rows().length}>
-              <p class="muted pad">{q() ? "Nothing matches." : "Nothing to copy yet."}</p>
+              <p class="muted pad">{q() ? "Nothing to copy matches." : "Nothing to copy yet. Mark a collection “to copy” in Petrel."}</p>
             </Show>
           </div>
 
-          {/* Right Pane: Inline Preview + Direct Editable Blanks (OR Inline AI Run) */}
           <div class="picker-peek" ref={peekEl}>
             <Show
               when={!run()}
@@ -996,14 +950,18 @@ export default function QuickBar() {
                 <div class="qb-run">
                   <div class="run-head">
                     <span class="row-label">{run()!.item.title}</span>
-                    <span class="muted small">on selection{ctx()?.app ? ` in ${ctx()!.app}` : ""}</span>
+                    <span class="muted small">on the selection{ctx()?.app ? ` in ${ctx()!.app}` : ""}</span>
                   </div>
                   <Show when={run()!.phase === "ready"}>
                     <p class="run-text run-prompt">{run()!.prompt}</p>
                     <p class="run-text run-sel">{selectionText().slice(0, 800)}</p>
                     <div class="row end">
-                      <button type="button" class="btn small" onClick={() => (setRun(null), searchInput?.focus())}>Back <kbd>Esc</kbd></button>
-                      <button type="button" class="btn small primary" onClick={() => void executeRun()}>Send to Claude <kbd>↵</kbd></button>
+                      <button type="button" class="btn small" onClick={() => (setRun(null), searchInput?.focus())}>
+                        Back
+                      </button>
+                      <button type="button" class="btn small primary" onClick={() => void executeRun()}>
+                        Send to Claude
+                      </button>
                     </div>
                   </Show>
                   <Show when={run()!.phase !== "ready"}>
@@ -1012,8 +970,12 @@ export default function QuickBar() {
                     </p>
                     <Show when={run()!.phase === "done"}>
                       <div class="row end">
-                        <button type="button" class="btn small" onClick={() => void useRunResult(false)}>Copy</button>
-                        <button type="button" class="btn small primary" onClick={() => void useRunResult(true)}>Paste over selection <kbd>↵</kbd></button>
+                        <button type="button" class="btn small" onClick={() => void useRunResult(false)}>
+                          Copy
+                        </button>
+                        <button type="button" class="btn small primary" onClick={() => void useRunResult(true)}>
+                          Paste over the selection
+                        </button>
                       </div>
                     </Show>
                   </Show>
@@ -1022,53 +984,44 @@ export default function QuickBar() {
             >
               <Show when={sel()}>
                 {(n) => {
-                  const pg = () => isPage(n());
                   const code = () => isCodeSel();
-                  const sub = () => subOf(n().folder, topOf(n().folder));
                   const cp = () => codePreview(shown());
                   return (
                     <div class={`qb-peek-inner ${hueClass(n().folder)}`}>
-                      <div class="picker-peek-head">
-                        <div class="picker-peek-meta">
-                          <span class="lcard-where">
-                            <Mark folder={n().folder} size={12} />
-                            {folderName(topOf(n().folder))}
-                            <Show when={sub()}><span class="picker-peek-sub">/ {sub()}</span></Show>
-                          </span>
-                          <h2 class="picker-peek-title" classList={{ serif: pg() }}>{n().title}</h2>
-                        </div>
-                        <button type="button" class="btn small primary" onClick={() => void doCopy(n(), !!ctx()?.app)}>
-                          {ctx()?.app ? `Paste` : "Copy"} <kbd>↵</kbd>
-                        </button>
-                      </div>
-                      <Show when={versions().length > 1}>
-                        <div class="versions" role="tablist" aria-label="Versions">
-                          <For each={versions()}>
-                            {(v, idx) => (
-                              <button type="button" role="tab" class="chip small" aria-selected={idx() === vi() % versions().length} classList={{ on: idx() === vi() % versions().length }} onClick={() => setVi(idx())}>
-                                {v.name}
-                              </button>
-                            )}
-                          </For>
-                        </div>
-                      </Show>
-                      <div class="picker-peek-body">
-                        <Show
-                          when={!pg()}
-                          fallback={<ReadNote compact body={shown()} folder={n().folder} highlight={q()} />}
-                        >
-                          <Show when={code() && cp().lang}>
-                            <div class="picker-peek-lang">{cp().lang}</div>
-                          </Show>
-                          <InlineTemplate
-                            text={code() ? cp().text : shown()}
-                            state={blankState}
-                            code={code()}
-                            renderText={renderHighlighted}
-                            onSubmit={(paste, shift) => void doCopy(n(), paste, shift)}
-                            onEscape={() => searchInput?.focus()}
-                          />
+                      <div class="qb-peek-head">
+                        <h2 class="picker-peek-title">{n().title}</h2>
+                        <Show when={versions().length > 1}>
+                          <div class="qb-versions" role="tablist" aria-label="Versions">
+                            <For each={versions()}>
+                              {(v, idx) => (
+                                <button
+                                  type="button"
+                                  role="tab"
+                                  class="qb-ver"
+                                  aria-selected={idx() === vi() % versions().length}
+                                  classList={{ on: idx() === vi() % versions().length }}
+                                  onClick={() => (setVi(idx()), searchInput?.focus())}
+                                >
+                                  {v.name}
+                                </button>
+                              )}
+                            </For>
+                          </div>
+                          <span class="qb-ver-hint">Alt ← →</span>
                         </Show>
+                      </div>
+                      <div class="picker-peek-body">
+                        <Show when={code() && cp().lang}>
+                          <div class="picker-peek-lang">{cp().lang}</div>
+                        </Show>
+                        <InlineTemplate
+                          text={code() ? cp().text : shown()}
+                          state={blankState}
+                          code={code()}
+                          renderText={renderHighlighted}
+                          onSubmit={(paste, shift) => void doCopy(n(), paste, shift)}
+                          onEscape={() => searchInput?.focus()}
+                        />
                       </div>
                     </div>
                   );
@@ -1078,17 +1031,14 @@ export default function QuickBar() {
           </div>
         </div>
         <footer class="picker-foot">
-          <KeyHints
-            hints={[
-              shownBlanks().length > 0 && ["Tab", "edit blanks"],
-              ["Enter", "copy"],
-              ["Ctrl Enter", ctx()?.app ? `paste into ${ctx()!.app}` : "paste"],
-              !!selectionText() && ["Ctrl J", "run on selection"],
-              ["Ctrl Tab", "capture"],
-            ]}
-          />
+          <KeyHints hints={hints()} />
           <span class="grow" />
-          <KeyHints hints={[["Esc", q() || scope() !== "all" ? "clear" : "close"]]} />
+          <Show when={sel()}>
+            <button type="button" class="btn small primary qb-copy" onClick={() => void doCopy(sel(), false)}>
+              Copy
+            </button>
+          </Show>
+          <KeyHints hints={[["Esc", q() ? "clear" : "close"]]} />
         </footer>
       </Show>
 
@@ -1119,49 +1069,75 @@ export default function QuickBar() {
         <div class="capture-text-host" ref={capHost} classList={{ away: page() > 0 }} />
         <div class={`capture-text-host scratch-host hue-${PAGE_HUES[page() - 1] ?? "slate"}`} ref={scratchHost} classList={{ away: page() === 0 }} />
 
-        {/* Inline 1-Click Destination Chips (Zero Destination Modal!) */}
-        <Show when={page() === 0}>
-          <div class="qb-dest-strip" role="group" aria-label="Where this capture goes">
-            <span class="muted small">Goes to</span>
-            <button type="button" class="chip small" classList={{ on: isDestOn(null) }} onClick={() => (setTarget(null), editor?.view.focus())}>
-              Inbox
-            </button>
-            <button type="button" class="chip small" classList={{ on: isDestOn({ kind: "day", date: today() }) }} onClick={() => void toggleToday()}>
-              @today
-            </button>
-            <For each={quickTargets()}>
-              {(r) => (
-                <button
-                  type="button"
-                  class="chip small"
-                  classList={{ on: isDestOn(r.t) }}
-                  onClick={() => (setTarget(r.t), editor?.view.focus())}
-                >
-                  <Mark folder={r.folder} size={10} />
-                  {r.label}
-                </button>
-              )}
-            </For>
-            <Show when={target() && !isDestOn(null) && !isDestOn({ kind: "day", date: today() }) && !quickTargets().some((r) => isDestOn(r.t))}>
-              <span class="chip small on">
-                {activeDestLabel()}
-                <button type="button" class="chip-x" aria-label="Clear place" onClick={() => setTarget(null)}>×</button>
+        {/* One foot: where it goes, the scratch pages, Esc. */}
+        <footer class="capture-foot qb-foot" data-tauri-drag-region>
+          <Show
+            when={page() === 0}
+            fallback={
+              <span class="muted" data-tauri-drag-region>
+                Stays here, never filed. <Kbd keys="Ctrl Enter" /> moves it into the capture.
               </span>
+            }
+          >
+            <span class="muted" data-tauri-drag-region>
+              Goes to
+            </span>
+            <div class="qb-places" role="group" aria-label="Where this capture goes">
+              <button type="button" class="qb-place" classList={{ on: isDestOn(null) }} onClick={() => (setTarget(null), editor?.view.focus())}>
+                Inbox
+              </button>
+              <button type="button" class="qb-place" classList={{ on: isDestOn({ kind: "day", date: today() }) }} onClick={() => void toggleToday()} title={keyLabel("capToday")}>
+                Today
+              </button>
+              <For each={places()}>
+                {(r) => (
+                  <button type="button" class="qb-place" classList={{ on: isDestOn(r.t) }} onClick={() => (setTarget(r.t), editor?.view.focus())}>
+                    {r.label}
+                  </button>
+                )}
+              </For>
+              <Show when={(target() ?? implied()) && !isDestOn(null) && !isDestOn({ kind: "day", date: today() }) && !places().some((r) => isDestOn(r.t))}>
+                <span class="qb-place on">
+                  {activeDestLabel()}
+                  <button type="button" class="chip-x" aria-label="Back to the inbox" onClick={() => (setTarget(null), editor?.view.focus())}>
+                    ×
+                  </button>
+                </span>
+              </Show>
+            </div>
+          </Show>
+          <span class="grow" data-tauri-drag-region />
+          <Show when={page() === 0 && quoted() && quoteText}>
+            <button type="button" class="qb-link" onClick={dropQuote}>
+              Drop quote
+            </button>
+          </Show>
+          <span class="cap-scratch">
+            <Show
+              when={filled().some(Boolean) || page() > 0}
+              fallback={
+                <button type="button" class="qb-link" onClick={() => void openScratch(1)} title="Ctrl 1 to 5">
+                  Scratch
+                </button>
+              }
+            >
+              <span class="cap-scratch-word">Scratch</span>
+              <For each={[1, 2, 3, 4, 5]}>
+                {(n) => (
+                  <Show when={filled()[n - 1] || page() === n}>
+                    <button type="button" class={`cap-num hue-${PAGE_HUES[n - 1]}`} classList={{ on: page() === n }} onClick={() => void openScratch(n)} title={`Ctrl ${n}`}>
+                      {n}
+                    </button>
+                  </Show>
+                )}
+              </For>
             </Show>
-            <Show when={quoted() && quoteText}>
-              <button type="button" class="chip small" onClick={dropQuote} title="Drop quote">Drop quote ×</button>
-            </Show>
-          </div>
-        </Show>
-
-        <footer class="capture-foot" data-tauri-drag-region>
+          </span>
           <Show when={msg()} fallback={<Show when={saveLabel()}><span class={`cap-saved ${save()}`} role="status">{saveLabel()}</span></Show>}>
             <span class="bad">{msg()}</span>
           </Show>
-          <KeyHints hints={[["Ctrl Tab", "copy mode"], ["Ctrl D", "today"]]} />
-          <span class="grow" />
-          <button type="button" class="btn small primary" onClick={() => void finishCapture()}>
-            {page() ? "Done" : `Save to ${activeDestLabel()}`} <kbd>Esc</kbd>
+          <button type="button" class="qb-key" onClick={() => void finishCapture()}>
+            <b>Esc</b> {page() ? "done" : "saves"}
           </button>
         </footer>
       </div>

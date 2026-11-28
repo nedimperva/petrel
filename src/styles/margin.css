@@ -394,6 +394,10 @@
   align-items: stretch;
   gap: 2px;
 }
+/* Small sans titles in the inspector: the notes on the page are the loud words, not their neighbours. */
+.inspector-about .link-title {
+  font: 600 var(--t-sm) / 1.35 var(--font-ui);
+}
 .inspector-about .day-month {
   position: static;
   width: auto;

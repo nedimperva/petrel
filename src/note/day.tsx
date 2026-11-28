@@ -1,13 +1,12 @@
-// A day's page (journal/YYYY-MM-DD.md): a clean date heading with tally and `+ Entry` over the text, and in the
-// right margin a simple month calendar chooser, the day's schedule, unified Carry-over & Due tasks, and a clickable
-// Captured today card. Split from NotePage.tsx, which owns the text.
+// A day's page (journal/YYYY-MM-DD.md): the date on one line with the days either side, and in the margin a month
+// to choose from, the day's schedule, the tasks still open, and a line to the inbox. A new entry is Ctrl Enter,
+// named in the key line. Split from NotePage.tsx, which owns the text.
 
 import { createEffect, createMemo, createSignal, For, on, Show, type Accessor } from "solid-js";
 import { api, errText, type CalEvent, type Note, type OpenTask } from "../api";
 import type { EditorHandle } from "../editor/editor";
 import { addDays, clock, dayOf, dayTitle, dueOf, JOURNAL, monthGrid, parseDay, today } from "../journal/days";
-import { keyLabel } from "../keys";
-import { Kbd, say } from "../ui";
+import { say } from "../ui";
 
 export interface MarginTask {
   t: OpenTask;
@@ -170,29 +169,8 @@ export function DayHead(p: { day: string; tally: string; state: DayState; onDay(
   return (
     <div class="day-head">
       <div class="day-heading-row">
-        <div class="day-heading-text">
-          <h1 class="day-title">{dayTitle(p.day)}</h1>
-          <div class="day-sub">
-            <span>{p.tally || (p.day === today() ? "Fresh page — starts saving when you write" : "No entries yet")}</span>
-            <Show when={p.day !== today()}>
-              <button type="button" class="link small" onClick={() => p.onDay(today())}>
-                Back to Today
-              </button>
-            </Show>
-          </div>
-        </div>
+        <h1 class="day-title">{headTitle(p.day)}</h1>
         <span class="day-nav">
-          <Show when={p.day === today()}>
-            <button
-              type="button"
-              class="btn small day-new-entry"
-              title="Start a new timestamped entry (Ctrl Enter)"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={p.onNewEntry}
-            >
-              + Entry <kbd>Ctrl ↵</kbd>
-            </button>
-          </Show>
           <button type="button" class="icon-btn" title="The day before (Alt ←)" aria-label="The day before" onClick={() => p.onDay(addDays(p.day, -1))}>
             ‹
           </button>
@@ -201,8 +179,27 @@ export function DayHead(p: { day: string; tally: string; state: DayState; onDay(
           </button>
         </span>
       </div>
+      <div class="day-sub">
+        <span>{p.tally || (p.day === today() ? "Starts saving when you write" : "No entries")}</span>
+        <Show when={p.day !== today()}>
+          <button type="button" class="link small" onClick={() => p.onDay(today())}>
+            Back to today
+          </button>
+        </Show>
+      </div>
     </div>
   );
+}
+
+/** "Saturday 28 November", with the year when it is not this one: one line, read like a date in a diary. */
+function headTitle(day: string): string {
+  const d = new Date(`${day}T12:00`);
+  return d.toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: day.slice(0, 4) === today().slice(0, 4) ? undefined : "numeric",
+  });
 }
 
 export function DayMargin(p: { day: string; state: DayState; onDay(day: string): void; onOpen(id: number): void; onInbox(): void }) {
@@ -274,7 +271,7 @@ export function DayMargin(p: { day: string; state: DayState; onDay(day: string):
       <Show when={p.day === today() && p.state.openList().length}>
         <section class="day-carried" aria-label="Carry-over and due tasks">
           <div class="day-sec-head">
-            <h4>Carry-over &amp; due</h4>
+            <h4>Still open</h4>
             <span class="muted small">{p.state.openList().length}</span>
           </div>
           <For each={p.state.openList()}>
@@ -308,12 +305,8 @@ export function DayMargin(p: { day: string; state: DayState; onDay(day: string):
       <Show when={p.day === today() && p.state.capturedToday()}>
         {(k) => (
           <section aria-label="Captured today">
-            <h4>Captured today</h4>
-            <button type="button" class="day-inbox-card" onClick={p.onInbox}>
-              <span>
-                <b>{k()}</b> {k() === 1 ? "capture" : "captures"} waiting in Inbox
-              </span>
-              <Kbd keys={keyLabel("library")} />
+            <button type="button" class="day-inbox-line" onClick={p.onInbox}>
+              {k()} {k() === 1 ? "capture" : "captures"} from today in the inbox ›
             </button>
           </section>
         )}

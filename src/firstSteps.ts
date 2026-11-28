@@ -9,7 +9,7 @@ export const STEPS: { id: Step; key: string; text: string }[] = [
   { id: "find", key: "find", text: "Find a note, run a command, or ask your notes" },
   { id: "capture", key: "capture", text: "Capture from any app; @recipes or @fri says where it goes" },
   { id: "today", key: "today", text: "Write on today's page; each entry starts with the time" },
-  { id: "copy", key: "library", text: "Copy a card from the library; {{blanks}} are asked first" },
+  { id: "copy", key: "picker", text: "Copy a prompt or snippet from any app; fill its {{blanks}} in place" },
   { id: "ai", key: "ai", text: "Select a sentence and ask Claude to tidy or explain it" },
 ];
 export const STEPS_KEY = "ui.first_steps";

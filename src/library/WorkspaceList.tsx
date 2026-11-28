@@ -232,8 +232,8 @@ export default function WorkspaceList(p: {
   onCleanup(() => document.removeEventListener("keydown", onKey));
 
   const firstLine = (n: NoteSummary) => {
-    const rawLine = n.folder === "inbox" ? n.preview.split("\n").slice(1).join(" ") : n.preview;
-    return plain(rawLine);
+    // A heading at the top (a version's name, "## Short") is not the text: skip it.
+    return plain(n.preview.replace(/^#{1,6} [^\n]*\n+/, ""));
   };
 
   return (
@@ -311,7 +311,7 @@ export default function WorkspaceList(p: {
                 <span class="ws-row-title">{c.title}</span>
                 <span class="ws-row-meta bad">to settle</span>
               </div>
-              <span class="ws-row-sub">Changed in two places — click to pick which to keep</span>
+              <span class="ws-row-sub">Changed in two places. Pick which to keep.</span>
             </button>
           )}
         </For>
@@ -343,20 +343,36 @@ export default function WorkspaceList(p: {
                   {isSel() ? "✓" : ""}
                 </button>
                 <div class="ws-row-body">
-                  <div class="ws-row-top">
-                    <span class="ws-row-title">{isInbox() ? n.preview.split("\n")[0] || n.title : listName(n)}</span>
-                    <Show when={vCount()}>{(v) => <span class="scard-badge">{v()}v</span>}</Show>
-                    <span class="ws-row-meta">
-                      {isCopy()
-                        ? k() ? `${k()}×` : bs() ? `${bs()}b` : ""
-                        : ago(n.modifiedAt)}
-                    </span>
-                  </div>
-                  <div class="ws-row-sub">
-                    <Show when={subName()}><span class="card-sub-tag">{folderName(subName())}</span> </Show>
-                    <Show when={n.pinned}><span class="muted">pinned · </span></Show>
-                    {firstLine(n) || (isCopy() ? ago(n.modifiedAt) : "")}
-                  </div>
+                  <Show
+                    when={!isInbox()}
+                    fallback={
+                      <>
+                        <div class="ws-row-top">
+                          {/* A capture is its words: up to two lines of them, ending where a line ends. */}
+                          <span class="ws-row-title capture">{n.preview.replace(/\s+/g, " ").trim() || n.title}</span>
+                          <span class="ws-row-meta">{ago(n.modifiedAt)}</span>
+                        </div>
+                      </>
+                    }
+                  >
+                    <div class="ws-row-top">
+                      <span class="ws-row-title">{listName(n)}</span>
+                      <span class="ws-row-meta">{isCopy() ? (k() ? `copied ${k()}×` : "") : ago(n.modifiedAt)}</span>
+                    </div>
+                    <div class="ws-row-sub">
+                      <Show when={subName()}>
+                        <span class="card-sub-tag">{folderName(subName())}</span>{" "}
+                      </Show>
+                      <Show when={n.pinned}>
+                        <span class="muted">pinned · </span>
+                      </Show>
+                      <Show when={isCopy()} fallback={firstLine(n)}>
+                        {[vCount() > 1 ? `${vCount()} versions` : "", bs() ? `${bs()} ${bs() === 1 ? "blank" : "blanks"}` : ""].filter(Boolean).join(" · ") ||
+                          firstLine(n) ||
+                          ago(n.modifiedAt)}
+                      </Show>
+                    </div>
+                  </Show>
                 </div>
               </div>
             );

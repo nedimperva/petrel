@@ -491,10 +491,6 @@
   white-space: nowrap;
 }
 
-/* Closing: the text is put back and filed out of sight. */
-.capture.leaving > * {
-  visibility: hidden;
-}
 
 /* The line at the top: the capture it adds to, or the entry on today's page it goes after. */
 .cap-top {
@@ -1089,11 +1085,12 @@ button.blank-chip:hover {
   text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
   text-underline-offset: 3px;
 }
+/* No padding: a mark inside a word must not split it ("Re lease"); the shadow gives it room instead. */
 .read-mark {
   background: var(--mark);
   color: var(--ink);
-  border-radius: 3px;
-  padding: 0 2px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--mark);
 }
 .read-table-wrap {
   overflow-x: auto;

@@ -15,6 +15,16 @@ section fails. Keep entries short and in the user's language: what changed for t
 - The capture window says where words go ("Goes to Inbox") and lists scratch pages by number once they have words.
 - The library's inbox shows captures you can read; Ctrl J has no number column; section labels are no longer in
   capitals.
+- One Quick Bar for capture and copy (Ctrl Tab between them). Copy lists only things to copy, under their
+  collection's name; a click picks a row and never copies, Enter, a double click or Copy does, and the bar stays a
+  moment to say so. Versions are words by the title; the selection you came from is one quiet line.
+- Capture shows the selection as a card again, and one foot says where it goes, which scratch pages have words, and
+  Esc. The selection is read once per key.
+- The inbox's filing tray stays at the foot of the page: numbered places, and Claude's picks (s) take the first
+  slots instead of adding a row. Claude no longer suggests a conflict copy.
+- A thing to copy is one card with Copy in its foot; lists say "2 versions" and "1 blank".
+- One row is lit in the sidebar; Open tasks names itself in the title bar and shows the task's line.
+- Today's date is on one line; the margin says "Still open" and links to today's captures.
 
 ## 0.4.0
 

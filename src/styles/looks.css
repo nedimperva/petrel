@@ -123,10 +123,10 @@
 
 /* ---- The page, calmer (17 November list): last, over the capture window's own paper --------------------------------------------------------------------- */
 
-/* Paper with a grain you only see up close: the app, the capture window and the title bar sit on it. */
+/* Paper with a grain you only see up close: the app, the Quick Bar's capture and the title bar sit on it. */
 .app,
 .titlebar,
-.capture {
+.qb-capture {
   background-image: var(--grain);
 }
 

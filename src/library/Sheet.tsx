@@ -1,11 +1,13 @@
-// Inline Copy Card & 1-Click Inbox Triage Pane: sits directly beside the workspace list with zero modals.
-// - To copy (Prompts, Snippets): `{{blanks}}` are editable right inside the text (InlineTemplate); Tab steps
-//   between blanks, Alt ←/→ switches versions, Enter copies with hue flash, e opens the live editor in place.
-// - Inbox: shows the capture with a 1-Click Filing Bar underneath (learned top places 1–5, ✦ Suggest home,
-//   Later, Move…, Edit, Delete). Filing or deleting advances cleanly to the next capture.
+// The stage beside the workspace list for a thing to copy or an inbox capture. No modals.
+// - To copy: the card holds everything: the text with its `{{blanks}}` filled in place (InlineTemplate), the
+//   versions as words by the title, and Copy in the card's own foot. Tab steps through blanks, Alt ←/→ versions.
+// - Inbox: the capture, and under it one tray pinned to the foot of the stage, always one line in the same
+//   place. Its numbered slots hold the usual places; s asks Claude, whose picks take the first slots (✦)
+//   rather than adding a row. Filing or deleting moves on to the next capture.
 
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { api, errText, type AiSuggestion, type Note } from "../api";
+import { withoutCopies } from "../notes/conflict";
 import { createBlanks, keepVersion, lastVersions } from "../collection/BlankFields";
 import InlineTemplate from "../collection/InlineTemplate";
 import { copyFilled } from "../collection/copyItem";
@@ -14,11 +16,12 @@ import { hasVersions, lastFirst, versionsOf } from "../collection/versions";
 import { placeRows, type Row, type Target } from "../inbox/Destination";
 import { filedCounts } from "../inbox/file";
 import { ago, folderName, say, typing } from "../ui";
-import { kindOf, topOf } from "./Card";
-import Mark, { faces, hueClass } from "./Mark";
+import { kindOf } from "./Card";
+import { faces, hueClass } from "./Mark";
 import { codePreview } from "./preview";
 
-const QUICK_PLACES = 5;
+const QUICK_PLACES = 6;
+const TRAY_SLOTS = 3;
 
 export default function Sheet(p: {
   id: number;
@@ -93,6 +96,26 @@ export default function Sheet(p: {
     return !!n && !inbox() && kindOf(n.folder) === "code";
   };
   const cp = () => codePreview(text());
+  /** The tray's numbered slots: Claude's picks first once asked for (marked ✦), then the usual places. */
+  type Slot = { ai: true; s: AiSuggestion; label: string } | { ai: false; r: Row; label: string };
+  const slots = createMemo((): Slot[] => {
+    const sg = Array.isArray(sugg()) ? withoutCopies(sugg() as AiSuggestion[]).slice(0, 2) : [];
+    const taken = (r: Row) =>
+      sg.some((s) => (s.kind === "merge" ? r.t.kind === "note" && r.t.id === s.noteId : r.t.kind === "folder" && r.t.folder === s.folder));
+    return [
+      ...sg.map((s): Slot => ({ ai: true, s, label: s.kind === "merge" ? s.title : folderName(s.folder) })),
+      ...places()
+        .filter((r) => !taken(r))
+        .map((r): Slot => ({ ai: false, r, label: r.t.kind === "day" ? "Today" : r.label })),
+    ].slice(0, TRAY_SLOTS);
+  });
+  function file(n: Note, slot: Slot | undefined) {
+    if (!slot) return false;
+    if (slot.ai) p.onFile(n, slot.s);
+    else if (p.onFileTarget) p.onFileTarget(n, slot.r.t);
+    else p.onMove(n);
+    return true;
+  }
 
   function stepVersion(back: boolean) {
     const n = versions().length;
@@ -137,9 +160,7 @@ export default function Sheet(p: {
     } else if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") && versions().length > 1) {
       stepVersion(e.key === "ArrowLeft");
     } else if (e.key === "Enter" && !typing(e) && !e.ctrlKey && !e.metaKey) {
-      const s = sugg();
-      if (inbox() && Array.isArray(s) && s[0]) p.onFile(n, s[0]);
-      else if (inbox()) p.onMove(n);
+      if (inbox() && !(slots()[0]?.ai && file(n, slots()[0]))) p.onMove(n);
       else void copy("plain");
     } else if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) {
       return;
@@ -155,12 +176,8 @@ export default function Sheet(p: {
     else if (inbox() && e.key === "s") void suggest();
     else if (inbox() && e.key === "l" && p.onLater) p.onLater(n);
     else if (e.key === "d" || e.key === "Delete") p.onDelete(n);
-    else if (inbox() && /^[1-5]$/.test(e.key)) {
-      const idx = Number(e.key) - 1;
-      const sg = sugg();
-      if (Array.isArray(sg) && sg[idx]) p.onFile(n, sg[idx]);
-      else if (!Array.isArray(sg) && places()[idx] && p.onFileTarget) p.onFileTarget(n, places()[idx].t);
-      else return;
+    else if (inbox() && /^[1-9]$/.test(e.key)) {
+      if (!file(n, slots()[Number(e.key) - 1])) return;
     } else return;
     e.preventDefault();
     e.stopPropagation();
@@ -182,145 +199,122 @@ export default function Sheet(p: {
             role={p.inline ? "region" : "dialog"}
             aria-label={n().title}
           >
-            <div class="direct-sheet-body">
-              <header class="direct-sheet-head">
-                <div class="direct-sheet-title-wrap">
-                  <span class="lcard-where">
-                    <Mark folder={n().folder} size={12} />
-                    {folderName(topOf(n().folder))}
-                    <span class="muted small">
-                      · {p.copies ? `copied ${p.copies}× · ` : ""}edited {ago(n().modifiedAt)}
-                    </span>
-                  </span>
-                  <Show when={!inbox()}>
+            <Show
+              when={!inbox()}
+              fallback={
+                <>
+                  <div class="direct-sheet-body">
+                    <div class="inbox-meta">
+                      <span>Captured {ago(n().modifiedAt)}</span>
+                      <span class="grow" />
+                      <button type="button" class="qb-key" onClick={() => p.onEdit(n().id)}>
+                        <b>e</b> edit
+                      </button>
+                    </div>
+                    <div class="inbox-capture-text">{n().body.trim() || "(empty capture)"}</div>
+                  </div>
+                  <footer class="inbox-tray" role="group" aria-label="File this capture">
+                    <span class="muted">File to</span>
+                    <For each={slots()}>
+                      {(sl, k) => (
+                        <button type="button" class="tray-slot" classList={{ ai: sl.ai }} onClick={() => file(n(), sl)} title={sl.ai ? sl.s.why : undefined}>
+                          <span class="tray-num">{k() + 1}</span>
+                          <Show when={sl.ai}>
+                            <span class="spark" aria-label="Claude's pick">
+                              ✦
+                            </span>
+                          </Show>
+                          <span class="tray-label">{sl.label}</span>
+                        </button>
+                      )}
+                    </For>
+                    <button type="button" class="tray-slot" onClick={() => p.onMove(n())}>
+                      <span class="tray-num">m</span>
+                      <span class="tray-label">more…</span>
+                    </button>
+                    <span class="grow" />
+                    <Show
+                      when={sugg() !== "loading"}
+                      fallback={<span class="ai-thinking small">Claude is looking…</span>}
+                    >
+                      <Show when={!Array.isArray(sugg())}>
+                        <button type="button" class="qb-key" onClick={suggest}>
+                          <b>s</b> suggest
+                        </button>
+                      </Show>
+                    </Show>
+                    <Show when={p.onLater}>
+                      <button type="button" class="qb-key" onClick={() => p.onLater?.(n())}>
+                        <b>l</b> later
+                      </button>
+                    </Show>
+                    <button type="button" class="qb-key" onClick={() => p.onDelete(n())}>
+                      <b>d</b> delete
+                    </button>
+                  </footer>
+                </>
+              }
+            >
+              <div class="direct-sheet-body">
+                <header class="copy-head">
+                  <div class="copy-head-line">
                     <h1 class="lsheet-title">{n().title}</h1>
-                  </Show>
-                </div>
-                <div class="direct-sheet-head-acts">
-                  <button type="button" class="btn small" onClick={() => p.onEdit(n().id)} title="Edit as a note (e)">
-                    Edit <kbd>e</kbd>
-                  </button>
-                  <Show when={!inbox()}>
-                    <button type="button" class="btn small" onClick={() => p.onMove(n())} title="Move to… (m)">
-                      Move
-                    </button>
-                    <button type="button" class="btn small" onClick={() => p.onDelete(n())} title="Delete (d)">
-                      Delete
-                    </button>
-                  </Show>
-                </div>
-              </header>
-
-              <Show when={versions().length > 1}>
-                <div class="versions" role="tablist" aria-label="Versions">
-                  <For each={versions()}>
-                    {(v, i) => (
-                      <button type="button" role="tab" class="chip" aria-selected={i() === vi()} classList={{ on: i() === vi() }} onClick={() => setVi(i())}>
-                        {v.name}
-                      </button>
-                    )}
-                  </For>
-                  <span class="muted small">
-                    <kbd>Alt ←</kbd> <kbd>Alt →</kbd>
-                  </span>
-                </div>
-              </Show>
-
-              <div class="direct-sheet-content">
-                <Show
-                  when={!inbox()}
-                  fallback={<div class="inbox-capture-text">{n().body.trim() || "(empty capture)"}</div>}
-                >
-                  <div class="direct-copy-card" classList={{ code: isCode(), flash: flashed() }}>
-                    <Show when={isCode() && cp().lang}>
-                      <div class="picker-peek-lang">{cp().lang}</div>
-                    </Show>
-                    <InlineTemplate
-                      text={isCode() ? cp().text : text()}
-                      state={state}
-                      code={isCode()}
-                      onSubmit={() => void copy("plain")}
-                    />
-                  </div>
-                  <Show when={fields().length}>
-                    <p class="muted small">Click any blank or press <kbd>Tab</kbd> to edit inline · <kbd>↑</kbd> earlier answers · <kbd>Enter</kbd> copies</p>
-                  </Show>
-                </Show>
-              </div>
-            </div>
-
-            {/* Bottom 1-Click Action Bar (Zero modals!) */}
-            <footer class="direct-sheet-bar">
-              <Show
-                when={inbox()}
-                fallback={
-                  <div class="direct-copy-actions">
-                    <button type="button" class="btn primary" onClick={() => void copy("plain")}>
-                      {flashed() ? "Copied ✓" : "Copy"} <kbd>↵</kbd>
-                    </button>
-                    <button type="button" class="btn" onClick={() => void copy("markdown")}>
-                      As Markdown
-                    </button>
-                    <Show when={fields().length}>
-                      <button type="button" class="btn" onClick={() => void copy("raw")}>
-                        Raw
-                      </button>
-                    </Show>
-                  </div>
-                }
-              >
-                <div class="inbox-triage-bar">
-                  <Show when={sugg() === "loading"}>
-                    <p class="ai-thinking small">Claude is looking at your collections…</p>
-                  </Show>
-                  <Show when={Array.isArray(sugg()) && sugg()}>
-                    {(list) => (
-                      <div class="triage-sugg">
-                        <span class="spark">✦</span>
-                        <For each={list() as AiSuggestion[]}>
-                          {(s, idx) => (
-                            <button type="button" class="btn small ai" onClick={() => p.onFile(n(), s)} title={s.why}>
-                              <kbd>{idx() + 1}</kbd> {s.kind === "merge" ? `Add to ${s.title}` : folderName(s.folder)}
+                    <Show when={versions().length > 1}>
+                      <div class="qb-versions" role="tablist" aria-label="Versions">
+                        <For each={versions()}>
+                          {(v, i) => (
+                            <button type="button" role="tab" class="qb-ver" aria-selected={i() === vi()} classList={{ on: i() === vi() }} onClick={() => setVi(i())}>
+                              {v.name}
                             </button>
                           )}
                         </For>
                       </div>
-                    )}
-                  </Show>
-                  <div class="triage-row">
-                    <span class="muted small">File to</span>
-                    <For each={places()}>
-                      {(r, idx) => (
-                        <button
-                          type="button"
-                          class="btn small"
-                          onClick={() => (p.onFileTarget ? p.onFileTarget(n(), r.t) : p.onMove(n()))}
-                        >
-                          <kbd>{idx() + 1}</kbd>
-                          <Mark folder={r.folder} size={11} />
-                          {r.label}
-                        </button>
-                      )}
-                    </For>
-                    <button type="button" class="btn small" onClick={() => p.onMove(n())}>
-                      More… <kbd>m</kbd>
-                    </button>
-                    <span class="grow" />
-                    <button type="button" class="btn small ai" onClick={suggest}>
-                      <span class="spark">✦</span> Suggest <kbd>s</kbd>
-                    </button>
-                    <Show when={p.onLater}>
-                      <button type="button" class="btn small" onClick={() => p.onLater?.(n())} title="Keep for tomorrow (l)">
-                        Later <kbd>l</kbd>
-                      </button>
                     </Show>
-                    <button type="button" class="btn small" onClick={() => p.onDelete(n())}>
-                      Delete <kbd>d</kbd>
+                  </div>
+                  <div class="copy-head-meta">
+                    <span>
+                      {p.copies ? `copied ${p.copies}× · ` : ""}edited {ago(n().modifiedAt)}
+                    </span>
+                    <span class="grow" />
+                    <button type="button" class="qb-key" onClick={() => p.onEdit(n().id)}>
+                      <b>e</b> edit
+                    </button>
+                    <button type="button" class="qb-key" onClick={() => p.onMove(n())}>
+                      <b>m</b> move
+                    </button>
+                    <button type="button" class="qb-key" onClick={() => p.onDelete(n())}>
+                      <b>d</b> delete
                     </button>
                   </div>
+                </header>
+                <div class="direct-copy-card" classList={{ code: isCode(), flash: flashed() }}>
+                  <div class="copy-card-text">
+                    <Show when={isCode() && cp().lang}>
+                      <div class="picker-peek-lang">{cp().lang}</div>
+                    </Show>
+                    <InlineTemplate text={isCode() ? cp().text : text()} state={state} code={isCode()} onSubmit={() => void copy("plain")} />
+                  </div>
+                  <div class="copy-card-foot">
+                    <button type="button" class="btn small primary" onClick={() => void copy("plain")}>
+                      {flashed() ? "Copied" : "Copy"}
+                    </button>
+                    <button type="button" class="qb-link" onClick={() => void copy("markdown")}>
+                      As Markdown
+                    </button>
+                    <Show when={fields().length}>
+                      <button type="button" class="qb-link" onClick={() => void copy("raw")}>
+                        With the blanks
+                      </button>
+                    </Show>
+                    <span class="grow" />
+                    <span class="muted small">
+                      <Show when={fields().length}>Tab next blank · </Show>
+                      <Show when={versions().length > 1}>Alt ← → version · </Show>Enter copy
+                    </span>
+                  </div>
                 </div>
-              </Show>
-            </footer>
+              </div>
+            </Show>
           </div>
         )}
       </Show>

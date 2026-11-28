@@ -283,8 +283,14 @@
 .side-pin .side-name {
   color: var(--ink-2);
 }
-.side-pin.on .side-name {
+.side-pin.on .side-name,
+.side-pin.open .side-name {
   color: var(--ink);
+}
+/* Open on the page while a list is lit: its dot rings, rather than a second highlight. */
+.side-pin.open .pin-mark::before {
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .pin-mark {
   display: inline-grid;

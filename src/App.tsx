@@ -88,6 +88,8 @@ export default function App() {
   const [lastPlace, setLastPlace] = createSignal<string>("inbox");
   const [stage, setStage] = createSignal<Stage>({ kind: "note", id: null, folder: NEW_FOLDER, focus: true });
   const [title, setTitle] = createSignal("");
+  /** The open task picked last in Open tasks, shown on its note's page when that loads. */
+  let taskLine: string | null = null;
   const [readMode, setReadMode] = createSignal(false);
   const [inspector, setInspector] = createSignal<"about" | "history" | null>(null);
   const [bar, setBar] = createSignal<"all" | "notes" | "beside" | "about" | null>(null);
@@ -737,6 +739,7 @@ export default function App() {
       <TitleBar
         title={barTitle()}
         folder={settings() ? null : activeFolder()}
+        place={settings() ? null : pane()?.kind === "tasks" ? "Open tasks" : null}
         canMove={onNote() && !onDay()}
         onMove={(anchor) => current() && setMoving({ note: current()!, anchor })}
         sidebar={sideOn()}
@@ -760,6 +763,7 @@ export default function App() {
             noteId={stage().kind === "note" ? (current()?.id ?? null) : null}
             onNote={(id) => void openNote(id)}
             here={here()}
+            listOpen={pane() !== null}
             docked={docked()}
             root={root()}
             onNew={() => void newNote()}
@@ -798,7 +802,11 @@ export default function App() {
           <Tasks
             rev={rev()}
             activeNoteId={stage().kind === "note" ? (current()?.id ?? null) : null}
-            onSelect={(id) => void setNoteStage({ id, folder: "", focus: false })}
+            onSelect={(id, text) => {
+              taskLine = text ?? null;
+              if (current()?.id === id && taskLine) page?.showTask(taskLine);
+              else void setNoteStage({ id, folder: "", focus: false });
+            }}
             onTicked={(id) => {
               setRev((r) => r + 1);
               if (current()?.id === id) void page?.refresh();
@@ -860,7 +868,12 @@ export default function App() {
                   onTitle={setTitle}
                   day={v().day ?? null}
                   onDay={(d) => void openDay(d)}
-                  onNoteId={(id) => (seen(id), setNoteFolder(page?.note()?.folder ?? null))}
+                  onNoteId={(id) => {
+                    seen(id);
+                    setNoteFolder(page?.note()?.folder ?? null);
+                    // Picked from Open tasks: show the task's line once the note is in.
+                    if (taskLine && id !== null) queueMicrotask(() => (page?.showTask(taskLine!), (taskLine = null)));
+                  }}
                   onBeside={(id) => void openBeside(id)}
                   onAsk={(about) => (setAsking(about), setBar("about"))}
                   onAskNotes={(q) => (setAskAll(q ?? ""), setBar("all"))}

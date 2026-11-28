@@ -44,6 +44,8 @@ export default function TitleBar(p: {
   title: string;
   /** Current note's folder, when editing a saved note (clickable for inline Move). */
   folder?: string | null;
+  /** A list that is not a folder, such as Open tasks: shown in the folder's place, since that is where you are. */
+  place?: string | null;
   canMove?: boolean;
   onMove?(anchor: { x: number; y: number }): void;
   sidebar: boolean;
@@ -83,7 +85,11 @@ export default function TitleBar(p: {
           {Icon.sidebar}
         </button>
         <div class="titlebar-crumb" data-tauri-drag-region>
-          <Show when={p.folder != null}>
+          <Show when={p.place}>
+            <span class="crumb-folder">{p.place}</span>
+            <span class="crumb-sep" aria-hidden="true">/</span>
+          </Show>
+          <Show when={!p.place && p.folder != null}>
             <Show
               when={p.canMove && p.onMove}
               fallback={<span class="crumb-folder">{folderName(p.folder!)}</span>}

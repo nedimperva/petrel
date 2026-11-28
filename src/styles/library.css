@@ -361,6 +361,9 @@
   flex: 1;
   display: flex;
   min-width: 0;
+  /* The full height of the stage, so the inbox tray sits at its foot whatever the capture's length. */
+  height: 100%;
+  min-height: 0;
 }
 .sheet-inline .lsheet {
   width: 100%;
@@ -1594,6 +1597,13 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.ws-row-title.capture {
+  font: 400 var(--t-rd) / 1.45 var(--font-write);
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .ws-row-sub {
   font-size: var(--t-xs);
   color: var(--muted);
@@ -1689,7 +1699,9 @@
   gap: var(--s-3);
 }
 .direct-copy-card {
-  padding: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-radius: var(--r-lg);
   background: var(--raised);
   border: 1px solid var(--line);
@@ -1705,30 +1717,98 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.direct-sheet-bar {
-  flex: none;
-  border-top: 1px solid var(--line);
-  background: var(--sunk);
-  padding: var(--s-3) var(--s-5);
+.lsheet.direct-sheet {
+  display: flex;
 }
-.direct-copy-actions,
-.inbox-triage-bar {
-  max-width: 760px;
-  margin: 0 auto;
+.inbox-meta,
+.copy-head-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+.copy-head {
   display: flex;
   flex-direction: column;
-  gap: var(--s-2);
+  gap: 6px;
 }
-.direct-copy-actions {
-  flex-direction: row;
-  align-items: center;
+.copy-head-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-4);
+  min-width: 0;
 }
-.triage-sugg,
-.triage-row {
+.copy-head .lsheet-title {
+  margin: 0;
+}
+.copy-card-text {
+  padding: var(--s-5);
+}
+.copy-card-foot {
   display: flex;
   align-items: center;
+  gap: var(--s-4);
+  padding: 10px var(--s-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--t-sm);
+}
+/* The inbox tray, pinned to the foot of the stage: one line, or two in a narrow window, whatever the capture. */
+.inbox-tray {
+  flex: none;
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px var(--s-2);
+  min-width: 0;
+  padding: 10px var(--s-5);
+  border-top: 1px solid var(--line);
+  background: var(--sunk);
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+.inbox-tray > .muted {
+  margin-right: 4px;
+}
+.inbox-tray .qb-key {
+  margin-left: var(--s-2);
+}
+.tray-slot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
+  max-width: 180px;
+  padding: 4px 9px 4px 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--raised);
+  color: var(--ink-2);
+}
+.tray-slot:hover {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.tray-slot.ai {
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+.tray-num {
+  flex: none;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--sunk);
+  color: var(--muted);
+  font-size: var(--t-xs);
+  text-align: center;
+}
+.tray-label {
+  min-width: 0;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .inbox-clear-stage {
   height: 100%;

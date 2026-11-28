@@ -15,7 +15,7 @@ import { toggleTask } from "../editor/commands";
 import { createEditor, type EditorHandle } from "../editor/editor";
 import { cleanPaste } from "../editor/paste";
 import { pictureExtensions } from "../editor/pictures";
-import { clock, dayTally, dayTitle, dropBareStamps, isDayNote, JOURNAL, shouldStartFreshEntry, tallyLine, today } from "../journal/days";
+import { clock, dayTally, dayTitle, dropBareStamps, isDayNote, JOURNAL, listName, shouldStartFreshEntry, tallyLine, today } from "../journal/days";
 import { dayExtensions, refreshBareTail, startFreshEntry } from "../journal/stamps";
 import { linkExtensions } from "../notes/links";
 import { snippetCompletions } from "../editor/snippets";
@@ -59,6 +59,8 @@ export interface NotePageHandle {
   /** The file changed on disk: load it again where you were. False when it could not be. */
   refresh(): Promise<boolean>;
   focus(): void;
+  /** Selects and scrolls to the line holding this open task, as Open tasks picks it. */
+  showTask(text: string): void;
 }
 
 interface Props {
@@ -181,7 +183,8 @@ export default function NotePage(p: Props) {
   const [near, setNear] = createSignal<NoteSummary[]>([]);
   const similar = () => {
     const out = new Set(outLinks().map((t) => (t.split("/").pop() ?? t).toLowerCase()));
-    return near().filter((n) => !out.has(n.title.toLowerCase()));
+    // Pages only: a capture in the inbox is not somewhere to go from here yet.
+    return near().filter((n) => n.folder !== "inbox" && !out.has(n.title.toLowerCase()));
   };
 
   const keepPlace = () => {
@@ -707,6 +710,16 @@ export default function NotePage(p: Props) {
         view().focus();
       },
       reload: () => load(note()?.id ?? null),
+      showTask: (text) => {
+        const doc = view().state.doc;
+        for (let n = 1; n <= doc.lines; n++) {
+          const line = doc.line(n);
+          if (/\[ \]/.test(line.text) && line.text.includes(text)) {
+            view().dispatch({ selection: { anchor: line.from, head: line.to }, scrollIntoView: true });
+            return;
+          }
+        }
+      },
       dirty: () => saver.dirty(),
       refresh: async () => {
         const n = note();
@@ -1033,7 +1046,7 @@ export default function NotePage(p: Props) {
                         <For each={similar()}>
                           {(n) => (
                             <button class="link-row" onClick={() => p.onOpen(n.id)}>
-                              <span class="link-title">{n.folder === "inbox" ? n.preview.split("\n")[0] || n.title : n.title}</span>
+                              <span class="link-title">{listName(n)}</span>
                               <span class="link-line">{folderName(n.folder)}</span>
                             </button>
                           )}
