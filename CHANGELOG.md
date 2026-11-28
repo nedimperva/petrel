@@ -18,6 +18,7 @@ section fails. Keep entries short and in the user's language: what changed for t
 - One Quick Bar for capture and copy (Ctrl Tab between them). Copy lists only things to copy, under their
   collection's name; a click picks a row and never copies, Enter, a double click or Copy does, and the bar stays a
   moment to say so. Versions are words by the title; the selection you came from is one quiet line.
+- Nothing slides or fades when it opens or closes, or when a key does something; only feedback moves, briefly.
 - Capture has no foot: one top bar says where it goes (a pill with a short numbered list), shows the scratch pages
   as dots, the save state and ? for the keys. The selection is a card again with an × to drop it, and is read once
   per key.

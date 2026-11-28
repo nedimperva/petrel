@@ -121,30 +121,53 @@
   font-size: var(--t-xs);
 }
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-.toast {
-  animation-name: toast-rise;
-}
-@keyframes toast-rise {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 4px);
-  }
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
 @keyframes breathe {
   50% {
     opacity: 0.5;
   }
+}
+
+/* Motion, all of it. Open and close are instant, and so is anything a key does. What moves is feedback: a
+   panel such as History arriving, a toast, an answer, a notice, the saved mark. It eases out from 0.95 in under
+   200 ms, transform and opacity only, by transition so it can be interrupted. */
+.panel,
+.toast,
+.explain,
+.update-notice,
+.page-foot .notice,
+.state.saved {
+  transition:
+    opacity var(--d-base) var(--ease),
+    transform var(--d-base) var(--ease);
+}
+@starting-style {
+  .panel,
+  .explain,
+  .update-notice {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  .page-foot .notice,
+  .state.saved {
+    opacity: 0;
+  }
+  .toast {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.95);
+  }
+}
+/* A press answers at once. */
+.btn,
+.icon-btn,
+.qb-dest,
+.qb-help {
+  transition: transform var(--d-fast) var(--ease);
+}
+.btn:not(:disabled):active,
+.icon-btn:not(:disabled):active,
+.qb-dest:active,
+.qb-help:active {
+  transform: scale(0.97);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -176,9 +199,11 @@
   font-size: var(--t-rd);
   line-height: 1;
 }
-.chip-x:hover {
-  background: var(--hover);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .chip-x:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .qb-capture .cm-line.cap-quote-line {
   background: var(--sunk);
@@ -286,9 +311,13 @@
   background: var(--accent-wash);
   text-decoration: none;
 }
-.fill-blank.active,
-.fill-blank:hover {
+.fill-blank.active {
   box-shadow: inset 0 -1.5px 0 var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fill-blank:hover {
+    box-shadow: inset 0 -1.5px 0 var(--accent);
+  }
 }
 .fill-side {
   width: clamp(200px, 42%, 280px);
@@ -355,9 +384,11 @@
 button.fill-key {
   cursor: pointer;
 }
-button.fill-key:hover {
-  background: var(--hover);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  button.fill-key:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .fill-key.main {
   color: var(--accent-ink);
@@ -522,8 +553,10 @@ button.fill-key:hover {
   color: var(--muted);
   font: 500 var(--t-sm) / 1 var(--font-ui);
 }
-.qb-tab:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .qb-tab:hover {
+    color: var(--ink);
+  }
 }
 .qb-tab.on {
   color: var(--ink);
@@ -560,8 +593,10 @@ button.fill-key:hover {
 .quickbar .picker-row {
   cursor: default;
 }
-.quickbar .picker-row:not(.on):hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .quickbar .picker-row:not(.on):hover {
+    background: var(--hover);
+  }
 }
 .quickbar .picker-section {
   padding: 12px 10px 4px;
@@ -591,8 +626,10 @@ button.fill-key:hover {
   color: var(--muted);
   font-size: var(--t-sm);
 }
-.qb-ver:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .qb-ver:hover {
+    color: var(--ink);
+  }
 }
 .qb-ver.on {
   color: var(--accent-ink);
@@ -614,9 +651,11 @@ button.fill-key:hover {
   color: var(--muted);
   white-space: nowrap;
 }
-.qb-link:hover {
-  color: var(--ink);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .qb-link:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
 }
 .qb-key {
   color: var(--muted);
@@ -626,8 +665,10 @@ button.fill-key:hover {
   color: var(--ink);
   font-weight: 600;
 }
-.qb-key:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .qb-key:hover {
+    color: var(--ink);
+  }
 }
 
 /* Capture has no foot: where it goes, the scratch pages and the save state sit in the top bar. */

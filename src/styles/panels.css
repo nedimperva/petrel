@@ -89,15 +89,20 @@
   gap: 6px;
 }
 
-/* Copy flashes the card once in its collection's colour. */
-.lcard.flash {
-  animation: copied 700ms var(--ease);
+/* Copy rings the card once in its collection's colour: on with the class, fading out as it goes. */
+.lcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--hue, var(--accent));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--d-slow) var(--ease);
 }
-@keyframes copied {
-  20% {
-    background: var(--hue-soft);
-    box-shadow: 0 0 0 2px var(--hue);
-  }
+.lcard.flash::after {
+  opacity: 1;
+  transition-duration: 0ms;
 }
 
 /* `_from capture_` under an entry on a day's page. */
@@ -170,7 +175,6 @@
   background: var(--raised);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
-  animation: rise var(--d-base) var(--ease);
 }
 .settle-head h2 {
   margin: 0 0 4px;
@@ -248,9 +252,13 @@
   background: none;
   cursor: pointer;
 }
-.task-box:hover,
 .task-row.on .task-box {
   border-color: var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .task-box:hover {
+    border-color: var(--accent);
+  }
 }
 
 /* Collections of pages: tiles at the end of the shelf, their notes found with Ctrl K. */
@@ -273,8 +281,10 @@
   font-size: var(--t-sm);
   cursor: pointer;
 }
-.page-tile:hover {
-  border-color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .page-tile:hover {
+    border-color: var(--accent);
+  }
 }
 /* ---- the one AI menu: Ctrl J, or / on an empty line ----------------------------------------------------- */
 
@@ -350,7 +360,6 @@
   height: 36px;
   padding: 0 8px;
   color: var(--ink);
-  transition: background var(--d-fast) var(--ease);
 }
 .ai-menu .menu-item.on {
   background: var(--accent-soft);
@@ -421,16 +430,6 @@
 
 /* ---- one overlay that grows into a panel: Ctrl K, tasks, the week, history -------------------------------- */
 
-/* Every overlay comes and goes the same way. */
-.palette,
-.panel,
-.dialog,
-.lsheet,
-.settle,
-.switcher,
-.menu {
-  animation: rise var(--d-base) var(--ease);
-}
 .scrim.top > .panel {
   max-height: 78vh;
 }
@@ -507,11 +506,13 @@
 .note-margin {
   transition: opacity var(--d-slow) var(--ease);
 }
-:root.writing-quiet .titlebar:not(:hover),
-:root.writing-quiet .sidebar:not(:hover):not(:focus-within),
-:root.writing-quiet .page-foot:not(:hover),
-:root.writing-quiet .note-margin:not(:hover) {
-  opacity: 0.08;
+@media (hover: hover) and (pointer: fine) {
+  :root.writing-quiet .titlebar:not(:hover),
+  :root.writing-quiet .sidebar:not(:hover):not(:focus-within),
+  :root.writing-quiet .page-foot:not(:hover),
+  :root.writing-quiet .note-margin:not(:hover) {
+    opacity: 0.08;
+  }
 }
 
 /* ---- Ctrl K: the highlighted note beside the list ----------------------------------------------------------- */
@@ -679,7 +680,6 @@
   background: var(--raised);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
-  animation: rise var(--d-base) var(--ease);
 }
 .update-text {
   flex: 1;
@@ -704,18 +704,6 @@
   background-color: var(--paper);
   background-image: var(--grain);
   outline: none;
-  animation: reading-in var(--d-slow) var(--ease);
-}
-@keyframes reading-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .reading {
-    animation: none;
-  }
 }
 .reading-page {
   max-width: 720px;

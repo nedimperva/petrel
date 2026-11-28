@@ -53,8 +53,8 @@
 
   --d-fast: 120ms;
   --d-base: 160ms;
-  --d-slow: 240ms;
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --d-slow: 180ms;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
 
   --font-ui: "Inter Variable", "Inter", system-ui, sans-serif;
   --font-write: "Literata Variable", "Literata", Charter, Georgia, serif;

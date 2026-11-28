@@ -293,6 +293,14 @@ one change: the Quick Bar keeps two tabs, and Copy shows only things to copy, ne
   recent pages, never things to copy; digits pick), five scratch dots (solid when they hold words), the save state
   and ? for the keys. The keys that matter are in the empty page's placeholder. The quote is a card
   (`quoteCard` in `QuickBar.tsx`) with its own × to drop it.
+- Motion (owner, 2026-11-28, from Emil Kowalski's rules): open and close are instant (Ctrl K, the Quick Bar,
+  sheets, dialogs, menus, the sidebar, Settings, the reader), and so is anything a key does (switching notes or
+  days, Enter to copy closes the Quick Bar at once). What moves is feedback: a panel such as History or the keys
+  sheet, a toast, an answer, a notice, the saved mark, the copy ring. It eases out with cubic-bezier(0.23, 1, 0.32,
+  1) in under 200 ms, from scale 0.95, transform and opacity only, by transition with `@starting-style` (the rules
+  are together in `windows.css`). Buttons press to 0.97. Every `:hover` rule sits inside `@media (hover: hover) and
+  (pointer: fine)`. Reduced motion stops everything. The only keyframes left are the working signs (AI thinking,
+  streaming, sync busy).
 - Both tabs share one read of the window in front (`remember_context` in `main.rs`; `picker_context` is gone).
 - Inbox (`library/Sheet.tsx`): the tray is the foot of the stage; slots are Claude's picks then the usual places,
   three of them, keys 1–3, m for more.

@@ -15,8 +15,10 @@
   font-size: var(--t-sm);
   transition: opacity var(--d-slow) var(--ease);
 }
-.note-outline.quiet:not(:hover) {
-  opacity: 0.2;
+@media (hover: hover) and (pointer: fine) {
+  .note-outline.quiet:not(:hover) {
+    opacity: 0.2;
+  }
 }
 .outline-row {
   padding: 3px 8px;
@@ -31,8 +33,10 @@
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.outline-row:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .outline-row:hover {
+    color: var(--ink);
+  }
 }
 .outline-row.on {
   border-left-color: var(--accent);
@@ -119,7 +123,6 @@
   background: var(--raised);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
-  animation: rise var(--d-base) var(--ease);
 }
 .switcher-row {
   display: flex;
@@ -147,7 +150,6 @@
 /* A line in the footer that says what just happened, then goes. */
 .page-foot .notice {
   color: var(--accent);
-  animation: fade var(--d-slow) var(--ease);
 }
 
 /* ---- the right margin: what is about the note (its headings, what links here, the month on a day's page) --- */
@@ -186,9 +188,13 @@
 .rail-dash.on {
   background: var(--ink-2);
 }
-.margin-dock:hover .margin-rail,
 .margin-dock:focus-within .margin-rail {
   opacity: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .margin-dock:hover .margin-rail {
+    opacity: 0;
+  }
 }
 .note-margin {
   position: absolute;
@@ -217,11 +223,17 @@
     opacity var(--d-base) var(--ease),
     transform var(--d-base) var(--ease);
 }
-.margin-dock:hover .note-margin,
 .margin-dock:focus-within .note-margin {
   opacity: 1;
   pointer-events: auto;
   transform: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .margin-dock:hover .note-margin {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
 }
 .note-margin:not(:has(> *)) {
   display: none;
@@ -260,14 +272,18 @@
     scrollbar-color: transparent transparent;
     gap: var(--s-6);
   }
-  .page:not(.beside-open) .note-margin:hover {
-    scrollbar-color: var(--line-strong) transparent;
+  @media (hover: hover) and (pointer: fine) {
+    .page:not(.beside-open) .note-margin:hover {
+      scrollbar-color: var(--line-strong) transparent;
+    }
   }
   .page:not(.beside-open) .note-margin .day-month {
     max-width: none;
   }
-  .page:not(.beside-open) .note-margin.quiet:not(:hover) {
-    opacity: 0.25;
+  @media (hover: hover) and (pointer: fine) {
+    .page:not(.beside-open) .note-margin.quiet:not(:hover) {
+      opacity: 0.25;
+    }
   }
 }
 .page {
@@ -338,11 +354,13 @@
   padding: 8px 6px;
   border-radius: var(--r-md);
   opacity: 0.65;
-  transition: opacity var(--d-fast) var(--ease), background var(--d-fast) var(--ease);
+  transition: opacity var(--d-fast) var(--ease);
 }
-.margin-rail-btn:hover {
-  opacity: 1;
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .margin-rail-btn:hover {
+    opacity: 1;
+    background: var(--hover);
+  }
 }
 .inspector-drawer {
   width: clamp(250px, 28%, 320px);
@@ -354,8 +372,10 @@
   background: var(--sunk);
   transition: opacity var(--d-slow) var(--ease);
 }
-.inspector-drawer.quiet:not(:hover) {
-  opacity: 0.45;
+@media (hover: hover) and (pointer: fine) {
+  .inspector-drawer.quiet:not(:hover) {
+    opacity: 0.45;
+  }
 }
 .inspector-head {
   flex: none;

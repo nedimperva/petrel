@@ -117,11 +117,13 @@
   cursor: pointer;
   text-align: left;
   outline: none;
-  transition: transform var(--d-base) var(--ease), box-shadow var(--d-base) var(--ease);
+  transition: transform var(--d-base) var(--ease);
 }
-.lcard:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 28px rgba(60, 50, 30, 0.12), 0 0 0 1px var(--line);
+@media (hover: hover) and (pointer: fine) {
+  .lcard:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 28px rgba(60, 50, 30, 0.12), 0 0 0 1px var(--line);
+  }
 }
 .lcard.on {
   box-shadow: 0 0 0 2px var(--accent), 0 10px 28px rgba(47, 79, 154, 0.16);
@@ -147,9 +149,13 @@
   opacity: 0;
   transition: opacity var(--d-fast) var(--ease);
 }
-.lcard:hover .lcard-acts,
 .lcard.on .lcard-acts {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lcard:hover .lcard-acts {
+    opacity: 1;
+  }
 }
 .lcard-act {
   width: 26px;
@@ -160,9 +166,11 @@
   background: var(--sunk);
   color: var(--ink-2);
 }
-.lcard-act:hover {
-  background: var(--hover);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .lcard-act:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .lcard-title {
   margin: 0;
@@ -209,10 +217,12 @@
   color: var(--muted);
   font-size: var(--t-md);
 }
-.lcard.add:hover {
-  transform: none;
-  color: var(--ink);
-  border-color: var(--muted);
+@media (hover: hover) and (pointer: fine) {
+  .lcard.add:hover {
+    transform: none;
+    color: var(--ink);
+    border-color: var(--muted);
+  }
 }
 .sugg {
   display: flex;
@@ -228,8 +238,10 @@
   background: var(--raised);
   text-align: left;
 }
-.sugg-row:hover {
-  box-shadow: 0 0 0 1px var(--line-strong);
+@media (hover: hover) and (pointer: fine) {
+  .sugg-row:hover {
+    box-shadow: 0 0 0 1px var(--line-strong);
+  }
 }
 .sugg-key {
   grid-row: span 2;
@@ -303,8 +315,10 @@
   color: var(--ink);
   cursor: pointer;
 }
-.lib-row:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .lib-row:hover {
+    background: var(--hover);
+  }
 }
 .lib-row.on,
 .lib-row:focus-visible {
@@ -371,7 +385,6 @@
   border-radius: 0;
   box-shadow: none;
   background: var(--paper);
-  animation: none;
 }
 .lib-split .lib-foot {
   grid-column: 1 / -1;
@@ -480,9 +493,11 @@
   border-radius: var(--r-sm);
   padding: 2px 6px;
 }
-.inbox-strip-review:hover {
-  background: var(--hover);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .inbox-strip-review:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .inbox-strip-items {
   display: grid;
@@ -499,8 +514,10 @@
   border-radius: var(--r-md);
   text-align: left;
 }
-.inbox-line:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .inbox-line:hover {
+    background: var(--hover);
+  }
 }
 .inbox-line-text {
   display: -webkit-box;
@@ -539,8 +556,10 @@
   padding: 2px 6px;
   border-radius: var(--r-sm);
 }
-.shelf-all:hover {
-  background: var(--accent-wash);
+@media (hover: hover) and (pointer: fine) {
+  .shelf-all:hover {
+    background: var(--accent-wash);
+  }
 }
 .shelf-row {
   display: grid;
@@ -563,14 +582,16 @@
   text-align: left;
   overflow: hidden;
   cursor: pointer;
-  transition: border-color var(--d-fast) var(--ease), box-shadow var(--d-fast) var(--ease), transform var(--d-fast) var(--ease);
+  transition: transform var(--d-fast) var(--ease);
 }
 .scard.on {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.scard:hover {
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .scard:hover {
+    transform: translateY(-1px);
+  }
 }
 .scard-band {
   position: absolute;
@@ -821,11 +842,15 @@
   gap: 4px;
   flex: none;
 }
-.scard:hover .card-hover-acts,
 .scard.on .card-hover-acts,
-.ccard:hover .card-hover-acts,
 .ccard.on .card-hover-acts {
   display: inline-flex;
+}
+@media (hover: hover) and (pointer: fine) {
+  .scard:hover .card-hover-acts,
+  .ccard:hover .card-hover-acts {
+    display: inline-flex;
+  }
 }
 .card-mini-btn {
   padding: 1px 6px;
@@ -835,9 +860,11 @@
   font: 500 11px / 1.5 var(--font-ui);
   cursor: pointer;
 }
-.card-mini-btn:hover {
-  background: var(--hover);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .card-mini-btn:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .card-sub-tag {
   flex: none;
@@ -846,19 +873,6 @@
   background: var(--sunk);
   color: var(--ink-2);
   font: 500 var(--t-xs) / 1.55 var(--font-ui);
-}
-@keyframes card-copy-flash {
-  0% {
-    border-color: var(--hue, var(--accent));
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--hue, var(--accent)) 32%, transparent);
-  }
-  100% {
-    box-shadow: var(--shadow-sm);
-  }
-}
-.scard.flash,
-.ccard.flash {
-  animation: card-copy-flash 750ms var(--ease);
 }
 
 /* Multi-selection controls: quiet hover check circle + calm bottom action bar. */
@@ -875,7 +889,7 @@
   place-items: center;
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--d-fast) var(--ease), background var(--d-fast) var(--ease), border-color var(--d-fast) var(--ease), transform var(--d-fast) var(--ease);
+  transition: opacity var(--d-fast) var(--ease), transform var(--d-fast) var(--ease);
 }
 .sel-check.on {
   opacity: 1;
@@ -883,16 +897,20 @@
   border-color: var(--accent);
 }
 .selecting .sel-check,
-.ccard:hover .sel-check,
 .ccard.on .sel-check,
 .ccard.picked .sel-check,
-.reader-row:hover .sel-check,
 .reader-row.picked .sel-check,
-.coll-split-row:hover .sel-check,
 .coll-split-row.picked .sel-check,
-.lib-row-selectable:hover .sel-check,
 .lib-row-selectable.picked .sel-check {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ccard:hover .sel-check,
+  .reader-row:hover .sel-check,
+  .coll-split-row:hover .sel-check,
+  .lib-row-selectable:hover .sel-check {
+    opacity: 1;
+  }
 }
 .card-check {
   position: absolute;
@@ -1029,8 +1047,10 @@
   flex-direction: column;
   gap: 3px;
 }
-.reader-row:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .reader-row:hover {
+    background: var(--hover);
+  }
 }
 .reader-row.on {
   background: var(--accent-soft);
@@ -1163,9 +1183,11 @@
   color: var(--muted);
   cursor: pointer;
 }
-.coll-kind-pill:hover {
-  border-color: var(--line-strong);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .coll-kind-pill:hover {
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
 }
 .coll-view-seg {
   flex: none;
@@ -1241,10 +1263,12 @@
   text-align: left;
   overflow: hidden;
   cursor: pointer;
-  transition: border-color var(--d-fast) var(--ease), box-shadow var(--d-fast) var(--ease), transform var(--d-fast) var(--ease);
+  transition: transform var(--d-fast) var(--ease);
 }
-.ccard:hover {
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .ccard:hover {
+    transform: translateY(-1px);
+  }
 }
 .ccard.on {
   border-color: var(--accent);
@@ -1406,8 +1430,10 @@
 .coll-split-row .sel-check {
   margin-top: 2px;
 }
-.coll-split-row:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .coll-split-row:hover {
+    background: var(--hover);
+  }
 }
 .coll-split-row.on {
   background: var(--accent-soft);
@@ -1466,7 +1492,6 @@
   border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
-  animation: lift var(--d-slow) var(--ease);
 }
 .peek-modal-head {
   flex: none;
@@ -1545,8 +1570,10 @@
   text-align: left;
   cursor: pointer;
 }
-.ws-row:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .ws-row:hover {
+    background: var(--hover);
+  }
 }
 .ws-row.on {
   background: var(--accent-soft);
@@ -1564,9 +1591,13 @@
 .ws-row .sel-check {
   margin-top: 2px;
 }
-.ws-row:hover .sel-check,
 .ws-row.picked .sel-check {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ws-row:hover .sel-check {
+    opacity: 1;
+  }
 }
 .ws-row-body {
   flex: 1;
@@ -1630,8 +1661,10 @@
   border-radius: var(--r-md);
   cursor: pointer;
 }
-.ws-task-row:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .ws-task-row:hover {
+    background: var(--hover);
+  }
 }
 .ws-task-row.on {
   background: var(--accent-soft);
@@ -1661,7 +1694,6 @@
   border-radius: 0;
   box-shadow: none;
   background: var(--paper);
-  animation: none;
 }
 .direct-sheet-body {
   flex: 1;
@@ -1706,10 +1738,21 @@
   background: var(--raised);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-sm);
-  transition: border-color var(--d-fast) var(--ease), box-shadow var(--d-fast) var(--ease);
+  position: relative;
 }
-.direct-copy-card.flash {
-  animation: card-copy-flash 750ms var(--ease);
+.direct-copy-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--hue, var(--accent)) 55%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--d-slow) var(--ease);
+}
+.direct-copy-card.flash::after {
+  opacity: 1;
+  transition-duration: 0ms;
 }
 .inbox-capture-text {
   font: 400 19px / 1.7 var(--font-write);
@@ -1785,9 +1828,11 @@
   background: var(--raised);
   color: var(--ink-2);
 }
-.tray-slot:hover {
-  color: var(--ink);
-  border-color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .tray-slot:hover {
+    color: var(--ink);
+    border-color: var(--accent);
+  }
 }
 .tray-slot.ai {
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);

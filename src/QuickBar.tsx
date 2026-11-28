@@ -276,7 +276,7 @@ export default function QuickBar() {
     rest();
   };
 
-  async function doCopy(n: NoteSummary | undefined, paste: boolean, shift = false) {
+  async function doCopy(n: NoteSummary | undefined, paste: boolean, shift = false, byKey = false) {
     if (!n || closing) return;
     const out = shownBlanks().length ? blankState.out() : shown();
     if (shownBlanks().length) void blankState.keep();
@@ -287,10 +287,12 @@ export default function QuickBar() {
       rest();
       return void (await api()).pasteIntoFront(shift).catch((e) => console.warn("paste", e));
     }
-    // copyFilled says "Copied"; the bar stays a moment so that is seen, and its going is explained.
-    closing = true;
-    await new Promise((r) => setTimeout(r, 350));
-    closing = false;
+    // A key copies and the bar is gone at once. A click leaves it a moment, so "Copied" is seen.
+    if (!byKey) {
+      closing = true;
+      await new Promise((r) => setTimeout(r, 300));
+      closing = false;
+    }
     await closeCopy();
   }
 
@@ -781,7 +783,7 @@ export default function QuickBar() {
       stepGroup(e.shiftKey);
     } else if (!inBlank && e.key === "Enter") {
       e.preventDefault();
-      void doCopy(sel(), mod, e.shiftKey);
+      void doCopy(sel(), mod, e.shiftKey, true);
     } else if (!inBlank && e.key === "Escape") {
       e.preventDefault();
       if (q()) {
@@ -1160,7 +1162,7 @@ export default function QuickBar() {
                           state={blankState}
                           code={code()}
                           renderText={renderHighlighted}
-                          onSubmit={(paste, shift) => void doCopy(n(), paste, shift)}
+                          onSubmit={(paste, shift) => void doCopy(n(), paste, shift, true)}
                           onEscape={() => searchInput?.focus()}
                         />
                       </div>

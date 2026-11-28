@@ -23,19 +23,12 @@
   box-sizing: border-box;
   background: var(--sunk);
   box-shadow: var(--shadow-lg);
-  animation: slide-in var(--d-base) var(--ease);
 }
 .sidebar.docked {
   position: static;
   flex: none;
   box-shadow: none;
   border-right: 1px solid var(--line);
-  animation: none;
-}
-@keyframes slide-in {
-  from {
-    transform: translateX(-100%);
-  }
 }
 .side-scrim {
   position: absolute;
@@ -116,11 +109,17 @@
   flex: none;
   color: var(--muted);
 }
-.side-row:hover,
 .side-row:focus-visible {
   outline: none;
   background: var(--hover);
   color: var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .side-row:hover {
+    outline: none;
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .side-row.on {
   background: var(--accent-soft);
@@ -153,15 +152,21 @@
   color: var(--muted);
   border-radius: var(--r-sm);
 }
-.side-row:hover .side-more {
-  display: inline-block;
+@media (hover: hover) and (pointer: fine) {
+  .side-row:hover .side-more {
+    display: inline-block;
+  }
 }
-.side-row:hover .side-count {
-  display: none;
+@media (hover: hover) and (pointer: fine) {
+  .side-row:hover .side-count {
+    display: none;
+  }
 }
-.side-more:hover {
-  background: var(--line);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .side-more:hover {
+    background: var(--line);
+    color: var(--ink);
+  }
 }
 .side-row.editing {
   background: var(--raised);
@@ -245,29 +250,43 @@
   color: var(--ink-2);
   font-weight: 500;
 }
-.side-new:hover,
 .side-new:focus-visible {
   background: var(--hover);
   color: var(--ink);
   outline: none;
 }
+@media (hover: hover) and (pointer: fine) {
+  .side-new:hover {
+    background: var(--hover);
+    color: var(--ink);
+    outline: none;
+  }
+}
 .side-new .keys {
   opacity: 0;
   transition: opacity var(--d-fast) var(--ease);
 }
-.side-new:hover .keys,
 .side-new:focus-visible .keys {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .side-new:hover .keys {
+    opacity: 1;
+  }
 }
 .side-count {
   opacity: 0;
   transition: opacity var(--d-fast) var(--ease);
 }
-.side-row:hover .side-count,
 .side-row:focus-visible .side-count,
 .side-row.on .side-count,
 .side-count.keep {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .side-row:hover .side-count {
+    opacity: 1;
+  }
 }
 .side-head {
   color: var(--faint);

@@ -37,9 +37,13 @@
   border-radius: var(--r-md);
   cursor: pointer;
 }
-.mark-btn:hover .mark.tile,
 .mark-btn:focus-visible .mark.tile {
   box-shadow: 0 0 0 2px var(--hue);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mark-btn:hover .mark.tile {
+    box-shadow: 0 0 0 2px var(--hue);
+  }
 }
 .shelf-head {
   align-items: center;

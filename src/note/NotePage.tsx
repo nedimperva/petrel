@@ -194,29 +194,6 @@ export default function NotePage(p: Props) {
     places.set(n.id, { ...sel, top: host.closest(".page-main")?.scrollTop ?? 0 });
   };
 
-  /** The note or day just shown, so a day after it slides in from the right and one before from the left. */
-  let shown: { id: number | null; day: string | null } | null = null;
-  /** A short fade as another note arrives, a slide between days; nothing when the system asks for less motion. */
-  function arrive(id: number | null) {
-    const day = p.day ?? null;
-    const before = shown;
-    shown = { id, day };
-    if (!before || (before.id === id && before.day === day && id !== null)) return;
-    if (typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const sheet = host?.closest(".sheet") as HTMLElement | null;
-    if (!sheet?.animate) return;
-    const to = day ?? null;
-    const from = before.day;
-    const dx = to && from && to !== from ? (to > from ? 22 : -22) : 0;
-    sheet.animate(
-      [
-        { opacity: 0.25, transform: `translate(${dx}px, ${dx ? 0 : 6}px)` },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: dx ? 220 : 170, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
-    );
-  }
-
   async function load(id: number | null) {
     await saver?.flush();
     keepPlace();
@@ -225,7 +202,6 @@ export default function NotePage(p: Props) {
     setExplain(null);
     if (id === null) {
       saver.load(null);
-      arrive(null);
       setNote(null);
       setTitle("");
       setLinks({ linked: [], mentioned: [] });
@@ -251,7 +227,6 @@ export default function NotePage(p: Props) {
     try {
       const n = await (await api()).openNote(id);
       saver.load(n);
-      arrive(n.id);
       setTitle(n.title);
       measure();
       void loadLinks(n.id);
