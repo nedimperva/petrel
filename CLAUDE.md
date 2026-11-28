@@ -12,7 +12,9 @@ keys; `docs/design/petrel.md` is the design; this file covers state and decision
   window, label `quickbar` (`src/QuickBar.tsx`, tabs Copy and Capture); the library, reader and review were folded
   into `src/library/WorkspaceList.tsx` beside the stage (`Sheet.tsx` for a card or a capture). Copy shows only
   things to copy (owner, 2026-11-28: pages are found with Ctrl K). Styles for the Quick Bar target `.quickbar` and
-  `.qb-capture`; the old `.capture` and `.picker` window rules are gone. Summary in `docs/design/petrel.md` › Polish
+  `.qb-capture`; the old `.capture` and `.picker` window rules are gone. Capture has no foot (option C of
+  https://claude.ai/artifact/TNrBSfwSByT3dckb1RXWZV). Motion is feedback only; open, close and key actions are
+  instant (rules together in `windows.css`, hover behind a fine-pointer media query). Summary in `docs/design/petrel.md` › Polish
   for one workspace. Tried in a browser against the fake store; not on Windows.
 
 - **Ten to make better (owner picked all ten 2026-11-27, board https://claude.ai/artifact/BuHpTWwQPmR31DSssJWMmL),
