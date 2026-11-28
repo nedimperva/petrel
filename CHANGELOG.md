@@ -18,8 +18,9 @@ section fails. Keep entries short and in the user's language: what changed for t
 - One Quick Bar for capture and copy (Ctrl Tab between them). Copy lists only things to copy, under their
   collection's name; a click picks a row and never copies, Enter, a double click or Copy does, and the bar stays a
   moment to say so. Versions are words by the title; the selection you came from is one quiet line.
-- Capture shows the selection as a card again, and one foot says where it goes, which scratch pages have words, and
-  Esc. The selection is read once per key.
+- Capture has no foot: one top bar says where it goes (a pill with a short numbered list), shows the scratch pages
+  as dots, the save state and ? for the keys. The selection is a card again with an × to drop it, and is read once
+  per key.
 - The inbox's filing tray stays at the foot of the page: numbered places, and Claude's picks (s) take the first
   slots instead of adding a row. Claude no longer suggests a conflict copy.
 - A thing to copy is one card with Copy in its foot; lists say "2 versions" and "1 blank".

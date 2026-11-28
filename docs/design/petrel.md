@@ -288,8 +288,11 @@ one change: the Quick Bar keeps two tabs, and Copy shows only things to copy, ne
 - Copy: rows under their collection's heading, most used collection first; Tab goes into the card's blanks, or to
   the next collection when it has none. A click selects, Enter or a double click copies. Esc clears the search,
   then closes. Enter on a focused button presses it.
-- Capture: the quote's `>` marks are hidden on a card (`quoteCard` in `QuickBar.tsx`); the foot holds the places
-  (Inbox, Today, page collections and recent pages, never things to copy), the scratch pages that have words, Esc.
+- Capture (owner picked option C of https://claude.ai/artifact/TNrBSfwSByT3dckb1RXWZV, 2026-11-28): no foot. One
+  top bar holds the tabs, a place pill that opens a numbered list (Inbox, Today, up to five page collections or
+  recent pages, never things to copy; digits pick), five scratch dots (solid when they hold words), the save state
+  and ? for the keys. The keys that matter are in the empty page's placeholder. The quote is a card
+  (`quoteCard` in `QuickBar.tsx`) with its own × to drop it.
 - Both tabs share one read of the window in front (`remember_context` in `main.rs`; `picker_context` is gone).
 - Inbox (`library/Sheet.tsx`): the tray is the foot of the stage; slots are Claude's picks then the usual places,
   three of them, keys 1–3, m for more.

@@ -10,7 +10,7 @@
 
 import { autocompletion, startCompletion, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from "@codemirror/state";
-import { Decoration, EditorView } from "@codemirror/view";
+import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import { createEffect, createMemo, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { aiLive, api, errText, type CaptureContext, type Note, type NoteSummary } from "./api";
 import { fill } from "./blanks";
@@ -58,17 +58,49 @@ const earlierEnd = StateField.define<number>({
 });
 const quoteLine = Decoration.line({ class: "cap-quote-line" });
 const hidden = Decoration.replace({});
-/** The selection at the top reads as a card: its lines on a wash, without the Markdown `>` marks. */
+/** Where the quote card's × reports to; the window sets it once the editor exists. */
+let onDropQuote: () => void = () => {};
+class DropQuoteWidget extends WidgetType {
+  eq() {
+    return true;
+  }
+  toDOM() {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "cap-quote-x";
+    b.textContent = "×";
+    b.title = "Drop the quote";
+    b.setAttribute("aria-label", "Drop the quote");
+    b.onmousedown = (e) => (e.preventDefault(), onDropQuote());
+    return b;
+  }
+  ignoreEvent() {
+    return true;
+  }
+}
+const dropX = Decoration.widget({ widget: new DropQuoteWidget(), side: -1 });
+/** The selection at the top reads as a card: its lines on a wash, without the Markdown `>` marks, and an × to drop it. */
 const quoteCard = EditorView.decorations.compute(["doc"], (s) => {
   const b = new RangeSetBuilder<Decoration>();
   for (let n = 1; n <= s.doc.lines; n++) {
     const line = s.doc.line(n);
     if (!line.text.startsWith(">")) break;
+    const mark = line.from + (line.text.startsWith("> ") ? 2 : 1);
     b.add(line.from, line.from, quoteLine);
-    b.add(line.from, line.from + (line.text.startsWith("> ") ? 2 : 1), hidden);
+    if (n === 1) b.add(line.from, line.from, dropX);
+    b.add(line.from, mark, hidden);
   }
   return b.finish();
 });
+/** The quote's lines at the top, and the blank lines after them. */
+function quoteEnd(s: EditorState): number {
+  let end = 0;
+  let n = 1;
+  for (; n <= s.doc.lines && s.doc.line(n).text.startsWith(">"); n++) end = s.doc.line(n).to;
+  if (!end) return 0;
+  for (; n <= s.doc.lines && !s.doc.line(n).text.trim(); n++) end = s.doc.line(n).to;
+  return Math.min(s.doc.length, end + (n <= s.doc.lines ? 1 : 0));
+}
 const faded = Decoration.mark({ class: "cm-earlier" });
 const earlierDeco = EditorView.decorations.compute([earlierEnd], (s) => {
   const end = s.field(earlierEnd);
@@ -317,7 +349,6 @@ export default function QuickBar() {
   let editor: EditorHandle | undefined;
   let scratchEd: EditorHandle | undefined;
   let capBooted = false;
-  let quoteText = "";
   let folders: string[] = [];
   let impliedTimer: ReturnType<typeof setTimeout> | undefined;
   let armed = "";
@@ -326,7 +357,6 @@ export default function QuickBar() {
   const [save, setSave] = createSignal<SaveState>("saved");
   const [target, setTarget] = createSignal<Target | null>(null);
   const [implied, setImplied] = createSignal<Target | null>(null);
-  const [quoted, setQuoted] = createSignal(false);
   const [earlier, setEarlier] = createSignal<string | null>(null);
   const [earlierShown, setEarlierShown] = createSignal(false);
   const [todayLast, setTodayLast] = createSignal<string | null>(null);
@@ -372,7 +402,7 @@ export default function QuickBar() {
     await saveScratch();
     const to = page() === n ? 0 : n;
     if (to && !scratchEd && scratchHost) {
-      scratchEd = createEditor(scratchHost, scratchChanged, { placeholder: "Scratch pad — stays here, never filed, syncs." });
+      scratchEd = createEditor(scratchHost, scratchChanged, { placeholder: "A scratch page: stays here, never filed. Ctrl Enter moves it into the capture." });
       scratchEd.setExtra([
         pictureExtensions(() => "inbox"),
         cleanPaste(() => say("Pasted as Markdown. Ctrl Z for plain text.")),
@@ -453,11 +483,10 @@ export default function QuickBar() {
   }
 
   function dropQuote() {
-    if (!editor || !quoteText) return;
+    if (!editor) return;
     const v = editor.view;
-    if (v.state.doc.sliceString(0, quoteText.length) === quoteText) v.dispatch({ changes: { from: 0, to: quoteText.length, insert: "" } });
-    quoteText = "";
-    setQuoted(false);
+    const end = quoteEnd(v.state);
+    if (end) v.dispatch({ changes: { from: 0, to: end, insert: "" } });
     v.focus();
   }
 
@@ -555,7 +584,8 @@ export default function QuickBar() {
   async function bootCapture(settings: Record<string, string>, capCtx: CaptureContext | null) {
     if (capBooted || !capHost) return;
     capBooted = true;
-    editor = createEditor(capHost, () => (saver.changed(), readImplied()), { placeholder: "Write it down. @topic, @today or click a place below." });
+    editor = createEditor(capHost, () => (saver.changed(), readImplied()), { placeholder: `Write it down. Esc saves, @ files it, ${keyLabel("capToday")} for today.` });
+    onDropQuote = dropQuote;
     editor.setExtra([
       earlierEnd,
       earlierDeco,
@@ -589,9 +619,7 @@ export default function QuickBar() {
       else {
         editor.insert(quote, true);
         editor.select(quote.length, quote.length);
-        quoteText = quote;
       }
-      setQuoted(true);
     }
     if (mode() === "capture") editor.view.focus();
   }
@@ -664,6 +692,16 @@ export default function QuickBar() {
     }
 
     if (mode() === "capture") {
+      if (destOpen() || keysOpen()) {
+        const n = /^Digit[1-9]$/.test(e.code) && !mod && !e.altKey ? Number(e.code.slice(5)) : 0;
+        if (e.key === "Escape" || n) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (n && destOpen()) pickDest(n - 1);
+          else closeMenus();
+          return;
+        }
+      }
       if (document.querySelector(".cm-tooltip-autocomplete")) return;
       if (mod && !e.altKey && !e.shiftKey && /^Digit[1-5]$/.test(e.code)) {
         e.preventDefault();
@@ -791,9 +829,7 @@ export default function QuickBar() {
           else {
             editor.insert(quote, true);
             editor.select(quote.length, quote.length);
-            quoteText = quote;
           }
-          setQuoted(true);
         }
       }
     });
@@ -837,7 +873,49 @@ export default function QuickBar() {
   };
   const saveLabel = () => (note() || save() !== "saved" ? { saved: "Saved", dirty: "Editing", saving: "Saving…", error: "Not saved" }[save()] : "");
 
-  const places = () => quickTargets().filter((r) => !toCopy(r.folder, faces())).slice(0, 3);
+  // Where a capture goes: one pill in the top bar, opening a short numbered list. @word in the text still files it.
+  const [destOpen, setDestOpen] = createSignal(false);
+  const [keysOpen, setKeysOpen] = createSignal(false);
+  const [destLeft, setDestLeft] = createSignal(0);
+  const dests = (): { label: string; t: Target | null }[] => {
+    const rows: { label: string; t: Target | null }[] = [
+      { label: "Inbox", t: null },
+      { label: "Today", t: { kind: "day", date: today() } },
+      ...quickTargets()
+        .filter((r) => !toCopy(r.folder, faces()))
+        .slice(0, 5)
+        .map((r) => ({ label: r.label, t: r.t as Target })),
+    ];
+    const cur = target() ?? implied();
+    if (cur && !rows.some((r) => isDestOn(r.t))) rows.push({ label: activeDestLabel(), t: cur });
+    return rows;
+  };
+  const destLabel = () => dests().find((r) => isDestOn(r.t))?.label ?? activeDestLabel();
+  function closeMenus() {
+    setDestOpen(false);
+    setKeysOpen(false);
+    editor?.view.focus();
+  }
+  function pickDest(k: number) {
+    const r = dests()[k];
+    if (!r) return;
+    setDestOpen(false);
+    if (r.t?.kind === "day" && (!r.t.date || r.t.date === today())) {
+      if (!goesToday()) void toggleToday();
+      else editor?.view.focus();
+    } else {
+      setTarget(r.t);
+      editor?.view.focus();
+    }
+  }
+  const captureKeys = (): [string, string][] => [
+    ["Esc", "save and hide"],
+    ["@", "file it while typing, @today for today"],
+    [keyLabel("capToday"), "Inbox or today"],
+    ["Ctrl 1–5", "scratch pages, never filed"],
+    ["Ctrl Enter", earlier() !== null ? "start a fresh capture" : page() ? "move the scratch page into the capture" : "save and hide"],
+    ["Ctrl Tab", "Copy"],
+  ];
   const hints = () =>
     (
       [
@@ -859,7 +937,9 @@ export default function QuickBar() {
             Capture
           </button>
         </div>
-        <span class="grow" data-tauri-drag-region />
+        <Show when={mode() === "copy"}>
+          <span class="grow" data-tauri-drag-region />
+        </Show>
         <Show when={mode() === "copy" && selectionText()}>
           <span class="qb-from" title={`Fills {{selection}}`}>
             from {ctx()?.app || "the app in front"}: <span class="qb-from-text">“{selectionSnippet()}”</span>
@@ -868,10 +948,71 @@ export default function QuickBar() {
             </button>
           </span>
         </Show>
-        <Show when={mode() === "capture" && page()}>
-          <span class="qb-from">Scratch page {page()}</span>
+        <Show when={mode() === "capture"}>
+          <span class="qb-dot-sep" aria-hidden="true">·</span>
+          <Show when={page() === 0} fallback={<span class="qb-from">Scratch page {page()}, never filed</span>}>
+            <button
+              type="button"
+              class="qb-dest"
+              aria-haspopup="menu"
+              aria-expanded={destOpen()}
+              onClick={(e) => (setKeysOpen(false), setDestLeft(e.currentTarget.offsetLeft), setDestOpen(!destOpen()))}
+              title="Where this capture goes"
+            >
+              {destLabel()} <span class="qb-caret">⌄</span>
+            </button>
+          </Show>
+          <span class="grow" data-tauri-drag-region />
+          <span class="cap-dots" role="group" aria-label="Scratch pages">
+            <For each={[1, 2, 3, 4, 5]}>
+              {(n) => (
+                <button
+                  type="button"
+                  class={`cap-dot hue-${PAGE_HUES[n - 1]}`}
+                  classList={{ filled: filled()[n - 1], on: page() === n }}
+                  onClick={() => void openScratch(n)}
+                  title={`Scratch page ${n} · Ctrl ${n}`}
+                  aria-label={`Scratch page ${n}`}
+                />
+              )}
+            </For>
+          </span>
+          <Show when={msg()} fallback={<span class={`cap-saved ${save()}`} role="status">{saveLabel()}</span>}>
+            <span class="bad cap-msg">{msg()}</span>
+          </Show>
+          <button type="button" class="qb-help" aria-expanded={keysOpen()} onClick={() => (setDestOpen(false), setKeysOpen(!keysOpen()))} title="Keys">
+            ?
+          </button>
         </Show>
       </header>
+      <Show when={mode() === "capture" && (destOpen() || keysOpen())}>
+        <div class="qb-menu-scrim" onMouseDown={closeMenus} />
+      </Show>
+      <Show when={mode() === "capture" && destOpen()}>
+        <div class="qb-menu qb-dest-menu" role="menu" style={{ left: `${destLeft()}px` }}>
+          <For each={dests()}>
+            {(r, k) => (
+              <button type="button" role="menuitem" class="qb-menu-row" classList={{ on: isDestOn(r.t) }} onClick={() => pickDest(k())}>
+                <span class="qb-menu-n">{k() + 1}</span>
+                {r.label}
+              </button>
+            )}
+          </For>
+          <span class="qb-menu-foot">@word in the text files it anywhere</span>
+        </div>
+      </Show>
+      <Show when={mode() === "capture" && keysOpen()}>
+        <div class="qb-menu qb-keys-menu">
+          <For each={captureKeys()}>
+            {([k, what]) => (
+              <span class="qb-keys-row">
+                <Kbd keys={k} />
+                <span>{what}</span>
+              </span>
+            )}
+          </For>
+        </div>
+      </Show>
 
       {/* COPY */}
       <Show when={mode() === "copy"}>
@@ -1069,77 +1210,6 @@ export default function QuickBar() {
         <div class="capture-text-host" ref={capHost} classList={{ away: page() > 0 }} />
         <div class={`capture-text-host scratch-host hue-${PAGE_HUES[page() - 1] ?? "slate"}`} ref={scratchHost} classList={{ away: page() === 0 }} />
 
-        {/* One foot: where it goes, the scratch pages, Esc. */}
-        <footer class="capture-foot qb-foot" data-tauri-drag-region>
-          <Show
-            when={page() === 0}
-            fallback={
-              <span class="muted" data-tauri-drag-region>
-                Stays here, never filed. <Kbd keys="Ctrl Enter" /> moves it into the capture.
-              </span>
-            }
-          >
-            <span class="muted" data-tauri-drag-region>
-              Goes to
-            </span>
-            <div class="qb-places" role="group" aria-label="Where this capture goes">
-              <button type="button" class="qb-place" classList={{ on: isDestOn(null) }} onClick={() => (setTarget(null), editor?.view.focus())}>
-                Inbox
-              </button>
-              <button type="button" class="qb-place" classList={{ on: isDestOn({ kind: "day", date: today() }) }} onClick={() => void toggleToday()} title={keyLabel("capToday")}>
-                Today
-              </button>
-              <For each={places()}>
-                {(r) => (
-                  <button type="button" class="qb-place" classList={{ on: isDestOn(r.t) }} onClick={() => (setTarget(r.t), editor?.view.focus())}>
-                    {r.label}
-                  </button>
-                )}
-              </For>
-              <Show when={(target() ?? implied()) && !isDestOn(null) && !isDestOn({ kind: "day", date: today() }) && !places().some((r) => isDestOn(r.t))}>
-                <span class="qb-place on">
-                  {activeDestLabel()}
-                  <button type="button" class="chip-x" aria-label="Back to the inbox" onClick={() => (setTarget(null), editor?.view.focus())}>
-                    ×
-                  </button>
-                </span>
-              </Show>
-            </div>
-          </Show>
-          <span class="grow" data-tauri-drag-region />
-          <Show when={page() === 0 && quoted() && quoteText}>
-            <button type="button" class="qb-link" onClick={dropQuote}>
-              Drop quote
-            </button>
-          </Show>
-          <span class="cap-scratch">
-            <Show
-              when={filled().some(Boolean) || page() > 0}
-              fallback={
-                <button type="button" class="qb-link" onClick={() => void openScratch(1)} title="Ctrl 1 to 5">
-                  Scratch
-                </button>
-              }
-            >
-              <span class="cap-scratch-word">Scratch</span>
-              <For each={[1, 2, 3, 4, 5]}>
-                {(n) => (
-                  <Show when={filled()[n - 1] || page() === n}>
-                    <button type="button" class={`cap-num hue-${PAGE_HUES[n - 1]}`} classList={{ on: page() === n }} onClick={() => void openScratch(n)} title={`Ctrl ${n}`}>
-                      {n}
-                    </button>
-                  </Show>
-                )}
-              </For>
-            </Show>
-          </span>
-          <Show when={msg()} fallback={<Show when={saveLabel()}><span class={`cap-saved ${save()}`} role="status">{saveLabel()}</span></Show>}>
-            <span class="bad">{msg()}</span>
-          </Show>
-          <button type="button" class="qb-key" onClick={() => void finishCapture()}>
-            <b>Esc</b> {page() ? "done" : "saves"}
-          </button>
-        </footer>
       </div>
 
       <ToastView />
