@@ -705,7 +705,12 @@ pub async fn ai_suggest_home(app: tauri::AppHandle, note_id: i64) -> R<Vec<Sugge
             .notes_about(&capture.body, 16)
             .map_err(|e| format!("{e:#}"))?
             .into_iter()
-            .filter(|n| n.id != note_id && n.folder != petrel_core::notes::INBOX_DIR)
+            // A conflict copy waits to be settled; filing into it would only deepen the conflict.
+            .filter(|n| {
+                n.id != note_id
+                    && n.folder != petrel_core::notes::INBOX_DIR
+                    && !petrel_core::notes::is_conflict_copy(&n.title)
+            })
             .take(10)
             .collect();
         let folders: Vec<String> = store

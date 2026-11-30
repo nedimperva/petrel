@@ -231,8 +231,9 @@ export function fakeApi(): Api {
           : [],
       ),
     // In the browser a page is opened when it is asked for, so it starts at once.
-    windowReady: () => wait(true),
+    windowReady: () => wait(location.search.includes("capture") ? "capture" : "copy"),
     onOpenWindow: () => wait(undefined),
+    onQuickBarMode: () => wait(undefined),
     showNoteInMain: () => wait(undefined),
     copyText: async (text, html) => {
       try {
@@ -396,7 +397,6 @@ export function fakeApi(): Api {
     },
     copyCounts: async () => ({ ...copies }),
     copyCountsIn: async (app) => ({ ...(copiesIn[app] ?? {}) }),
-    pickerContext: async () => ({ text: "the selected words", app: "Code", title: "main.rs", link: null }),
     readClipboard: async () => "text from the clipboard",
     openTasks: async () => {
       const out: OpenTask[] = [];
@@ -559,7 +559,9 @@ export function fakeApi(): Api {
             title: "The Bread Book, chapter 3",
             link: "https://breadbook.example/chapter-3",
           }
-        : { text: null, app: null, title: null, link: null },
+        : location.search.includes("picker")
+          ? { text: "the selected words", app: "Code", title: "main.rs", link: null }
+          : { text: null, app: null, title: null, link: null },
 
     aiStatus: async () => ({ ready: aiKey !== null, model: aiModels[0], fastModel: aiModels[1], error: null }),
     setAiKey: async (key) => {

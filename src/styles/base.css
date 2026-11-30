@@ -43,7 +43,6 @@ textarea {
   border-radius: var(--r-md);
   padding: 7px 10px;
   outline: none;
-  transition: border-color var(--d-fast) var(--ease), box-shadow var(--d-fast) var(--ease);
 }
 input:focus,
 textarea:focus {
@@ -146,11 +145,12 @@ kbd {
   font-weight: 500;
   font-size: var(--t-md);
   box-shadow: var(--shadow-sm);
-  transition: background var(--d-fast) var(--ease), border-color var(--d-fast) var(--ease);
   white-space: nowrap;
 }
-.btn:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover {
+    background: var(--hover);
+  }
 }
 .btn:disabled {
   opacity: 0.5;
@@ -166,8 +166,10 @@ kbd {
   border-color: var(--accent);
   color: var(--accent-fg);
 }
-.btn.primary:hover {
-  background: var(--accent-ink);
+@media (hover: hover) and (pointer: fine) {
+  .btn.primary:hover {
+    background: var(--accent-ink);
+  }
 }
 .btn.primary kbd {
   background: transparent;
@@ -184,9 +186,11 @@ kbd {
   color: var(--accent-ink);
   font-weight: 500;
 }
-.link:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 .chip {
   display: inline-flex;
@@ -211,8 +215,10 @@ kbd {
   border: 1px solid var(--line);
   background: var(--raised);
 }
-.chip.big:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .chip.big:hover {
+    background: var(--hover);
+  }
 }
 .chip.big.on {
   border-color: transparent;
@@ -271,44 +277,56 @@ kbd {
 .titlebar {
   flex: none;
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
   height: var(--titlebar-h);
+  padding: 0 var(--s-2);
   background: var(--paper);
+  border-bottom: 1px solid var(--line);
   user-select: none;
 }
-.app.in-library .titlebar {
-  background: var(--sunk);
-}
-.titlebar-side,
-.titlebar-end {
-  width: 184px;
-  flex: none;
+.titlebar-left,
+.titlebar-right {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 0 var(--s-2);
+  gap: 6px;
+  min-width: 0;
 }
-.titlebar-end {
-  justify-content: flex-end;
-  padding-right: 0;
-  gap: var(--s-2);
+.titlebar-left {
+  flex: 1;
 }
-/* A narrow window: the sides take only what their buttons need, so the title keeps some room. */
-@media (max-width: 640px) {
-  .titlebar-side,
-  .titlebar-end {
-    width: auto;
+.titlebar-right {
+  flex: none;
+}
+.titlebar-crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--t-sm);
+}
+.crumb-folder {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: var(--r-sm);
+  color: var(--ink-2);
+  font-weight: 500;
+}
+@media (hover: hover) and (pointer: fine) {
+  .crumb-folder.clickable:hover {
+    background: var(--hover);
+    color: var(--ink);
   }
 }
-.titlebar-mid {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.crumb-sep {
+  color: var(--faint);
 }
 .titlebar-title {
-  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -316,9 +334,35 @@ kbd {
   color: var(--muted);
   transition: opacity var(--d-base) var(--ease);
 }
+.titlebar-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+@media (hover: hover) and (pointer: fine) {
+  .titlebar-search:hover {
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+}
+@media (max-width: 680px) {
+  .titlebar-search-label {
+    display: none;
+  }
+}
 /* Writing: the bar keeps quiet until the pointer comes back to it. */
-.app:not(.in-library) .titlebar:not(:hover) .icon-btn {
-  opacity: 0.55;
+@media (hover: hover) and (pointer: fine) {
+  .titlebar:not(:hover) .icon-btn:not(.on),
+  .titlebar:not(:hover) .titlebar-search {
+    opacity: 0.72;
+  }
 }
 .tabs {
   display: flex;
@@ -337,8 +381,10 @@ kbd {
   font-weight: 500;
   white-space: nowrap;
 }
-.tab:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover {
+    background: var(--hover);
+  }
 }
 .tab.on {
   background: var(--raised);
@@ -358,11 +404,13 @@ kbd {
   height: 30px;
   border-radius: var(--r-md);
   color: var(--ink-2);
-  transition: opacity var(--d-fast) var(--ease), background var(--d-fast);
+  transition: opacity var(--d-fast) var(--ease);
 }
-.icon-btn:hover {
-  background: var(--hover);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .window-buttons {
   display: flex;
@@ -378,14 +426,18 @@ kbd {
   background: none;
   color: var(--ink-2);
 }
-.window-buttons button:hover {
-  background: var(--hover);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .window-buttons button:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 /* Red under the pointer, as on Windows. */
-.window-buttons .close:hover {
-  background: #c42b1c;
-  color: #fff;
+@media (hover: hover) and (pointer: fine) {
+  .window-buttons .close:hover {
+    background: #c42b1c;
+    color: #fff;
+  }
 }
 .view {
   flex: 1;

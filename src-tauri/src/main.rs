@@ -39,12 +39,10 @@ pub struct AppState {
     pub hotkey: Mutex<desktop::Hotkey>,
     /// The quick picker's hotkey.
     pub picker_hotkey: Mutex<desktop::Hotkey>,
-    /// What was selected when the capture key was pressed, on its way to the capture window.
+    /// The window in front when a Quick Bar key was pressed, and its selection, on its way to the Quick Bar.
     pub capture_context: Mutex<Option<context::Pending>>,
     /// The Linux primary selection the last capture saw, so an old selection is not brought in twice.
     pub last_primary: Mutex<Option<String>>,
-    /// The app in front (and its selection) when the picker was opened: copies count per app, `{{selection}}`.
-    pub picker_context: Mutex<Option<context::Pending>>,
     /// The live folder (`watch.rs`); replaced when the folder changes.
     pub watcher: Mutex<Option<watch::Watcher>>,
 }
@@ -74,12 +72,10 @@ fn wants_picker(args: &[String]) -> bool {
     args.iter().skip(1).any(|a| a == "--picker")
 }
 
-/// The capture window and the picker float, centred and on every workspace, on Hyprland (`hypr.rs`).
+/// The unified Quick Bar floats, centred and on every workspace, on Hyprland (`hypr.rs`).
 pub fn arrange(w: &tauri::WebviewWindow) {
-    match w.label() {
-        "capture" => hypr::arrange("Petrel capture", 640, 260),
-        "picker" => hypr::arrange("Petrel picker", 620, 440),
-        _ => {}
+    if w.label() == "quickbar" {
+        hypr::arrange("Petrel quick bar", 680, 440);
     }
 }
 
@@ -164,43 +160,52 @@ fn run_cli() -> Option<i32> {
     }
 }
 
-/// Opens the capture window, or focuses it if it is open. The window is made once and kept warm (`warm.rs`):
-/// later opens show a page that has already loaded. The title is what a Hyprland float rule matches on: on
-/// Wayland every Petrel window shares the app id.
+/// Opens the unified Quick Bar in capture mode, or switches/focuses it if already open.
 pub fn open_capture(app: &tauri::AppHandle) {
-    match warm::open(app, "capture") {
+    remember_context(app);
+    match warm::open(app, "quickbar", "capture") {
         warm::Open::Focus(w) => {
             let _ = w.show();
             let _ = w.set_focus();
             arrange(&w);
         }
-        warm::Open::Started | warm::Open::Loading => remember_context(app),
-        warm::Open::Build => {
-            remember_context(app);
-            build_capture(app);
-        }
+        warm::Open::Started | warm::Open::Loading => {}
+        warm::Open::Build => build_quickbar(app),
     }
 }
 
-fn build_capture(app: &tauri::AppHandle) {
-    let built = WebviewWindowBuilder::new(app, "capture", WebviewUrl::App("index.html".into()))
-        .title("Petrel capture")
-        .inner_size(640.0, 260.0)
-        .min_inner_size(360.0, 160.0)
-        // No frame: the text on a panel, dragged by its empty space (data-tauri-drag-region in the UI).
+/// Opens the unified Quick Bar in copy mode, or switches/focuses it if already open.
+pub fn open_picker(app: &tauri::AppHandle) {
+    remember_context(app);
+    match warm::open(app, "quickbar", "copy") {
+        warm::Open::Focus(w) => {
+            let _ = w.show();
+            let _ = w.set_focus();
+            arrange(&w);
+        }
+        warm::Open::Started | warm::Open::Loading => {}
+        warm::Open::Build => build_quickbar(app),
+    }
+}
+
+fn build_quickbar(app: &tauri::AppHandle) {
+    let built = WebviewWindowBuilder::new(app, "quickbar", WebviewUrl::App("index.html".into()))
+        .title("Petrel quick bar")
+        .inner_size(680.0, 440.0)
+        .min_inner_size(440.0, 260.0)
+        // No frame: dragged by its empty space (data-tauri-drag-region in the UI).
         .decorations(false)
         .center()
-        // A quick note over whatever you were doing; it hides itself when you're done.
         .always_on_top(true)
         .visible(false)
-        .initialization_script("window.__PETREL_CAPTURE__ = true;")
+        .initialization_script("window.__PETREL_QUICKBAR__ = true;")
         .build();
     if let Err(e) = built {
-        log::error!("cannot open the capture window: {e}");
+        log::error!("cannot open the quick bar: {e}");
     }
 }
 
-/// Makes the capture window and the picker, hidden, a little after start, so even the first hotkey is quick.
+/// Makes the single Quick Bar window hidden shortly after start, so the first hotkey is instant.
 /// Only with a tray: without one Petrel quits when its windows close, and nothing would be waiting.
 fn prewarm(app: &tauri::AppHandle) {
     let handle = app.clone();
@@ -208,40 +213,17 @@ fn prewarm(app: &tauri::AppHandle) {
         std::thread::sleep(std::time::Duration::from_secs(3));
         let h = handle.clone();
         let _ = handle.run_on_main_thread(move || {
-            if h.get_webview_window("capture").is_none() {
-                build_capture(&h);
-            }
-            if h.get_webview_window("picker").is_none() {
-                build_picker(&h);
+            if h.get_webview_window("quickbar").is_none() {
+                build_quickbar(&h);
             }
         });
     });
 }
 
-/// Starts reading what was selected in the window in front, unless Settings turned it off. It must run before the
-/// capture window is made: once that window has the focus the other app's selection is out of reach.
+/// Starts reading the window in front, once per hotkey, for both tabs of the Quick Bar: its app and title always
+/// (the picker ranks by app), its selection unless Settings turned that off. It must run before the Quick Bar
+/// takes the focus: after that the other app's selection is out of reach.
 fn remember_context(app: &tauri::AppHandle) {
-    let Some(state) = app.try_state::<AppState>() else { return };
-    let on = state
-        .store
-        .lock()
-        .ok()
-        .and_then(|s| s.setting("ui.capture_selection").ok().flatten())
-        .is_none_or(|v| v != "0");
-    let rx = if on {
-        let last = state.last_primary.lock().ok().and_then(|l| l.clone());
-        Some(context::start(last))
-    } else {
-        None
-    };
-    if let Ok(mut slot) = state.capture_context.lock() {
-        *slot = rx;
-    };
-}
-
-/// The app in front when the picker is called, read before the picker takes the focus; its selection too
-/// (for `{{selection}}`) unless Settings turned that off.
-fn remember_picker_context(app: &tauri::AppHandle) {
     let Some(state) = app.try_state::<AppState>() else { return };
     let selection = state
         .store
@@ -251,43 +233,9 @@ fn remember_picker_context(app: &tauri::AppHandle) {
         .is_none_or(|v| v != "0");
     let last = state.last_primary.lock().ok().and_then(|l| l.clone());
     let rx = if selection { context::start(last) } else { context::start_app_only() };
-    if let Ok(mut slot) = state.picker_context.lock() {
+    if let Ok(mut slot) = state.capture_context.lock() {
         *slot = Some(rx);
     };
-}
-
-/// Opens the quick picker, or focuses it: a small search over the collections that copies and closes. Kept
-/// warm like the capture window.
-pub fn open_picker(app: &tauri::AppHandle) {
-    match warm::open(app, "picker") {
-        warm::Open::Focus(w) => {
-            remember_picker_context(app);
-            let _ = w.show();
-            let _ = w.set_focus();
-            arrange(&w);
-        }
-        warm::Open::Started | warm::Open::Loading => remember_picker_context(app),
-        warm::Open::Build => {
-            remember_picker_context(app);
-            build_picker(app);
-        }
-    }
-}
-
-fn build_picker(app: &tauri::AppHandle) {
-    let built = WebviewWindowBuilder::new(app, "picker", WebviewUrl::App("index.html".into()))
-        .title("Petrel picker")
-        .inner_size(620.0, 440.0)
-        .min_inner_size(420.0, 240.0)
-        .always_on_top(true)
-        .decorations(false)
-        .center()
-        .visible(false)
-        .initialization_script("window.__PETREL_PICKER__ = true;")
-        .build();
-    if let Err(e) = built {
-        log::error!("cannot open the picker: {e}");
-    }
 }
 
 const SWEEP_EVERY: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
@@ -414,7 +362,6 @@ fn main() {
                 picker_hotkey: Mutex::new(desktop::Hotkey::default()),
                 capture_context: Mutex::new(None),
                 last_primary: Mutex::new(None),
-                picker_context: Mutex::new(None),
                 watcher: Mutex::new(None),
             });
             app.manage(warm::State::default());
@@ -551,7 +498,6 @@ fn main() {
             notes::trash_folder,
             notes::reveal_folder,
             notes::settle_conflict,
-            commands::picker_context,
             commands::read_clipboard,
             notes::link_targets,
             notes::resolve_link,

@@ -113,19 +113,19 @@ On Wayland no app can grab a key for itself, so `Ctrl Shift Space` does nothing 
 (`bind = CTRL SHIFT, SPACE, exec, petrel --picker` if you want that key). If the picker still tiles, Petrel's log
 (`~/.local/share/io.github.nedimperva.petrel/petrel.log`) has a `hyprctl` line with what Hyprland answered.
 
-On Hyprland (Omarchy) Petrel floats both windows, sizes them, centres them and pins them to every workspace
-itself, through `hyprctl`, each time they open, so no window rule is needed. If you want rules anyway: every Petrel
+On Hyprland (Omarchy) Petrel floats the Quick Bar, sizes it, centres it and pins it to every workspace
+itself, through `hyprctl`, each time it opens, so no window rule is needed. If you want rules anyway: every Petrel
 window shares the app id, so match by title. Hyprland before 0.48:
 
 ```
-windowrulev2 = float, title:^(Petrel (capture|picker))$
-windowrulev2 = center, title:^(Petrel (capture|picker))$
-windowrulev2 = pin, title:^(Petrel (capture|picker))$
+windowrulev2 = float, title:^(Petrel quick bar)$
+windowrulev2 = center, title:^(Petrel quick bar)$
+windowrulev2 = pin, title:^(Petrel quick bar)$
 ```
 
 From 0.48 `windowrulev2` is gone and `windowrule` takes the same arguments (`windowrule = float, title:^(Petrel
-(capture|picker))$`, and the same for `center` and `pin`). Hyprland 0.53 changed rules to `match:` fields with
-effects (`windowrule = match:title ^(Petrel (capture|picker))$, float on, center on, pin on`); check the Hyprland
+quick bar)$`, and the same for `center` and `pin`). Hyprland 0.53 changed rules to `match:` fields with
+effects (`windowrule = match:title ^(Petrel quick bar)$, float on, center on, pin on`); check the Hyprland
 wiki for the version you run.
 
 `Esc` or `Ctrl Enter` saves and closes it; `@recipes`, `@today`, `@fri` or `@Groceries` says where it goes, and
@@ -133,7 +133,7 @@ wiki for the version you run.
 Opened again within two minutes, it adds to the last capture; `Ctrl Enter` makes the new text its own.
 In `npm run dev` the capture window is [http://localhost:1420/?capture](http://localhost:1420/?capture).
 
-Petrel keeps running in the tray: closing the window hides it, and the tray menu has Capture, Quick picker, Show,
+Petrel keeps running in the tray: closing the window hides it, and the tray menu has Quick Bar · Capture, Quick Bar · Copy, Show,
 Pause hotkeys and Quit. On Linux the tray needs `libayatana-appindicator` and a tray host (Waybar's `tray` module on Omarchy); without
 one, closing the window quits as before. On Windows a left click on the icon shows the window.
 

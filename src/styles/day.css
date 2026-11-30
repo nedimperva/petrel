@@ -15,15 +15,9 @@
 }
 .day-heading-row {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: baseline;
   gap: var(--s-3);
-}
-.day-heading-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  margin-bottom: 4px;
 }
 .day-title {
   margin: 0;
@@ -45,10 +39,6 @@
   gap: 4px;
   padding-top: 2px;
   color: var(--muted);
-}
-.day-new-entry {
-  margin-right: 4px;
-  color: var(--ink-2);
 }
 
 /* ---- simple calendar chooser in the right margin ------------------------------------------------------------ */
@@ -85,9 +75,11 @@
   font-size: 14px;
   line-height: 1;
 }
-.day-month-step:hover {
-  background: var(--hover);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .day-month-step:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .day-grid {
   display: grid;
@@ -112,8 +104,10 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.day-cell:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .day-cell:hover {
+    background: var(--hover);
+  }
 }
 .day-cell.has {
   color: var(--ink);
@@ -149,9 +143,6 @@
   content: "✓ ";
   color: var(--ok);
 }
-.state.saved {
-  animation: fade var(--d-slow) var(--ease);
-}
 
 /* ---- Option B: Quiet Entry Header inside CodeMirror (no blockquote line, flush-left prose) ------------------ */
 
@@ -177,16 +168,6 @@
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
-  animation: entry-live-dot 2s ease-in-out infinite;
-}
-@keyframes entry-live-dot {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
 }
 .cm-entry-time {
   flex: none;
@@ -248,11 +229,17 @@
   font-size: var(--t-md);
   color: var(--ink-2);
 }
-.cal-row:hover,
 .cal-row:focus-visible {
   background: var(--hover);
   color: var(--ink);
   outline: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cal-row:hover {
+    background: var(--hover);
+    color: var(--ink);
+    outline: none;
+  }
 }
 .cal-time {
   flex: none;
@@ -276,9 +263,13 @@
   opacity: 0;
   transition: opacity var(--d-fast) var(--ease);
 }
-.cal-row:hover .cal-add,
 .cal-row:focus-visible .cal-add {
   opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cal-row:hover .cal-add {
+    opacity: 1;
+  }
 }
 
 .day-carried {
@@ -332,9 +323,11 @@
   color: var(--faint);
   padding: 0;
 }
-.carried-src:hover {
-  color: var(--ink);
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .carried-src:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
 }
 .carried-src.overdue {
   color: var(--bad);
@@ -344,33 +337,22 @@
   font-weight: 500;
   padding: 0;
 }
-.carried-bring:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .carried-bring:hover {
+    text-decoration: underline;
+  }
 }
 
-.day-inbox-card {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: var(--r-md);
-  background: var(--sunk);
-  border: 1px solid var(--line);
+.day-inbox-line {
+  padding: 2px 0;
+  color: var(--accent-ink);
   font-size: var(--t-sm);
-  color: var(--ink-2);
   text-align: left;
-  transition: background var(--d-fast) var(--ease), border-color var(--d-fast) var(--ease);
 }
-.day-inbox-card:hover {
-  background: var(--hover);
-  border-color: var(--line-strong);
-  color: var(--ink);
-}
-.day-inbox-card b {
-  color: var(--ink);
-  font-weight: 600;
+@media (hover: hover) and (pointer: fine) {
+  .day-inbox-line:hover {
+    text-decoration: underline;
+  }
 }
 
 /* First steps on the empty page: a quiet list, not a dialog. */

@@ -27,6 +27,10 @@
   display: flex;
   flex-direction: column;
 }
+/* Hidden, not gone, while the note is read: the editor stays where it was made. */
+.sheet.away {
+  display: none;
+}
 .title-input {
   width: 100%;
   max-width: var(--editor-max);
@@ -61,8 +65,10 @@
 .page-foot > span {
   white-space: nowrap;
 }
-.page:has(.cm-focused) .page-foot:not(:hover) {
-  opacity: 0.45;
+@media (hover: hover) and (pointer: fine) {
+  .page:has(.cm-focused) .page-foot:not(:hover) {
+    opacity: 0.45;
+  }
 }
 .link-row {
   display: flex;
@@ -74,8 +80,10 @@
   border-radius: var(--r-md);
   text-align: left;
 }
-.link-row:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .link-row:hover {
+    background: var(--hover);
+  }
 }
 .link-title {
   flex: none;
@@ -102,15 +110,12 @@
   background: var(--raised);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
-  animation: rise var(--d-base) var(--ease);
 }
 .menu-head {
   padding: 6px 10px 4px;
   color: var(--accent-ink);
-  font-size: var(--t-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: var(--t-sm);
+  font-weight: 400;
 }
 .menu-item {
   display: flex;
@@ -150,10 +155,8 @@
 }
 .ai-suggest-head {
   color: var(--accent-ink);
-  font-size: var(--t-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: var(--t-sm);
+  font-weight: 400;
 }
 .ai-suggest-head::before {
   content: "✦ ";
@@ -286,9 +289,13 @@
   cursor: ew-resize;
   transition: opacity var(--d-fast, 120ms) var(--ease);
 }
-.cm-picture-frame:hover .cm-picture-grip,
 .cm-picture-grip:active {
   opacity: 0.55;
+}
+@media (hover: hover) and (pointer: fine) {
+  .cm-picture-frame:hover .cm-picture-grip {
+    opacity: 0.55;
+  }
 }
 .cm-picture-caption {
   display: block;

@@ -3,6 +3,31 @@
 Release notes for Petrel. The release workflow takes a version's notes from its section here; a tag without a
 section fails. Keep entries short and in the user's language: what changed for them, not which file moved.
 
+## Unreleased
+
+- A note changed in two places shows up once: its conflict copy no longer appears in Ctrl K, the capture's @ list,
+  Move or Open tasks. Ctrl K marks the note "to settle", with a link that settles it there.
+- Days read as days in lists: Today, Yesterday, Mon 23 Nov, instead of 2026-11-23.
+- The Ctrl K preview keeps headings, lists and tasks as the page shows them.
+- The picker's list says each collection once, counts the blanks of the version it would copy, and its search
+  hint fits. Filling blanks is quieter: fields as lines, the keys in one line.
+- History on a note without versions is a small note; Ctrl J on an empty page offers to ask your notes.
+- The capture window says where words go ("Goes to Inbox") and lists scratch pages by number once they have words.
+- The library's inbox shows captures you can read; Ctrl J has no number column; section labels are no longer in
+  capitals.
+- One Quick Bar for capture and copy (Ctrl Tab between them). Copy lists only things to copy, under their
+  collection's name; a click picks a row and never copies, Enter, a double click or Copy does, and the bar stays a
+  moment to say so. Versions are words by the title; the selection you came from is one quiet line.
+- Nothing slides or fades when it opens or closes, or when a key does something; only feedback moves, briefly.
+- Capture has no foot: one top bar says where it goes (a pill with a short numbered list), shows the scratch pages
+  as dots, the save state and ? for the keys. The selection is a card again with an × to drop it, and is read once
+  per key.
+- The inbox's filing tray stays at the foot of the page: numbered places, and Claude's picks (s) take the first
+  slots instead of adding a row. Claude no longer suggests a conflict copy.
+- A thing to copy is one card with Copy in its foot; lists say "2 versions" and "1 blank".
+- One row is lit in the sidebar; Open tasks names itself in the title bar and shows the task's line.
+- Today's date is on one line; the margin says "Still open" and links to today's captures.
+
 ## 0.4.0
 
 - Fixed: Ctrl / no longer turns a line into a comment, empty time lines no longer pile up on today's page, related

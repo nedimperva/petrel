@@ -37,9 +37,13 @@
   border-radius: var(--r-md);
   cursor: pointer;
 }
-.mark-btn:hover .mark.tile,
 .mark-btn:focus-visible .mark.tile {
   box-shadow: 0 0 0 2px var(--hue);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mark-btn:hover .mark.tile {
+    box-shadow: 0 0 0 2px var(--hue);
+  }
 }
 .shelf-head {
   align-items: center;
@@ -123,10 +127,10 @@
 
 /* ---- The page, calmer (17 November list): last, over the capture window's own paper --------------------------------------------------------------------- */
 
-/* Paper with a grain you only see up close: the app, the capture window and the title bar sit on it. */
+/* Paper with a grain you only see up close: the app, the Quick Bar's capture and the title bar sit on it. */
 .app,
 .titlebar,
-.capture {
+.qb-capture {
   background-image: var(--grain);
 }
 

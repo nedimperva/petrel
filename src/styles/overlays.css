@@ -2,6 +2,95 @@
 
 /* ---- overlays: palette, dialogs, history ------------------------------------------------------------------------ */
 
+.scrim-clear {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: transparent;
+}
+.palette.dest-popover {
+  position: fixed;
+  width: min(400px, calc(100vw - 24px));
+  max-height: min(420px, 60vh);
+  border-radius: var(--r-lg);
+}
+
+/* ---- inline editable blanks (Quick Bar + Direct Copy Card) ------------------------------------------------ */
+
+.inline-tpl-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.inline-tpl {
+  font: 400 15.5px / 1.85 var(--font-write);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.inline-tpl.code {
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  font: 400 var(--t-sm) / 1.75 var(--font-mono);
+}
+.inline-blank {
+  display: inline-block;
+  vertical-align: baseline;
+  min-width: 5ch;
+  max-width: 100%;
+  padding: 0 6px !important;
+  margin: 0 2px;
+  border: 1px solid transparent !important;
+  border-bottom: 1.5px solid var(--accent) !important;
+  border-radius: var(--r-sm) !important;
+  background: var(--accent-soft) !important;
+  color: var(--accent-ink) !important;
+  font: 500 0.94em / 1.45 var(--font-ui) !important;
+  box-shadow: none !important;
+}
+.inline-tpl.code .inline-blank {
+  font-family: var(--font-mono) !important;
+}
+.inline-blank.state-unfilled {
+  background: var(--sunk) !important;
+  border-bottom-style: dashed !important;
+  color: var(--ink) !important;
+}
+.inline-blank:focus {
+  background: var(--raised) !important;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--accent-soft) !important;
+}
+.inline-choice-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 0 3px;
+  vertical-align: baseline;
+}
+.inline-choice {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--raised);
+  color: var(--ink-2);
+  font: 500 var(--t-xs) / 1.5 var(--font-ui);
+}
+.inline-choice.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.inline-past {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+
 .scrim {
   position: fixed;
   inset: 0;
@@ -11,7 +100,6 @@
   justify-content: center;
   background: var(--scrim);
   backdrop-filter: blur(2px);
-  animation: fade var(--d-base) var(--ease);
 }
 .scrim.top {
   align-items: flex-start;
@@ -27,7 +115,6 @@
   border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
-  animation: rise var(--d-base) var(--ease);
 }
 .palette.answering {
   width: min(720px, calc(100vw - 32px));
@@ -110,8 +197,10 @@
   background: var(--sheet);
   border: 1px solid var(--line);
 }
-.source:hover {
-  border-color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .source:hover {
+    border-color: var(--accent);
+  }
 }
 .source-title {
   font: 600 var(--t-md) / 1.3 var(--font-write);
@@ -137,7 +226,6 @@
   background: var(--raised);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
-  animation: rise var(--d-base) var(--ease);
   outline: none;
 }
 .dialog-head {
@@ -212,6 +300,30 @@
   background: var(--sunk);
   font: 400 var(--t-md) / 1.55 var(--font-write);
   white-space: pre-wrap;
+}
+.history-none {
+  width: min(320px, calc(100vw - 48px));
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+  font-family: var(--font-ui);
+}
+.history-none h3 {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-rd);
+  font-weight: 600;
+}
+.history-none p {
+  margin: 0 0 var(--s-3);
+  font-size: var(--t-md);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.history-none-keys {
+  font-size: var(--t-sm);
+  color: var(--muted);
 }
 .history {
   display: grid;
@@ -295,7 +407,6 @@
   box-shadow: var(--shadow-lg);
   font-size: var(--t-md);
   transform: translateX(-50%);
-  animation: rise var(--d-base) var(--ease);
 }
 .toast.error {
   background: var(--bad);
@@ -378,10 +489,6 @@
   white-space: nowrap;
 }
 
-/* Closing: the text is put back and filed out of sight. */
-.capture.leaving > * {
-  visibility: hidden;
-}
 
 /* The line at the top: the capture it adds to, or the entry on today's page it goes after. */
 .cap-top {
@@ -406,9 +513,11 @@
   font-size: var(--t-md);
   color: var(--ink-2);
 }
-button.cap-top-text:hover {
-  color: var(--ink);
-  text-decoration: underline dotted;
+@media (hover: hover) and (pointer: fine) {
+  button.cap-top-text:hover {
+    color: var(--ink);
+    text-decoration: underline dotted;
+  }
 }
 
 /* The bar: the place, a dot for saved, Esc, and `?` for the keys. */
@@ -432,9 +541,11 @@ button.cap-top-text:hover {
   padding: 0 2px;
   border-radius: var(--r-sm);
 }
-.cap-esc:hover kbd {
-  color: var(--ink);
-  border-color: var(--muted);
+@media (hover: hover) and (pointer: fine) {
+  .cap-esc:hover kbd {
+    color: var(--ink);
+    border-color: var(--muted);
+  }
 }
 .cap-help {
   display: inline-grid;
@@ -447,10 +558,15 @@ button.cap-top-text:hover {
   font-size: var(--t-xs);
   font-weight: 500;
 }
-.cap-help:hover,
 .cap-help[aria-expanded="true"] {
   background: var(--hover);
   color: var(--ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cap-help:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .cap-help-pop {
   position: absolute;
@@ -545,10 +661,8 @@ button.cap-top-text:hover {
 }
 .dest-group {
   padding: 10px 10px 4px;
-  font-size: var(--t-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--t-sm);
+  font-weight: 400;
   color: var(--muted);
 }
 .dest .palette-row {
@@ -617,7 +731,6 @@ button.cap-top-text:hover {
   font: 600 var(--t-sm)/1.65 var(--font-ui);
   font-style: normal;
   vertical-align: 1px;
-  transition: border-color var(--d-fast) var(--ease), background var(--d-fast) var(--ease), box-shadow var(--d-fast) var(--ease);
 }
 button.blank-chip {
   cursor: pointer;
@@ -640,10 +753,15 @@ button.blank-chip {
   color: var(--accent-ink);
   font-weight: 600;
 }
-.blank-chip.active,
-button.blank-chip:hover {
+.blank-chip.active {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
+}
+@media (hover: hover) and (pointer: fine) {
+  button.blank-chip:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
 }
 .lcard.kind-code .blank-chip,
 .lsheet.kind-code .blank-chip,
@@ -664,12 +782,17 @@ button.blank-chip:hover {
 }
 .lsheet.kind-code .blank-chip.active,
 .fill-text.code .blank-chip.active,
-.picker-peek-code .blank-chip.active,
-.lsheet.kind-code button.blank-chip:hover,
-.fill-text.code button.blank-chip:hover,
-.picker-peek-code button.blank-chip:hover {
+.picker-peek-code .blank-chip.active {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .lsheet.kind-code button.blank-chip:hover,
+  .fill-text.code button.blank-chip:hover,
+  .picker-peek-code button.blank-chip:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
 }
 
 /* A card, opened. */
@@ -685,13 +808,6 @@ button.blank-chip:hover {
   background: var(--raised);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
-  animation: lift var(--d-slow) var(--ease);
-}
-@keyframes lift {
-  from {
-    transform: translateY(8px) scale(0.985);
-    opacity: 0;
-  }
 }
 .lsheet-main {
   flex: 1;
@@ -741,10 +857,8 @@ button.blank-chip:hover {
   overflow: auto;
 }
 .side-head {
-  font-size: var(--t-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--t-sm);
+  font-weight: 400;
   color: var(--muted);
 }
 .side-field {
@@ -757,7 +871,6 @@ button.blank-chip:hover {
   font-size: var(--t-sm);
   font-weight: 600;
   color: var(--ink-2);
-  transition: background var(--d-fast) var(--ease);
 }
 .side-field.active {
   background: var(--raised);
@@ -789,8 +902,10 @@ button.blank-chip:hover {
   text-underline-offset: 2px;
   cursor: pointer;
 }
-.blank-meta-btn:hover {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .blank-meta-btn:hover {
+    color: var(--accent);
+  }
 }
 .side-actions {
   margin-top: auto;
@@ -939,9 +1054,11 @@ button.blank-chip:hover {
   font: inherit;
   cursor: pointer;
 }
-.read-code-copy:hover {
-  color: var(--ink);
-  border-color: var(--line-strong);
+@media (hover: hover) and (pointer: fine) {
+  .read-code-copy:hover {
+    color: var(--ink);
+    border-color: var(--line-strong);
+  }
 }
 .read-code pre {
   margin: 0;
@@ -980,11 +1097,12 @@ button.blank-chip:hover {
   text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
   text-underline-offset: 3px;
 }
+/* No padding: a mark inside a word must not split it ("Re lease"); the shadow gives it room instead. */
 .read-mark {
   background: var(--mark);
   color: var(--ink);
-  border-radius: 3px;
-  padding: 0 2px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--mark);
 }
 .read-table-wrap {
   overflow-x: auto;

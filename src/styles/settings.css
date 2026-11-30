@@ -8,7 +8,6 @@
   z-index: 45;
   display: flex;
   background: var(--paper);
-  animation: fade var(--d-base) var(--ease);
 }
 .set-nav {
   width: 240px;
@@ -148,7 +147,6 @@
   background: var(--line-strong);
   position: relative;
   cursor: pointer;
-  transition: background var(--d-fast) var(--ease);
 }
 .set-toggle input[role="switch"]::after {
   content: "";
@@ -317,9 +315,11 @@
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.side-sync:hover {
-  background: var(--hover);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .side-sync:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .sync-dot {
   flex: none;
@@ -399,8 +399,10 @@
   background: none;
   cursor: pointer;
 }
-.filter-offer:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .filter-offer:hover {
+    color: var(--ink);
+  }
 }
 
 /* Find and replace in a note (src/editor/findBar.ts). */
@@ -497,9 +499,11 @@
   cursor: pointer;
   opacity: 0.6;
 }
-.cm-code-copy:hover {
-  opacity: 1;
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .cm-code-copy:hover {
+    opacity: 1;
+    color: var(--ink);
+  }
 }
 .cm-table {
   font-family: var(--font-mono);
@@ -523,9 +527,7 @@
 /* Open tasks with a day: Overdue, Today, This week, Later. */
 .task-due {
   margin: 10px 12px 2px;
-  font: 600 var(--t-xs) / 1.4 var(--font-ui);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font: 400 var(--t-sm) / 1.4 var(--font-ui);
   color: var(--muted);
 }
 .task-due.overdue {
@@ -540,8 +542,10 @@
   padding: 0 2px;
   white-space: nowrap;
 }
-.carried-bring:hover {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  .carried-bring:hover {
+    color: var(--accent);
+  }
 }
 .carried-text.overdue {
   color: var(--bad);
@@ -580,8 +584,10 @@
   text-align: left;
   cursor: pointer;
 }
-.sync-log-row:hover:not(:disabled) {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .sync-log-row:hover:not(:disabled) {
+    background: var(--hover);
+  }
 }
 .sync-log-row:disabled {
   cursor: default;

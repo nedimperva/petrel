@@ -1,132 +1,17 @@
-/* The capture window and the picker. */
+/* The Quick Bar: Copy and Capture. */
 
 /* ---- capture and picker windows ------------------------------------------------------------------------------------ */
 
 /* No window frame: the panel is the window, and Windows 11 rounds its corners and draws its shadow. */
-.capture {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  box-sizing: border-box;
-}
 .capture-text-host {
   flex: 1;
   min-height: 0;
   --editor-top: var(--s-4);
   --editor-max: 100%;
 }
-.capture-foot {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  height: 42px;
-  padding: 0 var(--s-3);
-  font-size: var(--t-sm);
-  transition: opacity var(--d-slow) var(--ease);
-}
-.capture:has(.cm-focused) .capture-foot:not(:hover) {
-  opacity: 0.6;
-}
-.capture .scrim {
+.quickbar .scrim {
   align-items: flex-start;
   padding-top: 12px;
-}
-.picker {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  box-sizing: border-box;
-  overflow: hidden;
-}
-.picker > .fill {
-  padding: var(--s-4);
-  overflow: auto;
-}
-.picker-top {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  border-bottom: 1px solid var(--line);
-}
-.picker-top .palette-field {
-  border-bottom: 0;
-  padding-bottom: var(--s-2);
-}
-.picker-sel-pill {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 240px;
-  padding: 3px 6px 3px 9px;
-  border-radius: 999px;
-  background: var(--accent-wash);
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
-  color: var(--accent-ink);
-  font-size: var(--t-xs);
-}
-.picker-sel-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--ok);
-}
-.picker-sel-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.picker-sel-x {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--accent-ink);
-  font-size: 13px;
-  line-height: 1;
-}
-.picker-sel-x:hover {
-  background: var(--accent-soft);
-}
-.picker-scopes {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 var(--s-4) 9px;
-  overflow-x: auto;
-}
-.picker-scope {
-  flex: none;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--sunk);
-  color: var(--muted);
-  font-size: var(--t-xs);
-  font-weight: 500;
-  transition: background var(--d-fast) var(--ease), color var(--d-fast) var(--ease);
-}
-.picker-scope:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-.picker-scope.on {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-.picker-scope-hint {
-  flex: none;
-  font-size: var(--t-xs);
-  color: var(--faint);
-  white-space: nowrap;
 }
 .picker-body {
   flex: 1;
@@ -150,19 +35,9 @@
   background: color-mix(in srgb, var(--hue, var(--accent)) 13%, transparent);
   color: var(--hue, var(--accent));
 }
-.picker-row-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.picker-pill {
+.picker-blanks {
   flex: none;
-  font-size: 10.5px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--accent-wash);
-  color: var(--accent-ink);
+  white-space: nowrap;
 }
 .picker-peek {
   padding: var(--s-4);
@@ -212,17 +87,18 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Code sits on the paper, a shade down, as it does on the page: not a black box in a light window. */
 .picker-peek-code {
-  border-radius: var(--r-lg);
-  background: #1f2421;
-  color: #e6efe9;
+  border-radius: var(--r-md);
+  background: var(--sunk);
+  color: var(--ink);
   padding: 12px 14px;
   overflow: auto;
 }
 .picker-peek-lang {
   margin-bottom: 6px;
   font: 500 var(--t-xs) / 1.2 var(--font-ui);
-  color: #98a29d;
+  color: var(--faint);
   text-transform: lowercase;
 }
 .picker-peek-code pre {
@@ -244,34 +120,54 @@
   color: var(--muted);
   font-size: var(--t-xs);
 }
-:root[data-window="picker"] body {
-  background: transparent;
-}
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-.toast {
-  animation-name: toast-rise;
-}
-@keyframes toast-rise {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 4px);
-  }
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
 @keyframes breathe {
   50% {
     opacity: 0.5;
   }
+}
+
+/* Motion, all of it. Open and close are instant, and so is anything a key does. What moves is feedback: a
+   panel such as History arriving, a toast, an answer, a notice, the saved mark. It eases out from 0.95 in under
+   200 ms, transform and opacity only, by transition so it can be interrupted. */
+.panel,
+.toast,
+.explain,
+.update-notice,
+.page-foot .notice,
+.state.saved {
+  transition:
+    opacity var(--d-base) var(--ease),
+    transform var(--d-base) var(--ease);
+}
+@starting-style {
+  .panel,
+  .explain,
+  .update-notice {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  .page-foot .notice,
+  .state.saved {
+    opacity: 0;
+  }
+  .toast {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.95);
+  }
+}
+/* A press answers at once. */
+.btn,
+.icon-btn,
+.qb-dest,
+.qb-help {
+  transition: transform var(--d-fast) var(--ease);
+}
+.btn:not(:disabled):active,
+.icon-btn:not(:disabled):active,
+.qb-dest:active,
+.qb-help:active {
+  transform: scale(0.97);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -303,28 +199,24 @@
   font-size: var(--t-rd);
   line-height: 1;
 }
-.chip-x:hover {
-  background: var(--hover);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .chip-x:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
-.cap-quote-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  color: var(--muted);
-}
-.capture .cm-line.cap-quote-line {
+.qb-capture .cm-line.cap-quote-line {
   background: var(--sunk);
   color: var(--ink-2);
   font-size: 0.86em;
   padding-left: 12px;
   padding-right: 12px;
 }
-.capture .cm-line.cap-quote-line:first-child {
+.qb-capture .cm-line.cap-quote-line:first-child {
   border-radius: var(--r-md) var(--r-md) 0 0;
   padding-top: 6px;
 }
-.capture .cm-line.cap-quote-line:not(:has(+ .cap-quote-line)) {
+.qb-capture .cm-line.cap-quote-line:not(:has(+ .cap-quote-line)) {
   border-radius: 0 0 var(--r-md) var(--r-md);
   padding-bottom: 6px;
 }
@@ -348,15 +240,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.picker > .fill.fill-split,
 .fill.fill-split {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   gap: 0;
   padding: 0;
   height: 100%;
   min-height: 0;
   overflow: hidden;
+}
+.fill-split-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 .fill-main {
   flex: 1;
@@ -364,21 +260,21 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
-  padding: var(--s-4);
-  background: var(--sheet);
+  padding: var(--s-4) var(--s-5);
+  background: var(--sunk);
   overflow: auto;
 }
 .fill-split .fill-head {
+  display: flex;
   justify-content: flex-start;
-  align-items: center;
-  gap: var(--s-2);
-  font: 600 var(--t-rd) / 1.3 var(--font-ui);
-}
-.fill-back {
-  flex: none;
+  align-items: baseline;
+  gap: 6px;
+  font: 400 var(--t-sm) / 1.3 var(--font-ui);
+  color: var(--muted);
 }
 .fill-title {
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--ink);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -387,70 +283,132 @@
 .fill-text {
   flex: 1;
   min-height: 0;
-  padding: var(--s-3) var(--s-4);
-  border-radius: var(--r-lg);
-  background: var(--raised);
-  border: 1px solid var(--line);
-  font: 400 14.5px / 1.7 var(--font-ui);
+  font: 400 15px / 1.75 var(--font-write);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--ink);
   overflow: auto;
 }
 .fill-text.code {
-  background: #1f2421;
-  color: #e6efe9;
   font: 400 var(--t-sm) / 1.65 var(--font-mono);
 }
+/* A blank in the text: its value on a soft wash once filled, its name underlined while it waits. */
+.fill-blank {
+  display: inline;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  font: inherit;
+  color: var(--faint);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.fill-blank.state-auto,
+.fill-blank.state-typed {
+  color: var(--accent-ink);
+  background: var(--accent-wash);
+  text-decoration: none;
+}
+.fill-blank.active {
+  box-shadow: inset 0 -1.5px 0 var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fill-blank:hover {
+    box-shadow: inset 0 -1.5px 0 var(--accent);
+  }
+}
 .fill-side {
-  width: clamp(220px, 42%, 280px);
+  width: clamp(200px, 42%, 280px);
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: var(--s-3);
-  padding: var(--s-4);
-  border-left: 1px solid var(--line);
-  background: var(--raised);
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-5);
+  background: var(--paper);
   overflow: auto;
+}
+/* Fields are lines on the paper, not boxes. */
+.fill-side .side-field {
+  margin: 0;
+  padding: 0;
+  font-weight: 400;
+  color: var(--muted);
+  background: none;
+}
+.fill-side .side-field.active {
+  background: none;
+  color: var(--ink-2);
+}
+.fill-side input,
+.fill-side textarea {
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  font: 400 var(--t-rd) / 1.5 var(--font-ui);
+  color: var(--ink);
+  box-shadow: none;
+  outline: none;
+  resize: vertical;
+}
+.fill-side input:focus,
+.fill-side textarea:focus {
+  border-bottom: 1.5px solid var(--accent);
+}
+.fill-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-4);
+  padding: 8px var(--s-4);
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  font: 400 var(--t-sm) / 1.3 var(--font-ui);
+  color: var(--ink-2);
+}
+.fill-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+button.fill-key {
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  button.fill-key:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+}
+.fill-key.main {
+  color: var(--accent-ink);
+  font-weight: 500;
 }
 
 /* ---- scratch pages in the capture window ------------------------------------------------------------------- */
 
-.capture-text-host.away,
-.cap-place.away {
+.capture-text-host.away {
   display: none;
 }
 /* A scratch page is the capture's paper with its colour as a thin edge on the left. */
 .scratch-host {
   box-shadow: inset 3px 0 0 var(--hue);
 }
-.cap-page {
-  color: var(--muted);
+.cap-saved {
+  color: var(--faint);
 }
-.cap-dots {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-}
-.cap-dot {
-  width: 9px;
-  height: 9px;
-  padding: 0;
-  border: 1.5px solid var(--hue);
-  border-radius: 50%;
-  background: transparent;
-  opacity: 0.55;
-  cursor: pointer;
-}
-.cap-dot.filled {
-  background: var(--hue);
-}
-.cap-dot.on {
-  opacity: 1;
-  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--hue);
-}
-.cap-dot:hover {
-  opacity: 1;
+.cap-saved.error {
+  color: var(--bad);
 }
 
 /* ---- the picker: a prompt run on the selection ------------------------------------------------------------- */
@@ -513,8 +471,376 @@
 /* The heading over the notes that match in the picker. */
 .picker-section {
   padding: 10px 10px 4px;
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+
+/* ---- unified Global Quick Bar (Copy + Capture in one frameless window) ------------------------------------ */
+
+.quickbar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.quickbar.leaving > * {
+  visibility: hidden;
+}
+.qb-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 8px var(--s-3);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.qb-search-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.qb-search {
+  flex: 1;
+  min-width: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 2px 4px !important;
+  font-size: var(--t-md) !important;
+}
+.qb-peek-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  height: 100%;
+}
+.qb-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  height: 100%;
+}
+.qb-capture {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+.qb-capture.away {
+  display: none;
+}
+:root[data-window="quickbar"] body {
+  background: transparent;
+}
+
+/* Two tabs as underlined words: where you are, not a control to fiddle with. */
+.qb-tabs {
+  display: flex;
+  gap: var(--s-4);
+  align-self: stretch;
+}
+.qb-tab {
+  padding: 10px 0 8px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font: 500 var(--t-sm) / 1 var(--font-ui);
+}
+@media (hover: hover) and (pointer: fine) {
+  .qb-tab:hover {
+    color: var(--ink);
+  }
+}
+.qb-tab.on {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+.quickbar .qb-top {
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: var(--s-4);
+}
+.qb-from {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+.qb-from-text {
+  min-width: 0;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.quickbar > .qb-search {
+  flex: none;
+  padding: 10px var(--s-4) !important;
+  border-bottom: 1px solid var(--line) !important;
+  border-radius: 0 !important;
+}
+.quickbar .picker-row {
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  .quickbar .picker-row:not(.on):hover {
+    background: var(--hover);
+  }
+}
+.quickbar .picker-section {
+  padding: 12px 10px 4px;
+  font-size: var(--t-xs);
+  color: var(--faint);
+}
+.quickbar .picker-section:first-child {
+  padding-top: 4px;
+}
+.qb-peek-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.qb-peek-head .picker-peek-title {
+  flex: 0 1 auto;
+}
+.qb-versions {
+  display: flex;
+  gap: var(--s-3);
+  flex: none;
+}
+.qb-ver {
+  padding: 0 0 1px;
+  border-bottom: 1.5px solid transparent;
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+@media (hover: hover) and (pointer: fine) {
+  .qb-ver:hover {
+    color: var(--ink);
+  }
+}
+.qb-ver.on {
+  color: var(--accent-ink);
+  border-bottom-color: var(--accent);
+}
+.qb-ver-hint {
+  margin-left: auto;
+  flex: none;
   color: var(--faint);
   font-size: var(--t-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+}
+.picker-foot {
+  align-items: center;
+}
+.qb-copy {
+  padding: 3px 12px;
+}
+.qb-link {
+  color: var(--muted);
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .qb-link:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+}
+.qb-key {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.qb-key b {
+  color: var(--ink);
+  font-weight: 600;
+}
+@media (hover: hover) and (pointer: fine) {
+  .qb-key:hover {
+    color: var(--ink);
+  }
+}
+
+/* Capture has no foot: where it goes, the scratch pages and the save state sit in the top bar. */
+.qb-dot-sep {
+  color: var(--faint);
+}
+.qb-dest {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--accent) 9%, var(--raised));
+  color: var(--accent-ink);
+  font: 500 var(--t-xs) / 1.2 var(--font-ui);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qb-caret {
+  color: var(--muted);
+}
+.cap-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+/* A dot per scratch page: hollow when empty, solid when it holds something, ringed when open. */
+.cap-dot {
+  width: 16px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.cap-dot::before {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: auto;
+  border-radius: 50%;
+  border: 1px solid var(--faint);
+  box-sizing: border-box;
+}
+.cap-dot.filled::before {
+  border-color: var(--hue);
+  background: var(--hue);
+}
+.cap-dot.on::before {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--hue);
+  background: var(--raised);
+}
+.cap-dot.on.filled::before {
+  background: var(--hue);
+  box-shadow: 0 0 0 2px var(--raised), 0 0 0 3px var(--hue);
+  border-width: 0;
+  width: 7px;
+  height: 7px;
+}
+.cap-msg {
+  font-size: var(--t-xs);
+  white-space: nowrap;
+}
+.quickbar .cap-saved {
+  font-size: var(--t-xs);
+  white-space: nowrap;
+}
+.qb-help {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--muted);
+  font: 500 var(--t-xs) / 1 var(--font-ui);
+}
+.qb-menu-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+.qb-menu {
+  position: absolute;
+  top: 40px;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--raised);
+  box-shadow: var(--shadow-pop, 0 8px 24px rgb(0 0 0 / 0.14));
+  font-size: var(--t-sm);
+}
+.qb-dest-menu {
+  min-width: 200px;
+}
+.qb-keys-menu {
+  right: 10px;
+  gap: 6px;
+  padding: 10px 12px;
+  color: var(--ink-2);
+}
+.qb-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--r-sm);
+  text-align: left;
+  color: var(--ink);
+}
+.qb-menu-row.on {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent-ink);
+}
+.qb-menu-n {
+  width: 10px;
+  color: var(--faint);
+  font-size: var(--t-xs);
+}
+.qb-menu-foot {
+  padding: 5px 8px 2px;
+  border-top: 1px solid var(--line);
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+.qb-keys-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.qb-keys-row .keys {
+  min-width: 78px;
+}
+.qb-capture .cm-line.cap-quote-line {
+  position: relative;
+  padding-right: 30px;
+}
+.cap-quote-x {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font: 14px / 1 var(--font-ui);
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .qb-dest:hover,
+  .qb-help:hover,
+  .cap-quote-x:hover {
+    color: var(--ink);
+  }
+  .qb-menu-row:not(.on):hover {
+    background: var(--sunk);
+  }
+  .cap-dot:hover::before {
+    border-color: var(--ink-2);
+  }
+}
+/* A scratch page is never filed, so the line about where the capture goes would only mislead. */
+.qb-capture:has(.scratch-host:not(.away)) .cap-top {
+  display: none;
 }
