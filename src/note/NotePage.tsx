@@ -718,6 +718,10 @@ export default function NotePage(p: Props) {
     void load(p.id);
   });
 
+  // Back from the read view: the editor was hidden, so it measures again.
+  createEffect(on(() => !!p.readMode, (reading) => {
+    if (!reading) editor?.view.requestMeasure();
+  }, { defer: true }));
   createEffect(() => editor?.setTypewriter(prefs().typewriter));
   createEffect(() => editor?.setFocusMode(prefs().focus));
   createEffect(() => editor?.setQuietMarks(prefs().quietMarks));
@@ -828,9 +832,9 @@ export default function NotePage(p: Props) {
     <div class="page" classList={{ "day-page": !!dayPage(), "beside-open": !!p.besideOpen, "inspector-open": showInspector() }}>
       <div class="page-split">
       <div class="page-main">
-        <Show
-          when={!p.readMode}
-          fallback={
+        {/* The read view sits over the sheet instead of replacing it: the editor lives in the sheet's host and is
+            made once, so unmounting the sheet would leave it writing into a box no longer on the page. */}
+        <Show when={p.readMode}>
             <article class="reading-inline" classList={{ song: readSong() }} aria-label={`Reading ${title() || note()?.title || ""}`}>
               <div class="reading-inline-head">
                 <span class="reading-meta">{dayPage() ? "Journal" : folderName(note()?.folder ?? p.folder)}</span>
@@ -866,9 +870,8 @@ export default function NotePage(p: Props) {
                 </div>
               </Show>
             </article>
-          }
-        >
-        <div class="sheet">
+        </Show>
+        <div class="sheet" classList={{ away: !!p.readMode }}>
           <Show when={dayPage()}>
             {(d) => (
               <DayHead
@@ -905,7 +908,6 @@ export default function NotePage(p: Props) {
             <FirstSteps />
           </Show>
         </div>
-        </Show>
         {/* Quiet right rail on narrow/closed inspector when note has headings */}
         <Show when={!showInspector() && !showDayMarginAuto() && !p.readMode && heads().length > 0 && !p.besideOpen}>
           <button

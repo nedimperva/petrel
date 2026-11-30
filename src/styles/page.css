@@ -27,6 +27,10 @@
   display: flex;
   flex-direction: column;
 }
+/* Hidden, not gone, while the note is read: the editor stays where it was made. */
+.sheet.away {
+  display: none;
+}
 .title-input {
   width: 100%;
   max-width: var(--editor-max);
