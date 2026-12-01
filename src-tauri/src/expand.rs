@@ -58,10 +58,47 @@ pub struct TriggerStatus {
     pub setup_command: Option<String>,
 }
 
+/// One selectable option in the compact cursor-anchored trigger popup.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TriggerPopupItem {
+    pub note_id: i64,
+    pub path: String,
+    pub title: String,
+    pub version: Option<String>,
+    pub body: String,
+}
+
+/// Data handed to the compact trigger popup when a multi-version or blanked global `;trigger` fires.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TriggerPopupPayload {
+    pub trigger: String,
+    pub items: Vec<TriggerPopupItem>,
+    pub shift: bool,
+    pub app: Option<String>,
+}
+
+/// Where and how large the compact trigger popup should open.
+#[derive(Clone, Copy, Debug)]
+pub struct PopupPlacement {
+    pub pos: Option<(i32, i32)>,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Default for PopupPlacement {
+    fn default() -> Self {
+        Self { pos: None, width: 360, height: 240 }
+    }
+}
+
 /// Managed state for the global trigger expander.
 pub struct State {
     entries: Arc<RwLock<Vec<TriggerEntry>>>,
     inner: Mutex<Inner>,
+    popup: Mutex<Option<TriggerPopupPayload>>,
+    placement: Mutex<PopupPlacement>,
 }
 
 struct Inner {
@@ -83,6 +120,8 @@ impl Default for State {
                 setup_command: None,
                 stop: None,
             }),
+            popup: Mutex::new(None),
+            placement: Mutex::new(PopupPlacement::default()),
         }
     }
 }
@@ -333,7 +372,36 @@ fn handle_fired(app: &AppHandle, entries: &Arc<RwLock<Vec<TriggerEntry>>>, fired
         return;
     }
 
-    // Multiple `##` versions or interactive `{{blanks}}`: erase `;trigger ` and open the Quick Bar to pick/fill.
+    // Multiple `##` versions or interactive `{{blanks}}`: compute cursor position while the target app still has
+    // focus, erase `;trigger `, and open the compact trigger popup right next to the cursor.
+    let shift = platform::front_is_terminal();
+    let app_name = platform::front_app();
+    let any_blanks = matched.iter().any(|e| triggers::has_interactive_blanks(&e.body));
+    let (width, height) = popup_dimensions(matched.len(), any_blanks);
+    let pos = platform::cursor_popup_pos(width, height);
+    let payload = TriggerPopupPayload {
+        trigger: fired.trigger.clone(),
+        items: matched
+            .into_iter()
+            .map(|e| TriggerPopupItem {
+                note_id: e.note_id,
+                path: e.path,
+                title: e.title,
+                version: e.version,
+                body: e.body,
+            })
+            .collect(),
+        shift,
+        app: app_name,
+    };
+    if let Some(exp) = app.try_state::<State>() {
+        if let Ok(mut slot) = exp.popup.lock() {
+            *slot = Some(payload);
+        }
+        if let Ok(mut place) = exp.placement.lock() {
+            *place = PopupPlacement { pos, width, height };
+        }
+    }
     {
         let _guard = InjectGuard::acquire();
         if let Err(e) = platform::erase_only(fired.chars_to_erase) {
@@ -341,11 +409,66 @@ fn handle_fired(app: &AppHandle, entries: &Arc<RwLock<Vec<TriggerEntry>>>, fired
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    let query = format!(";{}", fired.trigger);
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
-        crate::open_picker_with(&handle, &query);
+        crate::open_trigger_popup(&handle);
     });
+}
+
+fn popup_dimensions(count: usize, any_blanks: bool) -> (u32, u32) {
+    if any_blanks {
+        let h = if count > 1 { 310 } else { 260 };
+        (390, h)
+    } else {
+        // Pure version/option list: compact header + ~46px per row + compact footer.
+        let rows = count.clamp(2, 6) as u32;
+        (360, (82 + rows * 48).clamp(168, 360))
+    }
+}
+
+/// Returns the current payload for the compact trigger popup.
+pub fn popup_payload(app: &AppHandle) -> Option<TriggerPopupPayload> {
+    app.try_state::<State>()?.popup.lock().ok()?.clone()
+}
+
+/// Returns the computed cursor placement and size for the compact trigger popup.
+pub fn popup_placement(app: &AppHandle) -> PopupPlacement {
+    app.try_state::<State>().and_then(|s| s.placement.lock().ok().map(|p| *p)).unwrap_or_default()
+}
+
+/// Hides the compact trigger popup, waits briefly for the previous app to regain focus, pastes `text` directly
+/// into it, records the copy, and restores the user's previous clipboard.
+pub async fn complete_popup(
+    app: AppHandle,
+    text: String,
+    note_id: i64,
+    shift: bool,
+    front_app: Option<String>,
+) -> Result<(), String> {
+    crate::warm::hide(&app, "trigger");
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = InjectGuard::acquire();
+        let prev_clip = read_clipboard(&app);
+        write_clipboard(&app, &text)?;
+        // Let the window manager restore focus to the app where `;trigger ` was typed.
+        std::thread::sleep(Duration::from_millis(140));
+        platform::paste_only(shift)?;
+        if let Some(state) = app.try_state::<AppState>() {
+            if let Ok(mut store) = state.store.lock() {
+                let _ = store.record_copy(note_id, front_app.as_deref());
+            }
+        }
+        if let Some(prev) = prev_clip {
+            let app_clone = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(RESTORE_DELAY);
+                let _ = write_clipboard(&app_clone, &prev);
+            });
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 fn read_clipboard(app: &AppHandle) -> Option<String> {
@@ -392,7 +515,10 @@ mod platform {
 
     use petrel_core::triggers::TriggerEntry;
     use tauri::AppHandle;
-    use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+    use windows::Win32::Foundation::{LPARAM, LRESULT, POINT, WPARAM};
+    use windows::Win32::Graphics::Gdi::{
+        ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
     use windows::Win32::System::Threading::GetCurrentThreadId;
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         GetAsyncKeyState, GetKeyboardLayout, GetKeyboardState, SendInput, ToUnicodeEx, INPUT, INPUT_0,
@@ -401,9 +527,10 @@ mod platform {
         VK_PRIOR, VK_RETURN, VK_RIGHT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
-        PostThreadMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, KBDLLHOOKSTRUCT,
-        LLKHF_INJECTED, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_QUIT, WM_SYSKEYDOWN,
+        CallNextHookEx, DispatchMessageW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetMessageW,
+        GetWindowThreadProcessId, PostThreadMessageW, SetWindowsHookExW, TranslateMessage,
+        UnhookWindowsHookEx, GUITHREADINFO, KBDLLHOOKSTRUCT, LLKHF_INJECTED, MSG, WH_KEYBOARD_LL, WM_KEYDOWN,
+        WM_QUIT, WM_SYSKEYDOWN,
     };
 
     use super::{handle_fired, KeyBuffer, KeyEvent, StartError, Started, INJECTING};
@@ -616,9 +743,53 @@ mod platform {
         }
     }
 
-    pub fn erase_and_paste(count: usize, _shift: bool) -> Result<(), String> {
-        erase_only(count)?;
-        std::thread::sleep(Duration::from_millis(25));
+    /// Finds the screen position right beside the text caret (when exposed by Win32) or the mouse cursor,
+    /// clamped inside the active monitor's work area.
+    pub fn cursor_popup_pos(w: u32, h: u32) -> Option<(i32, i32)> {
+        unsafe {
+            let mut anchor: Option<POINT> = None;
+            let hwnd = GetForegroundWindow();
+            if !hwnd.is_invalid() {
+                let tid = GetWindowThreadProcessId(hwnd, None);
+                let mut gui = GUITHREADINFO {
+                    cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+                    ..Default::default()
+                };
+                if GetGUIThreadInfo(tid, &mut gui).is_ok()
+                    && !gui.hwndCaret.is_invalid()
+                    && (gui.rcCaret.right > gui.rcCaret.left || gui.rcCaret.bottom > gui.rcCaret.top)
+                {
+                    let mut pt = POINT { x: gui.rcCaret.left, y: gui.rcCaret.bottom };
+                    if ClientToScreen(gui.hwndCaret, &mut pt).as_bool() {
+                        anchor = Some(pt);
+                    }
+                }
+            }
+            let pt = match anchor {
+                Some(p) => p,
+                None => {
+                    let mut p = POINT::default();
+                    GetCursorPos(&mut p).ok()?;
+                    p
+                }
+            };
+            let mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+            let mut mi =
+                MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+            if GetMonitorInfoW(mon, &mut mi).as_bool() {
+                let r = mi.rcWork;
+                Some(crate::hypr::place_near_cursor(
+                    (pt.x, pt.y),
+                    (w as i32, h as i32),
+                    (r.left, r.top, r.right - r.left, r.bottom - r.top),
+                ))
+            } else {
+                Some((pt.x + 10, pt.y + 18))
+            }
+        }
+    }
+
+    pub fn paste_only(_shift: bool) -> Result<(), String> {
         let v = VIRTUAL_KEY(b'V' as u16);
         let keys = [
             key_input(VK_CONTROL, false),
@@ -632,6 +803,12 @@ mod platform {
         } else {
             Err("Windows did not take Ctrl+V.".into())
         }
+    }
+
+    pub fn erase_and_paste(count: usize, shift: bool) -> Result<(), String> {
+        erase_only(count)?;
+        std::thread::sleep(Duration::from_millis(25));
+        paste_only(shift)
     }
 }
 
@@ -1296,9 +1473,31 @@ mod platform {
         }
     }
 
-    pub fn erase_and_paste(count: usize, shift: bool) -> Result<(), String> {
-        erase_only(count)?;
-        std::thread::sleep(Duration::from_millis(25));
+    pub fn cursor_popup_pos(w: u32, h: u32) -> Option<(i32, i32)> {
+        if let Some(pos) = crate::hypr::cursor_popup_pos(w, h) {
+            return Some(pos);
+        }
+        // X11 fallback: ask xdotool for mouse pointer location.
+        if std::env::var_os("WAYLAND_DISPLAY").is_none() {
+            let out = Command::new("xdotool").args(["getmouselocation", "--shell"]).output().ok()?;
+            let text = String::from_utf8_lossy(&out.stdout);
+            let mut x = None;
+            let mut y = None;
+            for line in text.lines() {
+                if let Some(v) = line.strip_prefix("X=") {
+                    x = v.trim().parse::<i32>().ok();
+                } else if let Some(v) = line.strip_prefix("Y=") {
+                    y = v.trim().parse::<i32>().ok();
+                }
+            }
+            if let (Some(cx), Some(cy)) = (x, y) {
+                return Some((cx + 10, cy + 18));
+            }
+        }
+        None
+    }
+
+    pub fn paste_only(shift: bool) -> Result<(), String> {
         let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
         let status = if wayland {
             let mut c = Command::new("wtype");
@@ -1324,6 +1523,12 @@ mod platform {
                 Err(format!("Pasting needs `{}` installed.", if wayland { "wtype" } else { "xdotool" }))
             }
         }
+    }
+
+    pub fn erase_and_paste(count: usize, shift: bool) -> Result<(), String> {
+        erase_only(count)?;
+        std::thread::sleep(Duration::from_millis(25));
+        paste_only(shift)
     }
 }
 
@@ -1353,7 +1558,13 @@ mod platform {
     pub fn front_app() -> Option<String> {
         None
     }
+    pub fn cursor_popup_pos(_w: u32, _h: u32) -> Option<(i32, i32)> {
+        None
+    }
     pub fn erase_only(_count: usize) -> Result<(), String> {
+        Ok(())
+    }
+    pub fn paste_only(_shift: bool) -> Result<(), String> {
         Ok(())
     }
     pub fn erase_and_paste(_count: usize, _shift: bool) -> Result<(), String> {

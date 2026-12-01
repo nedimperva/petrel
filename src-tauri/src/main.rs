@@ -73,10 +73,39 @@ fn wants_picker(args: &[String]) -> bool {
     args.iter().skip(1).any(|a| a == "--picker")
 }
 
-/// The unified Quick Bar floats, centred and on every workspace, on Hyprland (`hypr.rs`).
+/// Sizes and positions the compact trigger popup before `show()` so Windows and X11 open it right at the cursor
+/// without a jump. On Wayland (Hyprland), `arrange()` places it through `hyprctl`.
+pub fn prepare_before_show(w: &tauri::WebviewWindow) {
+    if w.label() != "trigger" {
+        return;
+    }
+    let place = expand::popup_placement(w.app_handle());
+    let _ = w.set_size(tauri::LogicalSize::new(place.width as f64, place.height as f64));
+    #[cfg(not(target_os = "linux"))]
+    {
+        if let Some((x, y)) = place.pos {
+            let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+        } else {
+            let _ = w.center();
+        }
+    }
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WAYLAND_DISPLAY").is_none() {
+        if let Some((x, y)) = place.pos {
+            let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+        } else {
+            let _ = w.center();
+        }
+    }
+}
+
+/// The unified Quick Bar and compact trigger popup float on Hyprland (`hypr.rs`).
 pub fn arrange(w: &tauri::WebviewWindow) {
     if w.label() == "quickbar" {
         hypr::arrange("Petrel quick bar", 680, 440);
+    } else if w.label() == "trigger" {
+        let place = expand::popup_placement(w.app_handle());
+        hypr::arrange_at("Petrel trigger", place.width, place.height, place.pos);
     }
 }
 
@@ -177,19 +206,8 @@ pub fn open_capture(app: &tauri::AppHandle) {
 
 /// Opens the unified Quick Bar in copy mode, or switches/focuses it if already open.
 pub fn open_picker(app: &tauri::AppHandle) {
-    open_picker_mode(app, "copy");
-}
-
-/// Opens the unified Quick Bar in copy mode pre-filtered to `query` (used by global `;trigger` expansion
-/// when a trigger has multiple `##` versions or interactive `{{blanks}}`).
-pub fn open_picker_with(app: &tauri::AppHandle, query: &str) {
-    let payload = format!("copy:{query}");
-    open_picker_mode(app, &payload);
-}
-
-fn open_picker_mode(app: &tauri::AppHandle, mode: &str) {
     remember_context(app);
-    match warm::open(app, "quickbar", mode) {
+    match warm::open(app, "quickbar", "copy") {
         warm::Open::Focus(w) => {
             let _ = w.show();
             let _ = w.set_focus();
@@ -197,6 +215,20 @@ fn open_picker_mode(app: &tauri::AppHandle, mode: &str) {
         }
         warm::Open::Started | warm::Open::Loading => {}
         warm::Open::Build => build_quickbar(app),
+    }
+}
+
+/// Opens the compact cursor-anchored trigger popup for multi-version or blanked global `;triggers`.
+pub fn open_trigger_popup(app: &tauri::AppHandle) {
+    match warm::open(app, "trigger", "trigger") {
+        warm::Open::Focus(w) => {
+            prepare_before_show(&w);
+            let _ = w.show();
+            let _ = w.set_focus();
+            arrange(&w);
+        }
+        warm::Open::Started | warm::Open::Loading => {}
+        warm::Open::Build => build_trigger_popup(app),
     }
 }
 
@@ -217,7 +249,23 @@ fn build_quickbar(app: &tauri::AppHandle) {
     }
 }
 
-/// Makes the single Quick Bar window hidden shortly after start, so the first hotkey is instant.
+fn build_trigger_popup(app: &tauri::AppHandle) {
+    let built = WebviewWindowBuilder::new(app, "trigger", WebviewUrl::App("index.html".into()))
+        .title("Petrel trigger")
+        .inner_size(360.0, 240.0)
+        .decorations(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .visible(false)
+        .initialization_script("window.__PETREL_TRIGGER__ = true;")
+        .build();
+    if let Err(e) = built {
+        log::error!("cannot open the trigger popup: {e}");
+    }
+}
+
+/// Makes the Quick Bar and compact trigger popup hidden shortly after start, so the first press is instant.
 /// Only with a tray: without one Petrel quits when its windows close, and nothing would be waiting.
 fn prewarm(app: &tauri::AppHandle) {
     let handle = app.clone();
@@ -227,6 +275,9 @@ fn prewarm(app: &tauri::AppHandle) {
         let _ = handle.run_on_main_thread(move || {
             if h.get_webview_window("quickbar").is_none() {
                 build_quickbar(&h);
+            }
+            if h.get_webview_window("trigger").is_none() {
+                build_trigger_popup(&h);
             }
         });
     });
@@ -469,6 +520,9 @@ fn main() {
             commands::set_autostart,
             commands::trigger_status,
             commands::set_global_triggers,
+            commands::trigger_popup_payload,
+            commands::close_trigger_popup,
+            commands::complete_trigger_popup,
             notes::notes_info,
             notes::set_notes_root,
             notes::scan_notes,

@@ -464,7 +464,7 @@ export default function Settings(p: { section?: Section | "all"; onClose(): void
               </Row>
             </Show>
             <p class="muted small set-note">
-              Put a line like <code>;sig</code> in any Prompt, Snippet, or collection set to copy (or inside each <code>## version</code>). Typing <code>;sig</code> + Space expands it; triggers with multiple versions or <code>{"{{blanks}}"}</code> open the Quick Bar to choose.
+              Put a line like <code>;sig</code> in any Prompt, Snippet, or collection set to copy (or inside each <code>## version</code>). Typing <code>;sig</code> + Space expands it; triggers with multiple versions or <code>{"{{blanks}}"}</code> open a compact popup next to your cursor.
             </p>
           </section>
         </Show>

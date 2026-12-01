@@ -33,8 +33,8 @@ shorten, continue or explain your text and answer questions from your notes, but
   (`{{tone: formal / casual}}`) and remember your last answers. `## headings` in a prompt or snippet are versions of it.
   Put a `;trigger` line at the top of any copyable note (or inside each `## version`): typing `;trigger` + `Space`
   auto-expands a single match — inside Petrel and system-wide in other apps (Settings › Keys; on Linux needs
-  `input` group access plus `wtype` on Wayland or `xdotool` on X11) — and opens a picker when multiple versions or
-  `{{blanks}}` need your choice.
+  `input` group access plus `wtype` on Wayland or `xdotool` on X11) — and opens a compact popup next to your cursor
+  when multiple versions or `{{blanks}}` need your choice.
 - **Two notes at once.** `Ctrl \` opens a second note beside the one you write in; `Ctrl Tab` goes back to the
   last one. A note with headings shows them in the margin.
 - **The folder is live.** A note changed by sync or another app reloads where you were; a note changed in two places gets a

@@ -269,6 +269,47 @@ export function fakeApi(): Api {
         setupCommand: null,
       };
     },
+    triggerPopupPayload: () =>
+      wait(
+        location.search.includes("trigger=blanks")
+          ? {
+              trigger: "reply",
+              items: [
+                {
+                  noteId: 1,
+                  path: "Snippets/Reply.md",
+                  title: "Quick reply",
+                  version: null,
+                  body: "Hi {{name}},\n\nThanks for reaching out — I'll follow up {{when|tomorrow}}.\n\nBest,\nNedim",
+                },
+              ],
+              shift: false,
+              app: "Chrome",
+            }
+          : {
+              trigger: "sig",
+              items: [
+                {
+                  noteId: 2,
+                  path: "Snippets/Email sign-off.md",
+                  title: "Email sign-off",
+                  version: "Formal",
+                  body: "Best regards,\nNedim Perva",
+                },
+                {
+                  noteId: 2,
+                  path: "Snippets/Email sign-off.md",
+                  title: "Email sign-off",
+                  version: "Casual",
+                  body: "Cheers,\nNedim",
+                },
+              ],
+              shift: false,
+              app: "Chrome",
+            },
+      ),
+    closeTriggerPopup: () => wait(undefined).then(() => console.info("trigger popup closed")),
+    completeTriggerPopup: (text) => wait(undefined).then(() => console.info("trigger popup pasted:", text)),
     pickFolder: () => wait("/home/nedim/Google Drive/Petrel"),
     listen: () => wait(undefined),
 

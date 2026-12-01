@@ -160,6 +160,21 @@ export interface TriggerStatus {
   setupCommand: string | null;
 }
 
+export interface TriggerPopupItem {
+  noteId: number;
+  path: string;
+  title: string;
+  version: string | null;
+  body: string;
+}
+
+export interface TriggerPopupPayload {
+  trigger: string;
+  items: TriggerPopupItem[];
+  shift: boolean;
+  app: string | null;
+}
+
 export interface AiStatus {
   ready: boolean;
   model: string;
@@ -338,6 +353,9 @@ export interface Api {
   setAutostart(on: boolean): Promise<DesktopSettings>;
   triggerStatus(): Promise<TriggerStatus>;
   setGlobalTriggers(on: boolean): Promise<TriggerStatus>;
+  triggerPopupPayload(): Promise<TriggerPopupPayload | null>;
+  closeTriggerPopup(): Promise<void>;
+  completeTriggerPopup(text: string, noteId: number, shift: boolean, frontApp: string | null): Promise<void>;
   pickFolder(): Promise<string | null>;
   listen(events: AppEvents): Promise<void>;
 
@@ -492,6 +510,10 @@ async function tauriApi(): Promise<Api> {
     setAutostart: (on) => invoke("set_autostart", { on }),
     triggerStatus: () => invoke("trigger_status"),
     setGlobalTriggers: (on) => invoke("set_global_triggers", { on }),
+    triggerPopupPayload: () => invoke("trigger_popup_payload"),
+    closeTriggerPopup: () => invoke("close_trigger_popup"),
+    completeTriggerPopup: (text, noteId, shift, frontApp) =>
+      invoke("complete_trigger_popup", { text, noteId, shift, frontApp }),
     pickFolder: async () => {
       const { open } = await import("@tauri-apps/plugin-dialog");
       const picked = await open({ directory: true, title: "Choose the Petrel folder" });

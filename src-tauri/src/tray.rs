@@ -88,8 +88,8 @@ fn close_windows(app: &tauri::AppHandle) {
         return app.exit(0);
     }
     for (label, w) in &windows {
-        // A warm Quick Bar that is hidden has no unsaved text in it.
-        if label == "quickbar" && !w.is_visible().unwrap_or(false) {
+        // Warm popups that are hidden have no unsaved text in them.
+        if (label == "quickbar" || label == "trigger") && !w.is_visible().unwrap_or(false) {
             let _ = w.destroy();
             continue;
         }
