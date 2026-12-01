@@ -78,6 +78,12 @@ fn commands(
         out.push(format!(
             r#"hl.dsp.window.move({{ x = {x}, y = {y}, relative = false, window = "{window}" }})"#
         ));
+        // Only the trigger popup is placed at a position. It opens centred on the window being typed in, away from
+        // the mouse, so with `follow_mouse` the first nudge of the mouse would focus another window and the popup
+        // would close on blur. It keeps the focus while it is on screen; Hyprland drops the rule when it hides.
+        out.push(format!(
+            r#"hl.dsp.window.set_prop({{ prop = "stay_focused", value = "1", window = "{window}" }})"#
+        ));
     } else {
         out.push(format!(r#"hl.dsp.window.center({{ window = "{window}" }})"#));
     }
@@ -96,12 +102,37 @@ mod linux {
     use anyhow::{bail, Context, Result};
     use serde_json::Value;
 
+    /// Where the trigger popup opens. Wayland apps do not say where their text caret is (AT-SPI gave nothing from
+    /// Chromium and zeros from GTK on Omarchy, 2026-12-01), and the mouse is often far from the text, so the popup
+    /// opens centred on the window being typed in, and at the mouse only when no window has focus.
     pub fn cursor_popup_pos(w: u32, h: u32) -> Option<(i32, i32)> {
         std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE")?;
-        let cur_out = Command::new("hyprctl").args(["cursorpos", "-j"]).output().ok()?;
-        let cur: Value = serde_json::from_slice(&cur_out.stdout).ok()?;
-        let cx = cur["x"].as_i64()? as i32;
-        let cy = cur["y"].as_i64()? as i32;
+        let (w, h) = (w as i32, h as i32);
+        let active = Command::new("hyprctl")
+            .args(["activewindow", "-j"])
+            .output()
+            .ok()
+            .and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok())
+            .and_then(|v| {
+                let at = v["at"].as_array()?;
+                let size = v["size"].as_array()?;
+                Some((
+                    at[0].as_i64()? as i32,
+                    at[1].as_i64()? as i32,
+                    size[0].as_i64()? as i32,
+                    size[1].as_i64()? as i32,
+                ))
+            })
+            .filter(|&(_, _, aw, ah)| aw > 0 && ah > 0);
+        let (cx, cy) = match active {
+            // `place_near_cursor` opens below-right of its anchor, so this anchor centres the popup on the window.
+            Some((ax, ay, aw, ah)) => (ax + aw / 2 - w / 2 - 10, ay + ah / 2 - h / 2 - 18),
+            None => {
+                let cur_out = Command::new("hyprctl").args(["cursorpos", "-j"]).output().ok()?;
+                let cur: Value = serde_json::from_slice(&cur_out.stdout).ok()?;
+                (cur["x"].as_i64()? as i32, cur["y"].as_i64()? as i32)
+            }
+        };
 
         let mon_out = Command::new("hyprctl").args(["monitors", "-j"]).output().ok()?;
         let mons: Value = serde_json::from_slice(&mon_out.stdout).ok()?;
@@ -112,7 +143,7 @@ mod linux {
         let scale = m["scale"].as_f64().filter(|&s| s > 0.1).unwrap_or(1.0);
         let mw = (m["width"].as_f64().unwrap_or(1920.0) / scale).round() as i32;
         let mh = (m["height"].as_f64().unwrap_or(1080.0) / scale).round() as i32;
-        Some(super::place_near_cursor((cx, cy), (w as i32, h as i32), (mx, my, mw, mh)))
+        Some(super::place_near_cursor((cx, cy), (w, h), (mx, my, mw, mh)))
     }
 
     fn dispatch(cmd: &str) -> Result<String> {
@@ -193,6 +224,7 @@ mod tests {
                 .to_string()
         ));
         assert!(!c.iter().any(|x| x.contains("window.center(")));
+        assert!(c.iter().any(|x| x.contains(r#"prop = "stay_focused", value = "1""#)));
     }
 
     #[test]

@@ -29,8 +29,14 @@ function isLongTemplate(text: string): boolean {
   return text.length > 260 || text.split("\n").length > 5;
 }
 
+/** The next paint, or 50 ms at most: WebKitGTK runs no animation frames in a window that was never shown,
+ * and the popup measures itself before its first show, so a bare rAF would wait forever. */
 function nextFrame(): Promise<void> {
-  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  return new Promise((resolve) => {
+    const done = () => resolve();
+    requestAnimationFrame(done);
+    setTimeout(done, 50);
+  });
 }
 
 export default function TriggerPopup() {
