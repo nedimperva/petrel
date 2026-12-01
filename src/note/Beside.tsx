@@ -7,6 +7,7 @@ import { createEffect, createSignal, on, onCleanup, onMount, Show } from "solid-
 import { api, errText, type Note } from "../api";
 import { createEditor, type EditorHandle } from "../editor/editor";
 import { cleanPaste } from "../editor/paste";
+import { forgetSnippets, snippetAutoExpand, snippetCompletions, warmSnippets } from "../editor/snippets";
 import { linkExtensions } from "../notes/links";
 import { createNoteSaver, type SaveState } from "../notes/saver";
 import { folderName, say } from "../ui";
@@ -35,7 +36,10 @@ export default function Beside(p: {
     editor: () => editor,
     note,
     setNote,
-    setSave,
+    setSave: (s) => {
+      setSave(s);
+      if (s === "saved") forgetSnippets();
+    },
     fresh: () => ({ folder: note()?.folder ?? "", title: note()?.title ?? "Untitled" }),
     conflict: (path) => say(`This note was also changed elsewhere. That copy is kept as ${path}.`, { error: true }),
   });
@@ -58,10 +62,13 @@ export default function Beside(p: {
   };
 
   onMount(() => {
+    warmSnippets();
     editor = createEditor(host, () => saver.changed(), { placeholder: "" });
     editor.setExtra([
       cleanPaste(() => say("Pasted as Markdown. Ctrl Z for plain text.")),
+      snippetAutoExpand,
       linkExtensions({
+        more: [snippetCompletions],
         open: async (inner) => {
           const r = await (await api()).resolveLink(inner);
           if (r.kind === "note") p.onFollow(r.id);

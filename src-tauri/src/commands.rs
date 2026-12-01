@@ -164,6 +164,16 @@ pub fn set_autostart(app: tauri::AppHandle, on: bool) -> R<crate::desktop::Deskt
     Ok(crate::desktop::settings(&app))
 }
 
+#[tauri::command]
+pub fn trigger_status(app: tauri::AppHandle) -> crate::expand::TriggerStatus {
+    crate::expand::status(&app)
+}
+
+#[tauri::command]
+pub fn set_global_triggers(app: tauri::AppHandle, on: bool) -> R<crate::expand::TriggerStatus> {
+    crate::expand::set_enabled(&app, on)
+}
+
 // ---- copy ----------------------------------------------------------------------------------------------------
 
 /// Puts text on the clipboard; with `html`, also as rich text for apps that paste formatting (mail, docs). The

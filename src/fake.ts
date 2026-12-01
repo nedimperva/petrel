@@ -251,6 +251,24 @@ export function fakeApi(): Api {
       return { ...desktop };
     },
     setAutostart: async (on) => ({ ...Object.assign(desktop, { autostart: on }) }),
+    triggerStatus: () =>
+      wait({
+        enabled: ui["ui.global_triggers"] !== "0",
+        active: ui["ui.global_triggers"] !== "0",
+        count: 3,
+        hint: "Type ;trigger + Space in any app to expand.",
+        setupCommand: null,
+      }),
+    setGlobalTriggers: async (on) => {
+      ui["ui.global_triggers"] = on ? "1" : "0";
+      return {
+        enabled: on,
+        active: on,
+        count: 3,
+        hint: on ? "Type ;trigger + Space in any app to expand." : null,
+        setupCommand: null,
+      };
+    },
     pickFolder: () => wait("/home/nedim/Google Drive/Petrel"),
     listen: () => wait(undefined),
 

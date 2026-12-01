@@ -18,13 +18,13 @@ import { createBlanks, keepVersion, lastVersions } from "./collection/BlankField
 import InlineTemplate from "./collection/InlineTemplate";
 import { copyFilled } from "./collection/copyItem";
 import { loadUsed, type Used } from "./collection/lastUsed";
-import { copyBody } from "./collection/snippetText";
+import { copyBody, snippetsOf, type Snippet } from "./collection/snippetText";
 import { hasVersions, lastFirst, versionsOf, type Version } from "./collection/versions";
 import { titleFrom } from "./copy";
 import { createEditor, type EditorHandle } from "./editor/editor";
 import { cleanPaste } from "./editor/paste";
 import { pictureExtensions } from "./editor/pictures";
-import { snippetCompletions } from "./editor/snippets";
+import { snippetAutoExpand, snippetCompletions, warmSnippets } from "./editor/snippets";
 import { placeRows, targetLabel, type Row, type Target } from "./inbox/Destination";
 import { fileCapture, filedCounts } from "./inbox/file";
 import { lastLine, quoteBlock, titleLine } from "./inbox/quote";
@@ -177,11 +177,17 @@ export default function QuickBar() {
     return { all: all.filter((n) => n.folder !== "inbox"), counts };
   });
   const [last] = createResource(lastVersions);
-  const [bodies] = createResource(data, async (d) => {
+  const [peeked] = createResource(data, async (d) => {
     const ids = d.all.filter((n) => hasVersions(n.folder, faces())).slice(0, 400).map((n) => n.id);
     const whole = ids.length ? await (await api()).peekNotes(ids).catch(() => []) : [];
-    return new Map(whole.map((n) => [n.id, copyBody(n)]));
+    const f = faces();
+    return {
+      bodies: new Map(whole.map((n) => [n.id, copyBody(n, f)])),
+      triggers: new Map<number, Snippet[]>(whole.map((n) => [n.id, snippetsOf(n.title, n.body)])),
+    };
   });
+  const bodies = () => peeked()?.bodies;
+  const triggerMap = () => peeked()?.triggers;
   const [inText] = createResource(q, async (text) =>
     text.trim() ? new Set((await (await api()).searchNotes(text, 80).catch(() => [])).map((n) => n.id)) : new Set<number>(),
   );
@@ -195,20 +201,42 @@ export default function QuickBar() {
     for (const n of copyable()) seen.set(topOf(n.folder), (seen.get(topOf(n.folder)) ?? 0) + (d?.counts[n.path] ?? 0) + 1);
     return [...seen.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([top]) => top);
   });
+  /** The typed trigger word when searching with a leading `;` (e.g. `;sig` -> `sig`). */
+  const triggerQuery = () => {
+    const raw = q().trim();
+    return raw.startsWith(";") ? raw.slice(1).toLowerCase() : "";
+  };
+  const triggerScore = (id: number, word: string): number => {
+    const list = triggerMap()?.get(id);
+    if (!list?.length || !word) return 0;
+    let best = 0;
+    for (const s of list) {
+      if (s.trigger === word || s.groupTrigger === word) best = Math.max(best, s.explicit ? 2000 : 1200);
+      else if (s.trigger.startsWith(word) || s.groupTrigger?.startsWith(word)) best = Math.max(best, s.explicit ? 500 : 250);
+    }
+    return best;
+  };
   const rows = createMemo(() => {
     const d = data();
     if (!d) return [];
-    const words = fold(q()).split(/\s+/).filter(Boolean);
+    const tq = triggerQuery();
+    const words = fold(tq || q()).split(/\s+/).filter(Boolean);
     const deep = inText.latest ?? new Set<number>();
     const h = here();
     const score = (n: NoteSummary) => {
       const t = fold(n.title);
       let s = (h[n.path] ?? 0) * 1000 + (d.counts[n.path] ?? 0);
+      if (words.length === 1) s += triggerScore(n.id, words[0]);
       for (const w of words) s += t.startsWith(w) ? 30 : t.includes(w) ? 15 : 0;
       return s;
     };
     const hits = copyable()
-      .filter((n) => !words.length || deep.has(n.id) || words.every((w) => fold(n.title + " " + n.folder + " " + n.preview).includes(w)))
+      .filter((n) => {
+        if (!words.length) return true;
+        if (words.length === 1 && triggerScore(n.id, words[0]) > 0) return true;
+        if (tq) return false;
+        return deep.has(n.id) || words.every((w) => fold(n.title + " " + n.folder + " " + n.preview).includes(w));
+      })
       .sort((a, b) => score(b) - score(a) || b.modifiedAt - a.modifiedAt);
     // Rows stay under their collection's heading. While searching, the collection with the best hit comes first.
     const rank = new Map<string, number>();
@@ -229,12 +257,23 @@ export default function QuickBar() {
   const sel = () => rows()[i()];
   const [body] = createResource(
     () => sel()?.id,
-    async (id) => copyBody(await (await api()).peekNote(id)),
+    async (id) => copyBody(await (await api()).peekNote(id), faces()),
   );
   const versions = createMemo((): Version[] => {
     const n = sel();
     const b = body();
     return n && b !== undefined && hasVersions(n.folder, faces()) ? lastFirst(versionsOf(b), last()?.[n.path]) : [];
+  });
+  // When searching by a per-version `;trigger` (e.g. `;sigf`), jump directly to that version.
+  createEffect(() => {
+    const n = sel();
+    const word = triggerQuery() || q().trim().toLowerCase();
+    const vs = versions();
+    if (!n || !word || vs.length < 2) return;
+    const hit = triggerMap()?.get(n.id)?.find((s) => s.version && s.trigger === word);
+    if (!hit?.version) return;
+    const idx = vs.findIndex((v) => v.name === hit.version);
+    if (idx >= 0) setVi(idx);
   });
   const version = () => versions()[vi() % Math.max(1, versions().length)];
   const shown = () => version()?.text ?? body() ?? sel()?.preview ?? "";
@@ -404,10 +443,12 @@ export default function QuickBar() {
     await saveScratch();
     const to = page() === n ? 0 : n;
     if (to && !scratchEd && scratchHost) {
+      warmSnippets();
       scratchEd = createEditor(scratchHost, scratchChanged, { placeholder: "A scratch page: stays here, never filed. Ctrl Enter moves it into the capture." });
       scratchEd.setExtra([
         pictureExtensions(() => "inbox"),
         cleanPaste(() => say("Pasted as Markdown. Ctrl Z for plain text.")),
+        snippetAutoExpand,
         autocompletion({ override: [snippetCompletions], icons: false }),
         completionTheme,
       ]);
@@ -586,6 +627,7 @@ export default function QuickBar() {
   async function bootCapture(settings: Record<string, string>, capCtx: CaptureContext | null) {
     if (capBooted || !capHost) return;
     capBooted = true;
+    warmSnippets();
     editor = createEditor(capHost, () => (saver.changed(), readImplied()), { placeholder: `Write it down. Esc saves, @ files it, ${keyLabel("capToday")} for today.` });
     onDropQuote = dropQuote;
     editor.setExtra([
@@ -595,6 +637,7 @@ export default function QuickBar() {
       quoteCard,
       pictureExtensions(() => "inbox"),
       cleanPaste(() => say("Pasted as Markdown. Ctrl Z for plain text.")),
+      snippetAutoExpand,
       autocompletion({ override: [suggestRoute, snippetCompletions], activateOnTyping: true, icons: false, closeOnBlur: true }),
       completionTheme,
     ]);
@@ -799,10 +842,17 @@ export default function QuickBar() {
   // =========================================================================
   // LIFECYCLE
   // =========================================================================
+  function parseOpenMode(raw: string): { mode: Mode; query: string } {
+    if (raw === "capture") return { mode: "capture", query: "" };
+    if (raw.startsWith("copy:")) return { mode: "copy", query: raw.slice(5) };
+    return { mode: "copy", query: "" };
+  }
+
   async function start(openMode: string) {
-    const m: Mode = openMode === "capture" ? "capture" : "copy";
+    const parsed = parseOpenMode(openMode);
+    const m = parsed.mode;
     setMode(m);
-    setQ("");
+    setQ(parsed.query);
     setI(0);
     setVi(0);
     setRun(null);
@@ -818,6 +868,10 @@ export default function QuickBar() {
     if (m === "capture") {
       await bootCapture(settings, null);
       editor?.view.focus();
+    } else if (parsed.query) {
+      setTimeout(() => {
+        if (!focusFirstBlank()) searchInput?.focus();
+      }, 60);
     } else {
       searchInput?.focus();
     }
@@ -836,7 +890,15 @@ export default function QuickBar() {
       }
     });
     await s.listen({ quit: () => void closeActive(), openNote: () => {}, focus: () => {}, changed: () => {} });
-    await s.onQuickBarMode?.((next) => void switchMode(next === "capture" ? "capture" : "copy"));
+    await s.onQuickBarMode?.((next) => {
+      const p = parseOpenMode(next);
+      void switchMode(p.mode);
+      if (p.query) {
+        setQ(p.query);
+        setI(0);
+        setVi(0);
+      }
+    });
     if ("__TAURI_INTERNALS__" in window) {
       const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
       await getCurrentWebviewWindow().onCloseRequested((e) => {

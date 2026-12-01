@@ -152,6 +152,14 @@ export interface DesktopSettings {
   autostartError: string | null;
 }
 
+export interface TriggerStatus {
+  enabled: boolean;
+  active: boolean;
+  count: number;
+  hint: string | null;
+  setupCommand: string | null;
+}
+
 export interface AiStatus {
   ready: boolean;
   model: string;
@@ -328,6 +336,8 @@ export interface Api {
   setUiSetting(key: string, value: string): Promise<void>;
   setHotkey(which: "capture" | "picker", hotkey: string | null): Promise<DesktopSettings>;
   setAutostart(on: boolean): Promise<DesktopSettings>;
+  triggerStatus(): Promise<TriggerStatus>;
+  setGlobalTriggers(on: boolean): Promise<TriggerStatus>;
   pickFolder(): Promise<string | null>;
   listen(events: AppEvents): Promise<void>;
 
@@ -480,6 +490,8 @@ async function tauriApi(): Promise<Api> {
     setUiSetting: (key, value) => invoke("set_ui_setting", { key, value }),
     setHotkey: (which, hotkey) => invoke("set_hotkey", { which, hotkey }),
     setAutostart: (on) => invoke("set_autostart", { on }),
+    triggerStatus: () => invoke("trigger_status"),
+    setGlobalTriggers: (on) => invoke("set_global_triggers", { on }),
     pickFolder: async () => {
       const { open } = await import("@tauri-apps/plugin-dialog");
       const picked = await open({ directory: true, title: "Choose the Petrel folder" });

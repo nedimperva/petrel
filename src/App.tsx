@@ -17,6 +17,7 @@ import { createEffect, createResource, createSignal, For, lazy, onCleanup, onMou
 import { api, errText, inTauri, type AiStatus, type AiSuggestion, type Conflict, type Note, type NoteSummary, type ScanReport } from "./api";
 import { copyBody } from "./collection/snippetText";
 import { plainText } from "./copy";
+import { forgetSnippets } from "./editor/snippets";
 import { showSteps, startSteps, stepDone, STEPS_KEY } from "./firstSteps";
 import Destination, { type Target } from "./inbox/Destination";
 import { fileCapture } from "./inbox/file";
@@ -479,7 +480,7 @@ export default function App() {
   async function copyMany(ns: NoteSummary[]) {
     const s = await api();
     const whole = await s.peekNotes(ns.map((n) => n.id));
-    const joined = whole.map((n) => copyBody(n)).filter(Boolean).join("\n\n---\n\n");
+    const joined = whole.map((n) => copyBody(n, faces())).filter(Boolean).join("\n\n---\n\n");
     if (!joined) return;
     await s.copyText(joined, false);
     say(`Copied ${whole.length} ${whole.length === 1 ? "item" : "items"}`);
@@ -683,8 +684,8 @@ export default function App() {
         void rescan();
         if (syncStatus()?.on) void api().then((s) => s.syncNow());
       },
-      folder: (r) => void folderChanged(r),
-      changed: () => (stepDone("capture"), setRev((r) => r + 1)),
+      folder: (r) => (forgetSnippets(), void folderChanged(r)),
+      changed: () => (forgetSnippets(), stepDone("capture"), setRev((r) => r + 1)),
     });
     if (inTauri) {
       const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");

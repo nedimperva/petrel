@@ -36,6 +36,7 @@ pub fn start(app: &tauri::AppHandle, root: &Path) {
         };
         match report {
             Ok(r) if !r.paths.is_empty() => {
+                crate::expand::refresh(&handle);
                 let _ = handle.emit_to("main", "petrel-folder", r);
             }
             Ok(_) => {}

@@ -4,7 +4,7 @@
 
 import { forgetKeys, keysUsed } from "../learned";
 import { createResource, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
-import { api, errText, type AiStatus, type DesktopSettings } from "../api";
+import { api, errText, type AiStatus, type DesktopSettings, type TriggerStatus } from "../api";
 import { comboOf, conflicts, customKeys, hyprBind, keyOf, platform, setCustomKeys, setSystemKeys, SHORTCUTS, typesCharacter, type Shortcut } from "../keys";
 import { keyChips } from "../Shortcuts";
 import { Kbd, say } from "../ui";
@@ -72,6 +72,7 @@ export default function Settings(p: { section?: Section | "all"; onClose(): void
   const [info, { refetch: refetchInfo }] = createResource(async () => (await api()).notesInfo());
   const [app] = createResource(async () => (await api()).appInfo());
   const [desk, { mutate: setDesk }] = createResource<DesktopSettings>(async () => (await api()).desktopSettings());
+  const [trig, { mutate: setTrig }] = createResource<TriggerStatus>(async () => (await api()).triggerStatus());
   const [ai, { mutate: setAi }] = createResource<AiStatus>(async () => (await api()).aiStatus());
   const saveModels = async (model: string, fast: string) => {
     try {
@@ -428,6 +429,43 @@ export default function Settings(p: { section?: Section | "all"; onClose(): void
                 </div>
               )}
             </For>
+          </section>
+          <section class="set-card">
+            <Toggle
+              label="Expand ;triggers in every app"
+              hint={
+                trig()?.enabled
+                  ? trig()?.active
+                    ? `${trig()!.count} ${trig()!.count === 1 ? "trigger" : "triggers"} ready. ${trig()!.hint ?? ""}`
+                    : (trig()?.hint ?? "Not active on this computer.")
+                  : "Off outside Petrel. Triggers still expand inside Petrel's own editors."
+              }
+              on={trig()?.enabled ?? true}
+              onChange={async (on) => {
+                try {
+                  setTrig(await (await api()).setGlobalTriggers(on));
+                } catch (err) {
+                  say(errText(err), { error: true });
+                }
+              }}
+            />
+            <Show when={trig()?.enabled && !trig()?.active && trig()?.setupCommand}>
+              <Row label="Linux input access" hint="Run once in a terminal, then log out and back in.">
+                <code class="bind-line">{trig()!.setupCommand}</code>
+                <button
+                  class="btn small"
+                  onClick={async () => {
+                    await (await api()).copyText(trig()!.setupCommand!, false).catch(() => {});
+                    say("Copied. Run it in a terminal, then log out and back in.");
+                  }}
+                >
+                  Copy
+                </button>
+              </Row>
+            </Show>
+            <p class="muted small set-note">
+              Put a line like <code>;sig</code> in any Prompt, Snippet, or collection set to copy (or inside each <code>## version</code>). Typing <code>;sig</code> + Space expands it; triggers with multiple versions or <code>{"{{blanks}}"}</code> open the Quick Bar to choose.
+            </p>
           </section>
         </Show>
 

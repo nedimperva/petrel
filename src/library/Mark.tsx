@@ -4,6 +4,7 @@
 import { createSignal, Show } from "solid-js";
 import { api, type TopicFace } from "../api";
 import { colorOf, markOf } from "./faces";
+import { forgetSnippets } from "../editor/snippets";
 
 const [faces, setFaces] = createSignal<Record<string, TopicFace>>({});
 export { faces };
@@ -19,6 +20,7 @@ export async function loadFaces() {
 export async function saveFace(top: string, face: TopicFace) {
   const f = await (await api()).setTopicFace(top, face);
   setFaces({ ...faces(), [top]: f });
+  forgetSnippets();
 }
 
 /** `hue-<colour>` for a folder, for the CSS that colours dots, borders and blanks. */

@@ -7,6 +7,7 @@ mod commands;
 mod context;
 mod desktop;
 mod drive;
+mod expand;
 mod google;
 mod hypr;
 mod mcp;
@@ -176,8 +177,19 @@ pub fn open_capture(app: &tauri::AppHandle) {
 
 /// Opens the unified Quick Bar in copy mode, or switches/focuses it if already open.
 pub fn open_picker(app: &tauri::AppHandle) {
+    open_picker_mode(app, "copy");
+}
+
+/// Opens the unified Quick Bar in copy mode pre-filtered to `query` (used by global `;trigger` expansion
+/// when a trigger has multiple `##` versions or interactive `{{blanks}}`).
+pub fn open_picker_with(app: &tauri::AppHandle, query: &str) {
+    let payload = format!("copy:{query}");
+    open_picker_mode(app, &payload);
+}
+
+fn open_picker_mode(app: &tauri::AppHandle, mode: &str) {
     remember_context(app);
-    match warm::open(app, "quickbar", "copy") {
+    match warm::open(app, "quickbar", mode) {
         warm::Open::Focus(w) => {
             let _ = w.show();
             let _ = w.set_focus();
@@ -366,6 +378,7 @@ fn main() {
             });
             app.manage(warm::State::default());
             app.manage(sync::state());
+            app.manage(expand::State::default());
             // Without a tray (no StatusNotifier host on Linux, say), closing the window quits, as before.
             // The Linux tray loads libayatana-appindicator at run time and panics if it is missing.
             match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tray::build(app))) {
@@ -380,6 +393,7 @@ fn main() {
                 log::info!("started hidden in the tray");
             }
             desktop::init(app.handle());
+            expand::init(app.handle());
             let root = {
                 let state = app.state::<AppState>();
                 let default = notes::default_root(&state.db_path);
@@ -453,6 +467,8 @@ fn main() {
             commands::set_ui_setting,
             commands::set_hotkey,
             commands::set_autostart,
+            commands::trigger_status,
+            commands::set_global_triggers,
             notes::notes_info,
             notes::set_notes_root,
             notes::scan_notes,
