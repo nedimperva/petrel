@@ -161,15 +161,19 @@ export default function TriggerPopup() {
     setTimeout(() => focusFirstBlank(), 15);
   });
 
+  let hadFocus = false;
+
+  const onFocus = () => {
+    hadFocus = true;
+  };
+
   const onBlur = () => {
-    // Brief grace window right after open so Hyprland/Windows focus handoff never cancels the popup.
-    if (Date.now() - openedAt < 280) return;
+    // Only dismiss on click-outside once the popup has actually received focus and settled on screen.
+    if (!hadFocus || Date.now() - openedAt < 500) return;
     void dismiss();
   };
 
-  async function start() {
-    closing = false;
-    openedAt = Date.now();
+  async function loadPayload(): Promise<boolean> {
     const s = await api();
     const [settings, p, last] = await Promise.all([
       s.uiSettings().catch(() => ({}) as Record<string, string>),
@@ -177,10 +181,7 @@ export default function TriggerPopup() {
       lastVersions().catch(() => ({}) as Record<string, string>),
     ]);
     applyPrefs(parsePrefs(settings));
-    if (!p || !p.items.length) {
-      await dismiss();
-      return;
-    }
+    if (!p || !p.items.length) return false;
     // Float the last-used version to the top when all items belong to the same note.
     const list = p.items.slice();
     if (list.length > 1 && list.every((it) => it.noteId === list[0].noteId)) {
@@ -194,34 +195,58 @@ export default function TriggerPopup() {
     setPayload(p);
     setItems(list);
     setIdx(0);
+    return true;
+  }
+
+  let wired = false;
+
+  async function start() {
+    closing = false;
+    hadFocus = false;
+    openedAt = Date.now();
+    const ok = await loadPayload();
+    if (!ok) {
+      await dismiss();
+      return;
+    }
+    const s = await api();
     await s.showWindow();
     openedAt = Date.now();
-    if (list.some((it) => hasInteractive(it.body))) {
+    if (document.hasFocus()) hadFocus = true;
+    if (items().some((it) => hasInteractive(it.body))) {
       setTimeout(() => focusFirstBlank(), 25);
+    } else {
+      setTimeout(() => rootEl?.focus(), 25);
     }
-    await s.listen({ quit: () => void dismiss(), openNote: () => {}, focus: () => {}, changed: () => {} });
-    if ("__TAURI_INTERNALS__" in window) {
-      const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
-      await getCurrentWebviewWindow().onCloseRequested((e) => {
-        e.preventDefault();
-        void dismiss();
-      });
+    if (!wired) {
+      wired = true;
+      await s.listen({ quit: () => void dismiss(), openNote: () => {}, focus: () => (hadFocus = true), changed: () => {} });
+      await s.onQuickBarMode?.(() => void start());
+      if ("__TAURI_INTERNALS__" in window) {
+        const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
+        await getCurrentWebviewWindow().onCloseRequested((e) => {
+          e.preventDefault();
+          void dismiss();
+        });
+      }
     }
   }
 
   onMount(async () => {
     window.addEventListener("keydown", onKey, true);
+    window.addEventListener("focus", onFocus);
     window.addEventListener("blur", onBlur);
     await whenOpened(start);
   });
 
   onCleanup(() => {
     window.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("focus", onFocus);
     window.removeEventListener("blur", onBlur);
   });
 
   return (
-    <div class="trigger-pop" ref={rootEl} role="dialog" aria-label="Expand trigger">
+    <div class="trigger-pop" ref={rootEl} tabindex="-1" role="dialog" aria-label="Expand trigger">
       <header class="tp-head" data-tauri-drag-region>
         <code class="tp-code">;{payload()?.trigger ?? ""}</code>
         <span class="tp-title">

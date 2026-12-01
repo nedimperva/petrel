@@ -857,6 +857,7 @@ button.fill-key {
   box-sizing: border-box;
   overflow: hidden;
   user-select: none;
+  outline: none;
 }
 .tp-head {
   flex: none;
