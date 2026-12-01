@@ -14,11 +14,8 @@ pub fn build(app: &tauri::App) -> Result<()> {
     let capture = MenuItem::with_id(app, "capture", "Quick Bar · Capture…", true, None::<&str>)?;
     let new = MenuItem::with_id(app, "picker", "Quick Bar · Copy…", true, None::<&str>)?;
     let show = MenuItem::with_id(app, "show", "Show Petrel", true, None::<&str>)?;
-    let pause_label = if crate::desktop::hotkey_supported() {
-        "Pause hotkeys & triggers"
-    } else {
-        "Pause triggers"
-    };
+    let pause_label =
+        if crate::desktop::hotkey_supported() { "Pause hotkeys & triggers" } else { "Pause triggers" };
     let pause = CheckMenuItem::with_id(app, "pause", pause_label, true, false, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Petrel", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;

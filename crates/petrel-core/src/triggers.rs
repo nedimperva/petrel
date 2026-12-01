@@ -13,16 +13,8 @@ use crate::notes::{Note, NoteQuery, TopicFace};
 use crate::Store;
 
 /// Top-level folder name substrings treated as copyable collections unless `.petrel` overrides `copy:`.
-const COPY_WORDS: &[&str] = &[
-    "prompt",
-    "snippet",
-    "template",
-    "repl",
-    "command",
-    "signature",
-    "boilerplate",
-    "copy",
-];
+const COPY_WORDS: &[&str] =
+    &["prompt", "snippet", "template", "repl", "command", "signature", "boilerplate", "copy"];
 
 /// One triggerable entry extracted from a copyable note (or one `## heading` version of it).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -357,11 +349,8 @@ mod tests {
 
     #[test]
     fn multi_version_shared_and_per_version_triggers() {
-        let n = note(
-            "Prompts",
-            "Sign-off",
-            ";sig\n\n## Formal\n;sigf\nBest regards,\n\n## Casual\nCheers,\n",
-        );
+        let n =
+            note("Prompts", "Sign-off", ";sig\n\n## Formal\n;sigf\nBest regards,\n\n## Casual\nCheers,\n");
         let es = entries_of(&n);
         assert_eq!(es.len(), 2);
         assert_eq!(es[0].trigger, "sigf");
@@ -381,10 +370,7 @@ mod tests {
     #[test]
     fn strip_triggers_cleans_all_versions_and_ignores_code_fences() {
         let body = ";sig\n\n## Formal\n;sigf\nBest regards,\n\n## Code\n;sigc\n```sh\n;keep\n## keep\n```\n";
-        assert_eq!(
-            strip_triggers(body),
-            "## Formal\nBest regards,\n\n## Code\n```sh\n;keep\n## keep\n```"
-        );
+        assert_eq!(strip_triggers(body), "## Formal\nBest regards,\n\n## Code\n```sh\n;keep\n## keep\n```");
     }
 
     #[test]

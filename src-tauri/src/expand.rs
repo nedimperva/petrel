@@ -226,9 +226,7 @@ pub fn set_enabled(app: &AppHandle, on: bool) -> Result<TriggerStatus, String> {
     {
         let state = app.state::<AppState>();
         let store = state.store.lock().map_err(|_| "store lock poisoned".to_string())?;
-        store
-            .set_setting(SETTING_KEY, if on { "1" } else { "0" })
-            .map_err(|e| format!("{e:#}"))?;
+        store.set_setting(SETTING_KEY, if on { "1" } else { "0" }).map_err(|e| format!("{e:#}"))?;
     }
     apply_enabled(app, on);
     Ok(status(app))
@@ -239,11 +237,7 @@ pub fn status(app: &AppHandle) -> TriggerStatus {
     let Some(exp) = app.try_state::<State>() else {
         return TriggerStatus::default();
     };
-    let count = exp
-        .entries
-        .read()
-        .map(|es| es.iter().filter(|e| e.explicit).count())
-        .unwrap_or(0);
+    let count = exp.entries.read().map(|es| es.iter().filter(|e| e.explicit).count()).unwrap_or(0);
     let Ok(inner) = exp.inner.lock() else {
         return TriggerStatus::default();
     };
@@ -482,10 +476,9 @@ mod platform {
                 setup_command: None,
             }),
             Ok(Err(e)) => Err(StartError { hint: e, setup_command: None }),
-            Err(_) => Err(StartError {
-                hint: "Keyboard hook did not start in time.".into(),
-                setup_command: None,
-            }),
+            Err(_) => {
+                Err(StartError { hint: "Keyboard hook did not start in time.".into(), setup_command: None })
+            }
         }
     }
 
@@ -534,8 +527,18 @@ mod platform {
         }
         if matches!(
             v,
-            VK_RETURN | VK_ESCAPE | VK_TAB | VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_HOME | VK_END
-                | VK_PRIOR | VK_NEXT | VK_DELETE
+            VK_RETURN
+                | VK_ESCAPE
+                | VK_TAB
+                | VK_LEFT
+                | VK_RIGHT
+                | VK_UP
+                | VK_DOWN
+                | VK_HOME
+                | VK_END
+                | VK_PRIOR
+                | VK_NEXT
+                | VK_DELETE
         ) {
             return Some(KeyEvent::Reset);
         }
@@ -829,15 +832,28 @@ mod platform {
             return None;
         }
         for kw in [
-            "bosnian", "croatian", "german", "slovenian", "serbian", "czech", "slovak", "hungarian",
-            "swiss", "austrian", "qwertz",
+            "bosnian",
+            "croatian",
+            "german",
+            "slovenian",
+            "serbian",
+            "czech",
+            "slovak",
+            "hungarian",
+            "swiss",
+            "austrian",
+            "qwertz",
         ] {
             if low.contains(kw) {
                 return Some(Layout::Qwertz);
             }
         }
         for code in ["ba", "hr", "de", "si", "rs", "cz", "sk", "hu", "ch", "at"] {
-            if low == code || low.starts_with(&format!("{code},")) || low.starts_with(&format!("{code}-")) || low.starts_with(&format!("{code}_")) {
+            if low == code
+                || low.starts_with(&format!("{code},"))
+                || low.starts_with(&format!("{code}-"))
+                || low.starts_with(&format!("{code}_"))
+            {
                 return Some(Layout::Qwertz);
             }
         }
@@ -847,11 +863,20 @@ mod platform {
             }
         }
         for code in ["fr", "be"] {
-            if low == code || low.starts_with(&format!("{code},")) || low.starts_with(&format!("{code}-")) || low.starts_with(&format!("{code}_")) {
+            if low == code
+                || low.starts_with(&format!("{code},"))
+                || low.starts_with(&format!("{code}-"))
+                || low.starts_with(&format!("{code}_"))
+            {
                 return Some(Layout::Azerty);
             }
         }
-        if low.contains("english") || low == "us" || low == "gb" || low.starts_with("us,") || low.starts_with("gb,") {
+        if low.contains("english")
+            || low == "us"
+            || low == "gb"
+            || low.starts_with("us,")
+            || low.starts_with("gb,")
+        {
             return Some(Layout::Qwerty);
         }
         None
@@ -863,7 +888,9 @@ mod platform {
             if let Ok(out) = Command::new("hyprctl").args(["devices", "-j"]).output() {
                 if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
                     if let Some(kbs) = v["keyboards"].as_array() {
-                        if let Some(main_kb) = kbs.iter().find(|k| k["main"].as_bool() == Some(true)).or_else(|| kbs.first()) {
+                        if let Some(main_kb) =
+                            kbs.iter().find(|k| k["main"].as_bool() == Some(true)).or_else(|| kbs.first())
+                        {
                             if let Some(km) = main_kb["active_keymap"].as_str().and_then(layout_from_name) {
                                 return km;
                             }
@@ -904,7 +931,12 @@ mod platform {
         Layout::Qwerty
     }
 
-    pub(super) fn translate_evdev(code: u16, value: i32, mods: &mut Mods, layout: Layout) -> Option<KeyEvent> {
+    pub(super) fn translate_evdev(
+        code: u16,
+        value: i32,
+        mods: &mut Mods,
+        layout: Layout,
+    ) -> Option<KeyEvent> {
         let down = value != 0;
         match code {
             KEY_LEFTSHIFT | KEY_RIGHTSHIFT => {
@@ -950,8 +982,19 @@ mod platform {
         }
         if matches!(
             code,
-            KEY_ENTER | KEY_KPENTER | KEY_ESC | KEY_TAB | KEY_LEFT | KEY_RIGHT | KEY_UP | KEY_DOWN
-                | KEY_HOME | KEY_END | KEY_PAGEUP | KEY_PAGEDOWN | KEY_DELETE
+            KEY_ENTER
+                | KEY_KPENTER
+                | KEY_ESC
+                | KEY_TAB
+                | KEY_LEFT
+                | KEY_RIGHT
+                | KEY_UP
+                | KEY_DOWN
+                | KEY_HOME
+                | KEY_END
+                | KEY_PAGEUP
+                | KEY_PAGEDOWN
+                | KEY_DELETE
         ) {
             return Some(KeyEvent::Reset);
         }
@@ -1037,7 +1080,8 @@ mod platform {
                 }
                 if !mods.shift {
                     Some(KeyEvent::Char(d))
-                } else if (code == 10 && layout == Layout::Qwerty) || (code == 9 && layout == Layout::Qwertz) {
+                } else if (code == 10 && layout == Layout::Qwerty) || (code == 9 && layout == Layout::Qwertz)
+                {
                     // `(` is Shift+9 on QWERTY, Shift+8 on QWERTZ
                     Some(KeyEvent::Char('('))
                 } else {
@@ -1078,7 +1122,10 @@ mod platform {
 
         let mut pipe_fds = [0 as RawFd; 2];
         if unsafe { libc::pipe(pipe_fds.as_mut_ptr()) } != 0 {
-            return Err(StartError { hint: "Could not start input listener pipe.".into(), setup_command: None });
+            return Err(StartError {
+                hint: "Could not start input listener pipe.".into(),
+                setup_command: None,
+            });
         }
         unsafe {
             libc::fcntl(pipe_fds[0], libc::F_SETFL, libc::O_NONBLOCK);
@@ -1134,7 +1181,8 @@ mod platform {
                     loop {
                         match files[idx].read_exact(&mut ev_bytes) {
                             Ok(()) => {
-                                let ev: InputEvent = unsafe { std::ptr::read(ev_bytes.as_ptr() as *const InputEvent) };
+                                let ev: InputEvent =
+                                    unsafe { std::ptr::read(ev_bytes.as_ptr() as *const InputEvent) };
                                 if ev.kind != EV_KEY || INJECTING.load(Ordering::Relaxed) {
                                     continue;
                                 }
@@ -1161,11 +1209,7 @@ mod platform {
             drop(read_pipe);
         });
 
-        Ok(Started {
-            stop: StopHandle { running, wake_fd },
-            hint,
-            setup_command: None,
-        })
+        Ok(Started { stop: StopHandle { running, wake_fd }, hint, setup_command: None })
     }
 
     pub fn front_app() -> Option<String> {
@@ -1198,8 +1242,21 @@ mod platform {
         let Some(class) = front_app() else { return false };
         let low = class.to_lowercase();
         [
-            "kitty", "alacritty", "ghostty", "foot", "wezterm", "konsole", "gnome-terminal",
-            "xfce4-terminal", "tilix", "terminator", "xterm", "urxvt", "st-", "rio", "warp",
+            "kitty",
+            "alacritty",
+            "ghostty",
+            "foot",
+            "wezterm",
+            "konsole",
+            "gnome-terminal",
+            "xfce4-terminal",
+            "tilix",
+            "terminator",
+            "xterm",
+            "urxvt",
+            "st-",
+            "rio",
+            "warp",
         ]
         .iter()
         .any(|t| low.contains(t))
@@ -1218,13 +1275,24 @@ mod platform {
             c.status()
         } else {
             Command::new("xdotool")
-                .args(["key", "--clearmodifiers", "--repeat", &count.to_string(), "--delay", "4", "BackSpace"])
+                .args([
+                    "key",
+                    "--clearmodifiers",
+                    "--repeat",
+                    &count.to_string(),
+                    "--delay",
+                    "4",
+                    "BackSpace",
+                ])
                 .status()
         };
         match status {
             Ok(s) if s.success() => Ok(()),
             Ok(_) => Err("Could not erase trigger keys.".into()),
-            Err(_) => Err(format!("Erasing trigger needs `{}` installed.", if wayland { "wtype" } else { "xdotool" })),
+            Err(_) => Err(format!(
+                "Erasing trigger needs `{}` installed.",
+                if wayland { "wtype" } else { "xdotool" }
+            )),
         }
     }
 
@@ -1252,17 +1320,19 @@ mod platform {
         match status {
             Ok(s) if s.success() => Ok(()),
             Ok(_) => Err("Could not paste expanded trigger.".into()),
-            Err(_) => Err(format!("Pasting needs `{}` installed.", if wayland { "wtype" } else { "xdotool" })),
+            Err(_) => {
+                Err(format!("Pasting needs `{}` installed.", if wayland { "wtype" } else { "xdotool" }))
+            }
         }
     }
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
 mod platform {
-    use std::sync::{Arc, RwLock};
-    use petrel_core::triggers::TriggerEntry;
-    use tauri::AppHandle;
     use super::{StartError, Started};
+    use petrel_core::triggers::TriggerEntry;
+    use std::sync::{Arc, RwLock};
+    use tauri::AppHandle;
 
     pub struct StopHandle;
     impl StopHandle {
@@ -1333,10 +1403,7 @@ mod tests {
         assert_eq!(type_str(&mut buf, ";sog", now), None);
         assert_eq!(buf.push(KeyEvent::Backspace, now), None);
         assert_eq!(buf.push(KeyEvent::Backspace, now), None);
-        assert_eq!(
-            type_str(&mut buf, "ig ", now),
-            Some(Fired { trigger: "sig".into(), chars_to_erase: 5 })
-        );
+        assert_eq!(type_str(&mut buf, "ig ", now), Some(Fired { trigger: "sig".into(), chars_to_erase: 5 }));
         // Reset clears pending trigger.
         assert_eq!(type_str(&mut buf, ";sig", now), None);
         assert_eq!(buf.push(KeyEvent::Reset, now), None);

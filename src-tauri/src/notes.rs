@@ -184,7 +184,12 @@ pub async fn save_note(
 }
 
 #[tauri::command]
-pub async fn rename_note(app: tauri::AppHandle, state: State<'_, AppState>, id: i64, title: String) -> R<NoteChange> {
+pub async fn rename_note(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: i64,
+    title: String,
+) -> R<NoteChange> {
     let ch = with(&state, |s| s.rename_note(id, &title))?;
     crate::expand::refresh(&app);
     Ok(ch)
