@@ -250,7 +250,7 @@ fn build_quickbar(app: &tauri::AppHandle) {
 fn build_trigger_popup(app: &tauri::AppHandle) {
     let built = WebviewWindowBuilder::new(app, "trigger", WebviewUrl::App("index.html".into()))
         .title("Petrel trigger")
-        .inner_size(360.0, 240.0)
+        .inner_size(300.0, 160.0)
         .decorations(false)
         .resizable(false)
         .skip_taskbar(true)
@@ -520,6 +520,7 @@ fn main() {
             commands::set_global_triggers,
             commands::trigger_popup_payload,
             commands::close_trigger_popup,
+            commands::resize_trigger_popup,
             commands::complete_trigger_popup,
             notes::notes_info,
             notes::set_notes_root,

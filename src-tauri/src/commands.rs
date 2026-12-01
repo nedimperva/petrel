@@ -186,6 +186,11 @@ pub fn close_trigger_popup(app: tauri::AppHandle) {
 }
 
 #[tauri::command]
+pub fn resize_trigger_popup(app: tauri::AppHandle, width: u32, height: u32) {
+    crate::expand::resize_popup(&app, width, height);
+}
+
+#[tauri::command]
 pub async fn complete_trigger_popup(
     app: tauri::AppHandle,
     seq: u64,

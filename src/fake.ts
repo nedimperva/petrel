@@ -312,6 +312,7 @@ export function fakeApi(): Api {
       ),
     onTriggerPopup: () => wait(undefined),
     closeTriggerPopup: () => wait(undefined).then(() => console.info("trigger popup closed")),
+    resizeTriggerPopup: () => wait(undefined),
     completeTriggerPopup: (_seq, text) => wait(undefined).then(() => console.info("trigger popup pasted:", text)),
     pickFolder: () => wait("/home/nedim/Google Drive/Petrel"),
     listen: () => wait(undefined),

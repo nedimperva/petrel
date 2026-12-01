@@ -462,12 +462,12 @@ fn handle_fired(app: &AppHandle, entries: &Arc<RwLock<Vec<TriggerEntry>>>, fired
 
 fn popup_dimensions(count: usize, any_blanks: bool) -> (u32, u32) {
     if any_blanks {
-        let h = if count > 1 { 310 } else { 260 };
-        (390, h)
+        let h = if count > 1 { 240 } else { 196 };
+        (356, h)
     } else {
-        // Pure version/option list: compact header + ~46px per row + compact footer.
-        let rows = count.clamp(2, 6) as u32;
-        (360, (82 + rows * 48).clamp(168, 360))
+        // Minimal option list: slim top line + ~42px per row + compact padding, no footer bar.
+        let rows = count.clamp(2, 7) as u32;
+        (300, (34 + rows * 42 + 8).clamp(112, 360))
     }
 }
 
@@ -479,6 +479,24 @@ pub fn popup_payload(app: &AppHandle) -> Option<TriggerPopupPayload> {
 /// Returns the computed cursor placement and size for the compact trigger popup.
 pub fn popup_placement(app: &AppHandle) -> PopupPlacement {
     app.try_state::<State>().and_then(|s| s.placement.lock().ok().map(|p| *p)).unwrap_or_default()
+}
+
+/// Updates the trigger popup's exact measured content size (and resizes immediately if already on screen).
+pub fn resize_popup(app: &AppHandle, width: u32, height: u32) {
+    let w = width.clamp(240, 420);
+    let h = height.clamp(76, 380);
+    if let Some(exp) = app.try_state::<State>() {
+        if let Ok(mut place) = exp.placement.lock() {
+            place.width = w;
+            place.height = h;
+        }
+    }
+    if let Some(win) = app.get_webview_window("trigger") {
+        if win.is_visible().unwrap_or(false) {
+            let _ = win.set_size(tauri::LogicalSize::new(w as f64, h as f64));
+            crate::arrange(&win);
+        }
+    }
 }
 
 /// Clears any pending popup payload, hides the trigger popup window, and resets the key buffer.

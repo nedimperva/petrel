@@ -357,6 +357,7 @@ export interface Api {
   triggerPopupPayload(): Promise<TriggerPopupPayload | null>;
   onTriggerPopup(run: (payload: TriggerPopupPayload) => void): Promise<void>;
   closeTriggerPopup(): Promise<void>;
+  resizeTriggerPopup(width: number, height: number): Promise<void>;
   completeTriggerPopup(seq: number, text: string, noteId: number, shift: boolean, frontApp: string | null): Promise<void>;
   pickFolder(): Promise<string | null>;
   listen(events: AppEvents): Promise<void>;
@@ -518,6 +519,7 @@ async function tauriApi(): Promise<Api> {
       await getCurrentWebviewWindow().listen<TriggerPopupPayload>("petrel-trigger-open", (e) => run(e.payload));
     },
     closeTriggerPopup: () => invoke("close_trigger_popup"),
+    resizeTriggerPopup: (width, height) => invoke("resize_trigger_popup", { width, height }),
     completeTriggerPopup: (seq, text, noteId, shift, frontApp) =>
       invoke("complete_trigger_popup", { seq, text, noteId, shift, frontApp }),
     pickFolder: async () => {
