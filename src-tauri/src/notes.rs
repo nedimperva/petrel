@@ -49,19 +49,22 @@ pub async fn set_notes_root(
 ) -> R<ScanReport> {
     let report = with(&state, |s| s.set_notes_root(Path::new(&root)))?;
     crate::watch::start(&app, Path::new(&root));
+    crate::expand::refresh(&app);
     Ok(report)
 }
 
 #[tauri::command]
-pub async fn scan_notes(state: State<'_, AppState>) -> R<ScanReport> {
+pub async fn scan_notes(app: tauri::AppHandle, state: State<'_, AppState>) -> R<ScanReport> {
     let default = default_root(&state.db_path);
-    with(&state, |s| {
+    let report = with(&state, |s| {
         let root = s.notes_root_or(&default)?;
         if !root.exists() {
             std::fs::create_dir_all(&root)?;
         }
         s.scan_notes()
-    })
+    })?;
+    crate::expand::refresh(&app);
+    Ok(report)
 }
 
 #[tauri::command]
@@ -155,23 +158,41 @@ pub async fn peek_note(state: State<'_, AppState>, id: i64) -> R<Note> {
 
 #[tauri::command]
 pub async fn create_note(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     folder: String,
     title: String,
     body: String,
     tags: Vec<String>,
 ) -> R<Note> {
-    with(&state, |s| s.create_note(&folder, &title, &body, &tags))
+    let note = with(&state, |s| s.create_note(&folder, &title, &body, &tags))?;
+    crate::expand::refresh(&app);
+    Ok(note)
 }
 
 #[tauri::command]
-pub async fn save_note(state: State<'_, AppState>, id: i64, body: String, base_hash: String) -> R<SavedNote> {
-    with(&state, |s| s.save_note(id, &body, &base_hash))
+pub async fn save_note(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: i64,
+    body: String,
+    base_hash: String,
+) -> R<SavedNote> {
+    let saved = with(&state, |s| s.save_note(id, &body, &base_hash))?;
+    crate::expand::refresh(&app);
+    Ok(saved)
 }
 
 #[tauri::command]
-pub async fn rename_note(state: State<'_, AppState>, id: i64, title: String) -> R<NoteChange> {
-    with(&state, |s| s.rename_note(id, &title))
+pub async fn rename_note(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: i64,
+    title: String,
+) -> R<NoteChange> {
+    let ch = with(&state, |s| s.rename_note(id, &title))?;
+    crate::expand::refresh(&app);
+    Ok(ch)
 }
 
 #[tauri::command]
@@ -185,8 +206,10 @@ pub async fn set_note_tags(state: State<'_, AppState>, id: i64, tags: Vec<String
 }
 
 #[tauri::command]
-pub async fn trash_note(state: State<'_, AppState>, id: i64) -> R<UndoToken> {
-    with(&state, |s| s.trash_note(id))
+pub async fn trash_note(app: tauri::AppHandle, state: State<'_, AppState>, id: i64) -> R<UndoToken> {
+    let tok = with(&state, |s| s.trash_note(id))?;
+    crate::expand::refresh(&app);
+    Ok(tok)
 }
 
 /// A new capture: a file in `inbox/`. The capture window calls this on the first keystroke, then saves.
@@ -202,8 +225,16 @@ pub async fn capture_note(state: State<'_, AppState>, body: String) -> R<Note> {
 
 /// Files a note somewhere else (the inbox's `m` and Enter): another folder, a new title, or both.
 #[tauri::command]
-pub async fn move_note(state: State<'_, AppState>, id: i64, folder: String, title: String) -> R<NoteChange> {
-    with(&state, |s| s.move_note(id, &folder, &title))
+pub async fn move_note(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    id: i64,
+    folder: String,
+    title: String,
+) -> R<NoteChange> {
+    let ch = with(&state, |s| s.move_note(id, &folder, &title))?;
+    crate::expand::refresh(&app);
+    Ok(ch)
 }
 
 /// Adds a capture to the end of a note and puts the capture in the trash.
@@ -267,14 +298,23 @@ pub async fn create_folder(state: State<'_, AppState>, folder: String) -> R<Stri
 
 /// Renames a collection in place; returns its new path.
 #[tauri::command]
-pub async fn rename_folder(state: State<'_, AppState>, folder: String, name: String) -> R<String> {
-    with(&state, |s| s.rename_folder(&folder, &name))
+pub async fn rename_folder(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    folder: String,
+    name: String,
+) -> R<String> {
+    let out = with(&state, |s| s.rename_folder(&folder, &name))?;
+    crate::expand::refresh(&app);
+    Ok(out)
 }
 
 /// Moves a collection and its notes to `.trash/`; returns how many notes went.
 #[tauri::command]
-pub async fn trash_folder(state: State<'_, AppState>, folder: String) -> R<usize> {
-    with(&state, |s| s.trash_folder(&folder))
+pub async fn trash_folder(app: tauri::AppHandle, state: State<'_, AppState>, folder: String) -> R<usize> {
+    let n = with(&state, |s| s.trash_folder(&folder))?;
+    crate::expand::refresh(&app);
+    Ok(n)
 }
 
 /// "Show in the folder": the file manager, on the collection.
@@ -360,13 +400,16 @@ pub async fn topic_faces(state: State<'_, AppState>) -> R<std::collections::Hash
 
 #[tauri::command]
 pub async fn set_topic_face(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     top: String,
     color: String,
     mark: String,
     copy: Option<String>,
 ) -> R<TopicFace> {
-    with(&state, |s| s.set_topic_face(&top, &color, &mark, copy.as_deref().unwrap_or("")))
+    let face = with(&state, |s| s.set_topic_face(&top, &color, &mark, copy.as_deref().unwrap_or("")))?;
+    crate::expand::refresh(&app);
+    Ok(face)
 }
 
 /// Takes an open task out of its note, to be written on today's page.

@@ -79,7 +79,7 @@ export default function Sheet(p: {
 
   const body = () => {
     const n = note();
-    return n ? copyBody(n) : "";
+    return n ? copyBody(n, faces()) : "";
   };
   const versions = createMemo(() => {
     const n = note();

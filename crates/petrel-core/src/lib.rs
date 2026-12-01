@@ -16,6 +16,7 @@ mod schema;
 pub mod store;
 pub mod sync;
 pub mod title;
+pub mod triggers;
 
 pub use retention::Retention;
 pub use store::{Store, UndoToken};

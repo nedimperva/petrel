@@ -251,6 +251,69 @@ export function fakeApi(): Api {
       return { ...desktop };
     },
     setAutostart: async (on) => ({ ...Object.assign(desktop, { autostart: on }) }),
+    triggerStatus: () =>
+      wait({
+        enabled: ui["ui.global_triggers"] !== "0",
+        active: ui["ui.global_triggers"] !== "0",
+        count: 3,
+        hint: "Type ;trigger + Space in any app to expand.",
+        setupCommand: null,
+      }),
+    setGlobalTriggers: async (on) => {
+      ui["ui.global_triggers"] = on ? "1" : "0";
+      return {
+        enabled: on,
+        active: on,
+        count: 3,
+        hint: on ? "Type ;trigger + Space in any app to expand." : null,
+        setupCommand: null,
+      };
+    },
+    triggerPopupPayload: () =>
+      wait(
+        location.search.includes("trigger=blanks")
+          ? {
+              seq: 1,
+              trigger: "reply",
+              items: [
+                {
+                  noteId: 1,
+                  path: "Snippets/Reply.md",
+                  title: "Quick reply",
+                  version: null,
+                  body: "Hi {{name}},\n\nThanks for reaching out — I'll follow up {{when|tomorrow}}.\n\nBest,\nNedim",
+                },
+              ],
+              shift: false,
+              app: "Chrome",
+            }
+          : {
+              seq: 1,
+              trigger: "sig",
+              items: [
+                {
+                  noteId: 2,
+                  path: "Snippets/Email sign-off.md",
+                  title: "Email sign-off",
+                  version: "Formal",
+                  body: "Best regards,\nNedim Perva",
+                },
+                {
+                  noteId: 2,
+                  path: "Snippets/Email sign-off.md",
+                  title: "Email sign-off",
+                  version: "Casual",
+                  body: "Cheers,\nNedim",
+                },
+              ],
+              shift: false,
+              app: "Chrome",
+            },
+      ),
+    onTriggerPopup: () => wait(undefined),
+    closeTriggerPopup: () => wait(undefined).then(() => console.info("trigger popup closed")),
+    resizeTriggerPopup: () => wait(undefined),
+    completeTriggerPopup: (_seq, text) => wait(undefined).then(() => console.info("trigger popup pasted:", text)),
     pickFolder: () => wait("/home/nedim/Google Drive/Petrel"),
     listen: () => wait(undefined),
 

@@ -70,6 +70,7 @@ pub fn show_window(state: State<AppState>, window: tauri::WebviewWindow) {
     if window.label() == "main" && state.stay_hidden.swap(false, Ordering::SeqCst) {
         return;
     }
+    crate::prepare_before_show(&window);
     let _ = window.show();
     let _ = window.set_focus();
     crate::arrange(&window);
@@ -162,6 +163,43 @@ pub fn set_hotkey(
 pub fn set_autostart(app: tauri::AppHandle, on: bool) -> R<crate::desktop::DesktopSettings> {
     crate::desktop::set_autostart(&app, on).map_err(|e| format!("{e:#}"))?;
     Ok(crate::desktop::settings(&app))
+}
+
+#[tauri::command]
+pub fn trigger_status(app: tauri::AppHandle) -> crate::expand::TriggerStatus {
+    crate::expand::status(&app)
+}
+
+#[tauri::command]
+pub fn set_global_triggers(app: tauri::AppHandle, on: bool) -> R<crate::expand::TriggerStatus> {
+    crate::expand::set_enabled(&app, on)
+}
+
+#[tauri::command]
+pub fn trigger_popup_payload(app: tauri::AppHandle) -> Option<crate::expand::TriggerPopupPayload> {
+    crate::expand::popup_payload(&app)
+}
+
+#[tauri::command]
+pub fn close_trigger_popup(app: tauri::AppHandle) {
+    crate::expand::dismiss_popup(&app);
+}
+
+#[tauri::command]
+pub fn resize_trigger_popup(app: tauri::AppHandle, width: u32, height: u32) {
+    crate::expand::resize_popup(&app, width, height);
+}
+
+#[tauri::command]
+pub async fn complete_trigger_popup(
+    app: tauri::AppHandle,
+    seq: u64,
+    text: String,
+    note_id: i64,
+    shift: bool,
+    front_app: Option<String>,
+) -> R<()> {
+    crate::expand::complete_popup(app, seq, text, note_id, shift, front_app).await
 }
 
 // ---- copy ----------------------------------------------------------------------------------------------------

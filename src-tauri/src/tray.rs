@@ -14,14 +14,12 @@ pub fn build(app: &tauri::App) -> Result<()> {
     let capture = MenuItem::with_id(app, "capture", "Quick Bar · Capture…", true, None::<&str>)?;
     let new = MenuItem::with_id(app, "picker", "Quick Bar · Copy…", true, None::<&str>)?;
     let show = MenuItem::with_id(app, "show", "Show Petrel", true, None::<&str>)?;
-    let pause = CheckMenuItem::with_id(app, "pause", "Pause hotkeys", true, false, None::<&str>)?;
+    let pause_label =
+        if crate::desktop::hotkey_supported() { "Pause hotkeys & triggers" } else { "Pause triggers" };
+    let pause = CheckMenuItem::with_id(app, "pause", pause_label, true, false, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Petrel", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&capture, &new, &show, &sep, &quit])?;
-    // Only where the app owns the hotkey; on Wayland the compositor does.
-    if crate::desktop::hotkey_supported() {
-        menu.insert(&pause, 4)?;
-    }
+    let menu = Menu::with_items(app, &[&capture, &new, &show, &sep, &pause, &quit])?;
     let pause_item = pause.clone();
     let icon = app.default_window_icon().cloned().context("no app icon for the tray")?;
     TrayIconBuilder::with_id("petrel")
@@ -90,8 +88,8 @@ fn close_windows(app: &tauri::AppHandle) {
         return app.exit(0);
     }
     for (label, w) in &windows {
-        // A warm Quick Bar that is hidden has no unsaved text in it.
-        if label == "quickbar" && !w.is_visible().unwrap_or(false) {
+        // Warm popups that are hidden have no unsaved text in them.
+        if (label == "quickbar" || label == "trigger") && !w.is_visible().unwrap_or(false) {
             let _ = w.destroy();
             continue;
         }

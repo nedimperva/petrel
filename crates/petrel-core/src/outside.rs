@@ -181,8 +181,9 @@ pub fn card(
     values: &[(String, String)],
 ) -> Result<(Note, String)> {
     let n = read(store, scope, title)?;
-    let body = if top_name(&n.folder).eq_ignore_ascii_case("snippets") {
-        drop_trigger(&n.body)
+    let faces = store.topic_faces().unwrap_or_default();
+    let body = if crate::triggers::to_copy(&n.folder, &faces) {
+        crate::triggers::strip_triggers(&n.body)
     } else {
         n.body.clone()
     };
@@ -246,24 +247,6 @@ pub fn blanks_left(text: &str) -> Vec<String> {
         rest = &rest[at + end + 2..];
     }
     out
-}
-
-/// A snippet's `;sig` line is for typing in Petrel, not part of what is copied (src/collection/snippetText.ts).
-fn drop_trigger(body: &str) -> String {
-    let mut done = false;
-    body.lines()
-        .filter(|l| {
-            let t = l.trim();
-            let is = !done
-                && t.len() > 1
-                && t.len() <= 25
-                && t.starts_with(';')
-                && t[1..].chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-');
-            done |= is;
-            !is
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
 }
 
 fn top_name(folder: &str) -> String {

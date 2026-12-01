@@ -35,7 +35,7 @@ export async function loadLibrary(): Promise<LibraryData> {
   const ids = notes.filter((n) => hasVersions(n.folder, faces)).slice(0, 400).map((n) => n.id);
   const whole = ids.length ? await s.peekNotes(ids).catch(() => []) : [];
   for (const n of whole) {
-    const clean = copyBody(n);
+    const clean = copyBody(n, faces);
     const vs = versionsOf(clean);
     const source = vs.length > 1 ? vs[0].text : clean;
     if (vs.length > 1) {

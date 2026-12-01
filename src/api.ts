@@ -152,6 +152,30 @@ export interface DesktopSettings {
   autostartError: string | null;
 }
 
+export interface TriggerStatus {
+  enabled: boolean;
+  active: boolean;
+  count: number;
+  hint: string | null;
+  setupCommand: string | null;
+}
+
+export interface TriggerPopupItem {
+  noteId: number;
+  path: string;
+  title: string;
+  version: string | null;
+  body: string;
+}
+
+export interface TriggerPopupPayload {
+  seq: number;
+  trigger: string;
+  items: TriggerPopupItem[];
+  shift: boolean;
+  app: string | null;
+}
+
 export interface AiStatus {
   ready: boolean;
   model: string;
@@ -328,6 +352,13 @@ export interface Api {
   setUiSetting(key: string, value: string): Promise<void>;
   setHotkey(which: "capture" | "picker", hotkey: string | null): Promise<DesktopSettings>;
   setAutostart(on: boolean): Promise<DesktopSettings>;
+  triggerStatus(): Promise<TriggerStatus>;
+  setGlobalTriggers(on: boolean): Promise<TriggerStatus>;
+  triggerPopupPayload(): Promise<TriggerPopupPayload | null>;
+  onTriggerPopup(run: (payload: TriggerPopupPayload) => void): Promise<void>;
+  closeTriggerPopup(): Promise<void>;
+  resizeTriggerPopup(width: number, height: number): Promise<void>;
+  completeTriggerPopup(seq: number, text: string, noteId: number, shift: boolean, frontApp: string | null): Promise<void>;
   pickFolder(): Promise<string | null>;
   listen(events: AppEvents): Promise<void>;
 
@@ -480,6 +511,17 @@ async function tauriApi(): Promise<Api> {
     setUiSetting: (key, value) => invoke("set_ui_setting", { key, value }),
     setHotkey: (which, hotkey) => invoke("set_hotkey", { which, hotkey }),
     setAutostart: (on) => invoke("set_autostart", { on }),
+    triggerStatus: () => invoke("trigger_status"),
+    setGlobalTriggers: (on) => invoke("set_global_triggers", { on }),
+    triggerPopupPayload: () => invoke("trigger_popup_payload"),
+    onTriggerPopup: async (run) => {
+      const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
+      await getCurrentWebviewWindow().listen<TriggerPopupPayload>("petrel-trigger-open", (e) => run(e.payload));
+    },
+    closeTriggerPopup: () => invoke("close_trigger_popup"),
+    resizeTriggerPopup: (width, height) => invoke("resize_trigger_popup", { width, height }),
+    completeTriggerPopup: (seq, text, noteId, shift, frontApp) =>
+      invoke("complete_trigger_popup", { seq, text, noteId, shift, frontApp }),
     pickFolder: async () => {
       const { open } = await import("@tauri-apps/plugin-dialog");
       const picked = await open({ directory: true, title: "Choose the Petrel folder" });

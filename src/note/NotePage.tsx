@@ -10,6 +10,7 @@ import { aiLive, api, errText, type AiRelated, type AiTask, type Backlinks, type
 import { blanks, fill, todayText } from "../blanks";
 import FillBlanks from "../collection/FillBlanks";
 import { lastVersions } from "../collection/BlankFields";
+import { copyBody } from "../collection/snippetText";
 import { lastFirst, versionsOf } from "../collection/versions";
 import { toggleTask } from "../editor/commands";
 import { createEditor, type EditorHandle } from "../editor/editor";
@@ -17,8 +18,9 @@ import { cleanPaste } from "../editor/paste";
 import { pictureExtensions } from "../editor/pictures";
 import { clock, dayTally, dayTitle, dropBareStamps, isDayNote, JOURNAL, listName, shouldStartFreshEntry, tallyLine, today } from "../journal/days";
 import { dayExtensions, refreshBareTail, startFreshEntry } from "../journal/stamps";
+import { faces } from "../library/Mark";
 import { linkExtensions } from "../notes/links";
-import { snippetCompletions } from "../editor/snippets";
+import { forgetSnippets, snippetAutoExpand, snippetCompletions, warmSnippets } from "../editor/snippets";
 import { parseLinks } from "../notes/parse";
 import { createNoteSaver, type NoteSaver, type SaveState } from "../notes/saver";
 import { prefs } from "../settings/prefs";
@@ -422,7 +424,8 @@ export default function NotePage(p: Props) {
   async function runPrompt(n: NoteSummary, r: { from: number; to: number }) {
     if (!p.aiReady) return p.onAiSetup();
     const v = view();
-    const body = (await (await api()).peekNote(n.id)).body.replace(/\n+$/, "");
+    const full = await (await api()).peekNote(n.id);
+    const body = copyBody(full, faces());
     const vs = lastFirst(versionsOf(body), (await lastVersions())[n.path]);
     const text = vs.length ? vs[0].text : body;
     const selected = v.state.sliceDoc(r.from, r.to);
@@ -602,6 +605,7 @@ export default function NotePage(p: Props) {
   };
 
   onMount(() => {
+    warmSnippets();
     editor = createEditor(host, () => {
       saver.changed();
       measureSoon();
@@ -616,7 +620,10 @@ export default function NotePage(p: Props) {
       editor: () => editor,
       note,
       setNote,
-      setSave,
+      setSave: (s) => {
+        setSave(s);
+        if (s === "saved") forgetSnippets();
+      },
       fresh: () => ({ folder: p.folder, title: dayPage() ?? title() }),
       conflict: (path) => say(`This note was also changed elsewhere. That copy is kept as ${path}.`, { error: true }),
       clean: (body) => (dayPage() ? dropBareStamps(body) : body),
@@ -629,6 +636,7 @@ export default function NotePage(p: Props) {
       cleanPaste(() => say("Pasted as Markdown. Ctrl Z for plain text.")),
       pictureExtensions(() => note()?.folder ?? p.folder),
       dayExtensions(() => dayPage() === today()),
+      snippetAutoExpand,
       linkExtensions({
         more: [snippetCompletions],
         open: async (inner) => {
