@@ -273,6 +273,7 @@ export function fakeApi(): Api {
       wait(
         location.search.includes("trigger=blanks")
           ? {
+              seq: 1,
               trigger: "reply",
               items: [
                 {
@@ -287,6 +288,7 @@ export function fakeApi(): Api {
               app: "Chrome",
             }
           : {
+              seq: 1,
               trigger: "sig",
               items: [
                 {
@@ -308,8 +310,9 @@ export function fakeApi(): Api {
               app: "Chrome",
             },
       ),
+    onTriggerPopup: () => wait(undefined),
     closeTriggerPopup: () => wait(undefined).then(() => console.info("trigger popup closed")),
-    completeTriggerPopup: (text) => wait(undefined).then(() => console.info("trigger popup pasted:", text)),
+    completeTriggerPopup: (_seq, text) => wait(undefined).then(() => console.info("trigger popup pasted:", text)),
     pickFolder: () => wait("/home/nedim/Google Drive/Petrel"),
     listen: () => wait(undefined),
 

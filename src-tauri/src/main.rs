@@ -219,17 +219,15 @@ pub fn open_picker(app: &tauri::AppHandle) {
 }
 
 /// Opens the compact cursor-anchored trigger popup for multi-version or blanked global `;triggers`.
-pub fn open_trigger_popup(app: &tauri::AppHandle) {
-    match warm::open(app, "trigger", "trigger") {
-        warm::Open::Focus(w) => {
-            prepare_before_show(&w);
-            let _ = w.show();
-            let _ = w.set_focus();
-            arrange(&w);
-        }
-        warm::Open::Started | warm::Open::Loading => {}
-        warm::Open::Build => build_trigger_popup(app),
+/// Unlike the Quick Bar, this tiny window stays mounted (never reloads on hide) so re-opening is instant and
+/// never drops triggers during a reload window.
+pub fn open_trigger_popup(app: &tauri::AppHandle, payload: expand::TriggerPopupPayload) {
+    use tauri::Emitter;
+    if app.get_webview_window("trigger").is_none() {
+        build_trigger_popup(app);
+        return;
     }
+    let _ = app.emit_to("trigger", "petrel-trigger-open", payload);
 }
 
 fn build_quickbar(app: &tauri::AppHandle) {

@@ -1,6 +1,7 @@
 // Compact cursor-anchored popup for global `;triggers` that need a choice (multiple `##` versions or notes)
 // or inline `{{blanks}}` before pasting straight back into the app you were typing in.
 //
+// Stays permanently mounted (never reloads on hide) so repeated triggers open immediately without a reload gap.
 // - Pure multi-version list (no blanks): 1–9 or ↑/↓ + Enter pastes immediately; click pastes immediately.
 // - Blanked item (single or multi-version): first blank is auto-focused; Tab steps blanks; Alt ←/→ switches
 //   versions; Enter pastes immediately.
@@ -12,7 +13,6 @@ import { blanks, fill, todayText } from "./blanks";
 import { createBlanks, keepVersion, lastVersions } from "./collection/BlankFields";
 import InlineTemplate from "./collection/InlineTemplate";
 import { applyPrefs, parsePrefs } from "./settings/prefs";
-import { rest, whenOpened } from "./warm";
 
 /** Preview one line of text cleanly for the compact version list. */
 function oneLine(text: string): string {
@@ -26,8 +26,10 @@ function hasInteractive(text: string): boolean {
 
 export default function TriggerPopup() {
   let rootEl: HTMLDivElement | undefined;
-  let closing = false;
+  let closing = true;
+  let hadFocus = false;
   let openedAt = 0;
+  let activeSeq = 0;
 
   const [payload, setPayload] = createSignal<TriggerPopupPayload | null>(null);
   const [items, setItems] = createSignal<TriggerPopupItem[]>([]);
@@ -61,14 +63,15 @@ export default function TriggerPopup() {
   async function dismiss() {
     if (closing) return;
     closing = true;
+    hadFocus = false;
     await (await api()).closeTriggerPopup().catch(() => {});
-    rest();
   }
 
   async function pasteItem(it: TriggerPopupItem | undefined, fromCurrent = false) {
-    if (!it || closing) return;
-    closing = true;
     const p = payload();
+    if (!it || !p || closing) return;
+    closing = true;
+    hadFocus = false;
     let text: string;
     if (fromCurrent && selectedBlanks().length) {
       text = blankState.out();
@@ -81,9 +84,8 @@ export default function TriggerPopup() {
       text = fill(it.body, { today: todayText(), clipboard: clip });
     }
     if (it.version) void keepVersion(it.path, it.version);
-    rest();
     await (await api())
-      .completeTriggerPopup(text, it.noteId, p?.shift ?? false, p?.app ?? null)
+      .completeTriggerPopup(p.seq, text, it.noteId, p.shift, p.app)
       .catch((e) => console.warn("trigger paste", e));
   }
 
@@ -123,16 +125,19 @@ export default function TriggerPopup() {
       }
       if (e.key === "ArrowDown" || e.key === "j" || (e.key === "Tab" && !e.shiftKey)) {
         e.preventDefault();
+        e.stopPropagation();
         step(1);
         return;
       }
       if (e.key === "ArrowUp" || e.key === "k" || (e.key === "Tab" && e.shiftKey)) {
         e.preventDefault();
+        e.stopPropagation();
         step(-1);
         return;
       }
       if (e.key === "Enter") {
         e.preventDefault();
+        e.stopPropagation();
         void pasteItem(selected(), false);
         return;
       }
@@ -144,11 +149,13 @@ export default function TriggerPopup() {
       const digit = !e.ctrlKey && !e.metaKey && !e.altKey && /^[1-9]$/.test(e.key) ? Number(e.key) : 0;
       if (digit >= 1 && digit <= items().length && items().length > 1) {
         e.preventDefault();
+        e.stopPropagation();
         setIdx(digit - 1);
         return;
       }
       if (e.key === "Enter") {
         e.preventDefault();
+        e.stopPropagation();
         void pasteItem(selected(), true);
       }
     }
@@ -157,31 +164,36 @@ export default function TriggerPopup() {
   // When switching versions in blank mode, focus the first blank of the newly selected version.
   createEffect(() => {
     const cur = selected();
-    if (!cur || !anyBlanks()) return;
+    if (!cur || !anyBlanks() || closing) return;
     setTimeout(() => focusFirstBlank(), 15);
   });
 
-  let hadFocus = false;
-
   const onFocus = () => {
-    hadFocus = true;
+    if (!closing) hadFocus = true;
   };
 
   const onBlur = () => {
     // Only dismiss on click-outside once the popup has actually received focus and settled on screen.
-    if (!hadFocus || Date.now() - openedAt < 500) return;
+    if (closing || !hadFocus || Date.now() - openedAt < 500) return;
     void dismiss();
   };
 
-  async function loadPayload(): Promise<boolean> {
+  async function openWith(p: TriggerPopupPayload | null) {
+    if (!p || !p.items.length || p.seq === activeSeq) return;
+    activeSeq = p.seq;
+    closing = false;
+    hadFocus = false;
+    openedAt = Date.now();
+    blankState.reset();
+
     const s = await api();
-    const [settings, p, last] = await Promise.all([
+    const [settings, last] = await Promise.all([
       s.uiSettings().catch(() => ({}) as Record<string, string>),
-      s.triggerPopupPayload().catch(() => null),
       lastVersions().catch(() => ({}) as Record<string, string>),
     ]);
+    if (closing || p.seq !== activeSeq) return;
     applyPrefs(parsePrefs(settings));
-    if (!p || !p.items.length) return false;
+
     // Float the last-used version to the top when all items belong to the same note.
     const list = p.items.slice();
     if (list.length > 1 && list.every((it) => it.noteId === list[0].noteId)) {
@@ -195,40 +207,13 @@ export default function TriggerPopup() {
     setPayload(p);
     setItems(list);
     setIdx(0);
-    return true;
-  }
-
-  let wired = false;
-
-  async function start() {
-    closing = false;
-    hadFocus = false;
-    openedAt = Date.now();
-    const ok = await loadPayload();
-    if (!ok) {
-      await dismiss();
-      return;
-    }
-    const s = await api();
     await s.showWindow();
     openedAt = Date.now();
     if (document.hasFocus()) hadFocus = true;
-    if (items().some((it) => hasInteractive(it.body))) {
+    if (list.some((it) => hasInteractive(it.body))) {
       setTimeout(() => focusFirstBlank(), 25);
     } else {
       setTimeout(() => rootEl?.focus(), 25);
-    }
-    if (!wired) {
-      wired = true;
-      await s.listen({ quit: () => void dismiss(), openNote: () => {}, focus: () => (hadFocus = true), changed: () => {} });
-      await s.onQuickBarMode?.(() => void start());
-      if ("__TAURI_INTERNALS__" in window) {
-        const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
-        await getCurrentWebviewWindow().onCloseRequested((e) => {
-          e.preventDefault();
-          void dismiss();
-        });
-      }
     }
   }
 
@@ -236,7 +221,20 @@ export default function TriggerPopup() {
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("focus", onFocus);
     window.addEventListener("blur", onBlur);
-    await whenOpened(start);
+
+    const s = await api();
+    await s.onTriggerPopup((p) => void openWith(p));
+    await s.listen({ quit: () => void dismiss(), openNote: () => {}, focus: () => !closing && (hadFocus = true), changed: () => {} });
+    if ("__TAURI_INTERNALS__" in window) {
+      const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
+      await getCurrentWebviewWindow().onCloseRequested((e) => {
+        e.preventDefault();
+        void dismiss();
+      });
+    }
+    // If a trigger opened this window on first use (or browser dev preview `?trigger`), load its pending payload now.
+    const pending = await s.triggerPopupPayload().catch(() => null);
+    if (pending) void openWith(pending);
   });
 
   onCleanup(() => {

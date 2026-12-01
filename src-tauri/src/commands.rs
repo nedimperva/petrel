@@ -182,18 +182,19 @@ pub fn trigger_popup_payload(app: tauri::AppHandle) -> Option<crate::expand::Tri
 
 #[tauri::command]
 pub fn close_trigger_popup(app: tauri::AppHandle) {
-    crate::warm::hide(&app, "trigger");
+    crate::expand::dismiss_popup(&app);
 }
 
 #[tauri::command]
 pub async fn complete_trigger_popup(
     app: tauri::AppHandle,
+    seq: u64,
     text: String,
     note_id: i64,
     shift: bool,
     front_app: Option<String>,
 ) -> R<()> {
-    crate::expand::complete_popup(app, text, note_id, shift, front_app).await
+    crate::expand::complete_popup(app, seq, text, note_id, shift, front_app).await
 }
 
 // ---- copy ----------------------------------------------------------------------------------------------------

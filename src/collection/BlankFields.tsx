@@ -41,6 +41,8 @@ export interface BlankState {
   /** The text with the blanks filled. */
   out(): string;
   memory(): Record<string, string[]>;
+  /** Clears typed overrides and reloads remembered answers (used by persistent popups). */
+  reset(): void;
   /** After a copy: keeps the answers for next time. */
   keep(): Promise<void>;
 }
@@ -79,6 +81,12 @@ export function createBlanks(text: () => string, selection?: () => string | null
     set: (name, v) => setTyped((t) => ({ ...t, [name]: v })),
     out: () => fill(text(), values()),
     memory,
+    reset() {
+      setTyped({});
+      clipboard = false;
+      setAuto({ today: todayText() });
+      void setting<Record<string, string[]>>(ANSWERS, {}).then(setMemory);
+    },
     async keep() {
       const next = rememberAnswers(await setting<Record<string, string[]>>(ANSWERS, {}), list(), values());
       setMemory(next);

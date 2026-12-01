@@ -12,9 +12,9 @@
 //! - Skips Petrel's own windows (handled natively by CodeMirror with inline completion and blanks), ignores
 //!   synthetic injected keys, respects Tray › Pause hotkeys, and can be toggled in Settings › Keys.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use petrel_core::triggers::{self, TriggerEntry};
 use tauri::{AppHandle, Manager};
@@ -24,12 +24,40 @@ use crate::AppState;
 /// Setting key: absent or `"1"` means on, `"0"` means off.
 pub const SETTING_KEY: &str = "ui.global_triggers";
 /// Clear the rolling key buffer after this much silence so stray earlier text never joins a trigger.
-const IDLE_RESET: Duration = Duration::from_secs(5);
+const IDLE_RESET: Duration = Duration::from_secs(3);
 /// Wait briefly after pasting before restoring the previous clipboard so slow target apps finish reading it.
 const RESTORE_DELAY: Duration = Duration::from_millis(350);
+/// Minimum spacing between two global trigger pastes so key bounce or duplicate events can never double-paste.
+const PASTE_COOLDOWN_MS: u64 = 250;
 
 /// True while Petrel itself is injecting backspaces/Ctrl+V so our own listener ignores synthetic keys.
 static INJECTING: AtomicBool = AtomicBool::new(false);
+/// Bumped after any expansion or popup close so the key buffer immediately resets to a clean word boundary.
+static RESET_GEN: AtomicU64 = AtomicU64::new(0);
+/// Monotonic id for each trigger popup opening, preventing duplicate completion pastes.
+static NEXT_SEQ: AtomicU64 = AtomicU64::new(1);
+/// Last popup `seq` already pasted or dismissed.
+static CONSUMED_SEQ: AtomicU64 = AtomicU64::new(0);
+/// Epoch ms of the most recent injected paste.
+static LAST_PASTE_MS: AtomicU64 = AtomicU64::new(0);
+
+fn bump_reset_gen() {
+    RESET_GEN.fetch_add(1, Ordering::SeqCst);
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Claims a global paste slot; returns `false` if another paste already fired within `PASTE_COOLDOWN_MS`.
+fn claim_paste_slot() -> bool {
+    let now = now_ms();
+    let prev = LAST_PASTE_MS.load(Ordering::SeqCst);
+    if now.saturating_sub(prev) < PASTE_COOLDOWN_MS {
+        return false;
+    }
+    LAST_PASTE_MS.compare_exchange(prev, now, Ordering::SeqCst, Ordering::SeqCst).is_ok()
+}
 
 struct InjectGuard;
 
@@ -45,6 +73,7 @@ impl Drop for InjectGuard {
         // Brief cooldown so trailing events already queued in evdev/Win32 are discarded.
         std::thread::sleep(Duration::from_millis(40));
         INJECTING.store(false, Ordering::SeqCst);
+        bump_reset_gen();
     }
 }
 
@@ -73,6 +102,7 @@ pub struct TriggerPopupItem {
 #[derive(Clone, Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TriggerPopupPayload {
+    pub seq: u64,
     pub trigger: String,
     pub items: Vec<TriggerPopupItem>,
     pub shift: bool,
@@ -157,6 +187,10 @@ impl Default for KeyBuffer {
     }
 }
 
+fn is_boundary_char(c: char) -> bool {
+    c.is_whitespace() || matches!(c, '(' | '[' | '{' | '"' | '\'')
+}
+
 impl KeyBuffer {
     pub fn reset(&mut self) {
         self.at_boundary = true;
@@ -185,7 +219,8 @@ impl KeyBuffer {
                         self.at_boundary = true;
                     }
                 } else {
-                    self.at_boundary = false;
+                    // Backspacing to clear a word/field leaves us ready for a fresh `;trigger`.
+                    self.at_boundary = true;
                 }
                 None
             }
@@ -220,10 +255,10 @@ impl KeyBuffer {
                     } else {
                         self.armed = false;
                         self.typed.clear();
-                        self.at_boundary = c.is_whitespace() || c == '(';
+                        self.at_boundary = is_boundary_char(c);
                     }
                 } else {
-                    self.at_boundary = c.is_whitespace() || c == '(';
+                    self.at_boundary = is_boundary_char(c);
                 }
                 None
             }
@@ -319,12 +354,14 @@ fn apply_enabled(app: &AppHandle, on: bool) {
     }
 }
 
-/// True when any of Petrel's own windows currently holds keyboard focus.
+/// Fast in-process check: true when any of Petrel's own windows currently holds keyboard focus.
+fn any_petrel_window_focused(app: &AppHandle) -> bool {
+    app.webview_windows().values().any(|w| w.is_focused().unwrap_or(false))
+}
+
+/// True when any of Petrel's own windows currently holds keyboard focus (with OS fallback).
 fn petrel_focused(app: &AppHandle) -> bool {
-    if app.webview_windows().values().any(|w| w.is_focused().unwrap_or(false)) {
-        return true;
-    }
-    platform::front_is_petrel()
+    any_petrel_window_focused(app) || platform::front_is_petrel()
 }
 
 /// Called by the platform worker thread whenever `KeyBuffer` emits a `Fired` trigger.
@@ -346,6 +383,9 @@ fn handle_fired(app: &AppHandle, entries: &Arc<RwLock<Vec<TriggerEntry>>>, fired
 
     // Single unique match with no interactive blanks: erase `;trigger ` and paste directly in place.
     if matched.len() == 1 && !triggers::has_interactive_blanks(&matched[0].body) {
+        if !claim_paste_slot() {
+            return;
+        }
         let entry = &matched[0];
         let _guard = InjectGuard::acquire();
         let prev_clip = read_clipboard(app);
@@ -364,9 +404,12 @@ fn handle_fired(app: &AppHandle, entries: &Arc<RwLock<Vec<TriggerEntry>>>, fired
         }
         if let Some(prev) = prev_clip {
             let app_clone = app.clone();
+            let sent_text = expanded;
             std::thread::spawn(move || {
                 std::thread::sleep(RESTORE_DELAY);
-                let _ = write_clipboard(&app_clone, &prev);
+                if read_clipboard(&app_clone).as_deref() == Some(sent_text.as_str()) {
+                    let _ = write_clipboard(&app_clone, &prev);
+                }
             });
         }
         return;
@@ -379,7 +422,9 @@ fn handle_fired(app: &AppHandle, entries: &Arc<RwLock<Vec<TriggerEntry>>>, fired
     let any_blanks = matched.iter().any(|e| triggers::has_interactive_blanks(&e.body));
     let (width, height) = popup_dimensions(matched.len(), any_blanks);
     let pos = platform::cursor_popup_pos(width, height);
+    let seq = NEXT_SEQ.fetch_add(1, Ordering::SeqCst);
     let payload = TriggerPopupPayload {
+        seq,
         trigger: fired.trigger.clone(),
         items: matched
             .into_iter()
@@ -396,7 +441,7 @@ fn handle_fired(app: &AppHandle, entries: &Arc<RwLock<Vec<TriggerEntry>>>, fired
     };
     if let Some(exp) = app.try_state::<State>() {
         if let Ok(mut slot) = exp.popup.lock() {
-            *slot = Some(payload);
+            *slot = Some(payload.clone());
         }
         if let Ok(mut place) = exp.placement.lock() {
             *place = PopupPlacement { pos, width, height };
@@ -411,7 +456,7 @@ fn handle_fired(app: &AppHandle, entries: &Arc<RwLock<Vec<TriggerEntry>>>, fired
     }
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
-        crate::open_trigger_popup(&handle);
+        crate::open_trigger_popup(&handle, payload);
     });
 }
 
@@ -436,16 +481,41 @@ pub fn popup_placement(app: &AppHandle) -> PopupPlacement {
     app.try_state::<State>().and_then(|s| s.placement.lock().ok().map(|p| *p)).unwrap_or_default()
 }
 
+/// Clears any pending popup payload, hides the trigger popup window, and resets the key buffer.
+pub fn dismiss_popup(app: &AppHandle) {
+    if let Some(exp) = app.try_state::<State>() {
+        if let Ok(mut slot) = exp.popup.lock() {
+            *slot = None;
+        }
+    }
+    crate::warm::hide(app, "trigger");
+    bump_reset_gen();
+}
+
 /// Hides the compact trigger popup, waits briefly for the previous app to regain focus, pastes `text` directly
-/// into it, records the copy, and restores the user's previous clipboard.
+/// into it, records the copy, and restores the user's previous clipboard. Guarded by a one-shot `seq` token
+/// and paste cooldown so a single selection can never paste twice.
 pub async fn complete_popup(
     app: AppHandle,
+    seq: u64,
     text: String,
     note_id: i64,
     shift: bool,
     front_app: Option<String>,
 ) -> Result<(), String> {
+    if seq == 0 || CONSUMED_SEQ.swap(seq, Ordering::SeqCst) == seq {
+        return Ok(());
+    }
+    if let Some(exp) = app.try_state::<State>() {
+        if let Ok(mut slot) = exp.popup.lock() {
+            *slot = None;
+        }
+    }
     crate::warm::hide(&app, "trigger");
+    if !claim_paste_slot() {
+        bump_reset_gen();
+        return Ok(());
+    }
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = InjectGuard::acquire();
         let prev_clip = read_clipboard(&app);
@@ -460,9 +530,12 @@ pub async fn complete_popup(
         }
         if let Some(prev) = prev_clip {
             let app_clone = app.clone();
+            let sent_text = text;
             std::thread::spawn(move || {
                 std::thread::sleep(RESTORE_DELAY);
-                let _ = write_clipboard(&app_clone, &prev);
+                if read_clipboard(&app_clone).as_deref() == Some(sent_text.as_str()) {
+                    let _ = write_clipboard(&app_clone, &prev);
+                }
             });
         }
         Ok(())
@@ -533,7 +606,9 @@ mod platform {
         WM_QUIT, WM_SYSKEYDOWN,
     };
 
-    use super::{handle_fired, KeyBuffer, KeyEvent, StartError, Started, INJECTING};
+    use super::{
+        handle_fired, petrel_focused, KeyBuffer, KeyEvent, StartError, Started, INJECTING, RESET_GEN,
+    };
 
     static HOOK_TX: OnceLock<Mutex<Option<mpsc::Sender<KeyEvent>>>> = OnceLock::new();
 
@@ -567,9 +642,27 @@ mod platform {
         // Worker thread processes buffered key events off the Win32 hook callback.
         std::thread::spawn(move || {
             let mut buf = KeyBuffer::default();
+            let mut last_gen = RESET_GEN.load(Ordering::SeqCst);
+            let mut last_hwnd: isize = 0;
             while let Ok(ev) = rx.recv() {
+                let gen = RESET_GEN.load(Ordering::SeqCst);
+                if gen != last_gen {
+                    last_gen = gen;
+                    buf.reset();
+                }
+                if petrel_focused(&app) {
+                    buf.reset();
+                    continue;
+                }
+                let hwnd = unsafe { GetForegroundWindow().0 as isize };
+                if hwnd != last_hwnd {
+                    last_hwnd = hwnd;
+                    buf.reset();
+                }
                 if let Some(fired) = buf.push(ev, Instant::now()) {
                     handle_fired(&app, &entries, fired);
+                    last_gen = RESET_GEN.load(Ordering::SeqCst);
+                    buf.reset();
                 }
             }
         });
@@ -830,7 +923,10 @@ mod platform {
     use petrel_core::triggers::TriggerEntry;
     use tauri::AppHandle;
 
-    use super::{handle_fired, KeyBuffer, KeyEvent, StartError, Started, INJECTING};
+    use super::{
+        any_petrel_window_focused, handle_fired, KeyBuffer, KeyEvent, StartError, Started, INJECTING,
+        RESET_GEN,
+    };
 
     const EV_KEY: u16 = 0x01;
     const KEY_ESC: u16 = 1;
@@ -1108,44 +1204,51 @@ mod platform {
         Layout::Qwerty
     }
 
+    /// Updates modifier state if `code` is a modifier key; returns `true` when consumed.
+    fn update_mod(code: u16, value: i32, mods: &mut Mods) -> bool {
+        let down = value != 0;
+        match code {
+            KEY_LEFTSHIFT | KEY_RIGHTSHIFT => {
+                mods.shift = down;
+                true
+            }
+            KEY_LEFTCTRL | KEY_RIGHTCTRL => {
+                mods.ctrl = down;
+                true
+            }
+            KEY_LEFTALT => {
+                mods.alt = down;
+                true
+            }
+            KEY_RIGHTALT => {
+                mods.altgr = down;
+                true
+            }
+            KEY_LEFTMETA | KEY_RIGHTMETA => {
+                mods.meta = down;
+                true
+            }
+            KEY_CAPSLOCK => {
+                if value == 1 {
+                    mods.caps = !mods.caps;
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
     pub(super) fn translate_evdev(
         code: u16,
         value: i32,
         mods: &mut Mods,
         layout: Layout,
     ) -> Option<KeyEvent> {
-        let down = value != 0;
-        match code {
-            KEY_LEFTSHIFT | KEY_RIGHTSHIFT => {
-                mods.shift = down;
-                return None;
-            }
-            KEY_LEFTCTRL | KEY_RIGHTCTRL => {
-                mods.ctrl = down;
-                return None;
-            }
-            KEY_LEFTALT => {
-                mods.alt = down;
-                return None;
-            }
-            KEY_RIGHTALT => {
-                mods.altgr = down;
-                return None;
-            }
-            KEY_LEFTMETA | KEY_RIGHTMETA => {
-                mods.meta = down;
-                return None;
-            }
-            KEY_CAPSLOCK => {
-                if value == 1 {
-                    mods.caps = !mods.caps;
-                }
-                return None;
-            }
-            _ => {}
+        if update_mod(code, value, mods) {
+            return None;
         }
-        // Only act on press (1) and key repeat (2).
-        if value == 0 {
+        // Only act on initial press (1), plus repeat (2) for Backspace.
+        if value == 0 || (value == 2 && code != KEY_BACKSPACE) {
             return None;
         }
         if mods.ctrl || mods.alt || mods.meta {
@@ -1319,6 +1422,9 @@ mod platform {
             let mut buf = KeyBuffer::default();
             let mut layout = detect_layout();
             let mut last_scan = Instant::now();
+            let mut last_gen = RESET_GEN.load(Ordering::SeqCst);
+            let mut recent: [Option<(u16, i32, Instant)>; 4] = [None; 4];
+            let mut recent_pos = 0usize;
             let mut ev_bytes = [0u8; std::mem::size_of::<InputEvent>()];
 
             while run_flag.load(Ordering::SeqCst) {
@@ -1360,13 +1466,47 @@ mod platform {
                             Ok(()) => {
                                 let ev: InputEvent =
                                     unsafe { std::ptr::read(ev_bytes.as_ptr() as *const InputEvent) };
-                                if ev.kind != EV_KEY || INJECTING.load(Ordering::Relaxed) {
+                                if ev.kind != EV_KEY {
+                                    continue;
+                                }
+                                let now = Instant::now();
+                                // Dedupe identical key events mirrored across multiple /dev/input nodes.
+                                let dup = recent.iter().flatten().any(|&(lc, lv, lt)| {
+                                    lc == ev.code
+                                        && lv == ev.value
+                                        && now.saturating_duration_since(lt) < Duration::from_millis(8)
+                                });
+                                if dup {
+                                    continue;
+                                }
+                                recent[recent_pos] = Some((ev.code, ev.value, now));
+                                recent_pos = (recent_pos + 1) % recent.len();
+
+                                // Always update modifier keys even while injecting so Shift/Ctrl never stick.
+                                if update_mod(ev.code, ev.value, &mut mods) {
+                                    continue;
+                                }
+                                if INJECTING.load(Ordering::Relaxed)
+                                    || ev.value == 0
+                                    || (ev.value == 2 && ev.code != KEY_BACKSPACE)
+                                {
+                                    continue;
+                                }
+
+                                let gen = RESET_GEN.load(Ordering::SeqCst);
+                                if gen != last_gen {
+                                    last_gen = gen;
+                                    buf.reset();
+                                }
+                                if any_petrel_window_focused(&app) {
+                                    buf.reset();
                                     continue;
                                 }
                                 if let Some(ke) = translate_evdev(ev.code, ev.value, &mut mods, layout) {
-                                    if let Some(fired) = buf.push(ke, Instant::now()) {
-                                        // Re-check layout on first `;` / trigger? Already tracked every 10s.
+                                    if let Some(fired) = buf.push(ke, now) {
                                         handle_fired(&app, &entries, fired);
+                                        last_gen = RESET_GEN.load(Ordering::SeqCst);
+                                        buf.reset();
                                     }
                                 }
                             }
@@ -1409,6 +1549,13 @@ mod platform {
                     {
                         return true;
                     }
+                }
+            }
+        } else if std::env::var_os("WAYLAND_DISPLAY").is_none() {
+            if let Ok(out) = Command::new("xdotool").args(["getactivewindow", "getwindowpid"]).output() {
+                let pid_str = String::from_utf8_lossy(&out.stdout);
+                if pid_str.trim().parse::<u32>().ok() == Some(std::process::id()) {
+                    return true;
                 }
             }
         }
@@ -1615,6 +1762,13 @@ mod tests {
         assert_eq!(buf.push(KeyEvent::Backspace, now), None);
         assert_eq!(buf.push(KeyEvent::Backspace, now), None);
         assert_eq!(type_str(&mut buf, "ig ", now), Some(Fired { trigger: "sig".into(), chars_to_erase: 5 }));
+        // Backspacing regular text leaves us at a boundary so typing `;sig ` right after fires.
+        assert_eq!(type_str(&mut buf, "abc", now), None);
+        assert_eq!(buf.push(KeyEvent::Backspace, now), None);
+        assert_eq!(
+            type_str(&mut buf, ";sig ", now),
+            Some(Fired { trigger: "sig".into(), chars_to_erase: 5 })
+        );
         // Reset clears pending trigger.
         assert_eq!(type_str(&mut buf, ";sig", now), None);
         assert_eq!(buf.push(KeyEvent::Reset, now), None);

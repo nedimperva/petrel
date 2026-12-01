@@ -254,6 +254,9 @@ pub fn index(store: &Store) -> Result<Vec<TriggerEntry>> {
         let query = NoteQuery { folder: Some(f.path.clone()), pinned: None, limit: Some(500) };
         let notes = store.list_notes(&query)?;
         for sum in notes {
+            if sum.title.contains(" (conflict ") {
+                continue;
+            }
             if let Ok(note) = store.peek_note(sum.id) {
                 out.extend(entries_of(&note));
             }
