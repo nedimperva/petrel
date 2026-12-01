@@ -5,6 +5,9 @@ section fails. Keep entries short and in the user's language: what changed for t
 
 ## Unreleased
 
+- Type `;trigger` and Space in any app to paste a snippet or prompt from any collection you copy from. A note with
+  `## versions` or blanks to fill opens a small popup instead; on Linux it opens in the middle of the window you
+  are typing in. Linux needs you in the `input` group.
 - A note changed in two places shows up once: its conflict copy no longer appears in Ctrl K, the capture's @ list,
   Move or Open tasks. Ctrl K marks the note "to settle", with a link that settles it there.
 - Days read as days in lists: Today, Yesterday, Mon 23 Nov, instead of 2026-11-23.
