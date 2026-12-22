@@ -5,9 +5,27 @@ section fails. Keep entries short and in the user's language: what changed for t
 
 ## Unreleased
 
+- The page stays still: the text is one width and starts in one place, and lists, the margin and the reading view no
+  longer move or narrow it. New windows open wide enough for the margin beside the text.
+- A collection, the inbox or the open tasks opens in the sidebar's place; Esc or ‹ goes back.
+- In the Quick Bar, Enter now pastes into the app you came from and Ctrl Enter only copies (the other way round from
+  before). Shift Enter pastes into a terminal. When Petrel can't tell which app is in front, Enter copies. A refused
+  paste brings the bar back with the reason.
+- Ctrl K opens on your last six notes; commands come up as you type.
+- Calmer screens: Today, the inbox, things to copy, Ctrl K, the Quick Bar, the Ctrl J and Move menus and Settings lose
+  their boxes, icons and key lines. Ctrl J, Move, "Copy as…" and the capture's places share one small menu. Today's
+  margin no longer shows history or related notes (history is still on Ctrl H). Ctrl / still lists every key.
+- Fixed: Move closes after a pick or Esc, undoing a move shows the old place again, a note opened from a list no
+  longer takes the list's keys, and Esc with notes selected only clears the selection.
+
+## 0.6.0
+
 - Type `;trigger` and Space in any app to paste a snippet or prompt from any collection you copy from. A note with
   `## versions` or blanks to fill opens a small popup instead; on Linux it opens in the middle of the window you
   are typing in. Linux needs you in the `input` group.
+
+## 0.5.0
+
 - A note changed in two places shows up once: its conflict copy no longer appears in Ctrl K, the capture's @ list,
   Move or Open tasks. Ctrl K marks the note "to settle", with a link that settles it there.
 - Days read as days in lists: Today, Yesterday, Mon 23 Nov, instead of 2026-11-23.
