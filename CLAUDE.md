@@ -160,6 +160,9 @@ documented in the README), global shortcuts are the compositor's job on Wayland 
 - UI: SolidJS signals, no state library; keyboard handling in `App.tsx`; tokens only; JS bundle budget 300 kB gz
   including CodeMirror (225 kB on 2026-11-10, 270 kB on 2026-11-11 after the twenty more, 276 kB with the fake store; on 2026-11-19 every JS chunk together is 331 kB gz at level 9, main was 320 kB by the same count).
 - Comments explain why, not what. Short, plain sentences in docs and UI text.
+- Every PR that changes what someone using the app sees adds a line to `CHANGELOG.md` under `## Unreleased` (a release moves it under `## X.Y.Z`), in the user's
+  words. The Changelog check fails without one; write `Changelog: none` on its own line in the PR description when
+  nobody will notice the change.
 
 ## Roadmap
 
