@@ -1,10 +1,9 @@
-// The unified Petrel workspace: one calm window with zero stacked modals and zero read-only detours.
-// - Click any Pages collection → slim note list beside the LIVE editable NotePage (click straight into text).
-// - Click any To-copy collection → slim list beside the inline Copy Card (edit `{{blanks}}` in place, Enter copies).
-// - Click Inbox → queue beside the active capture with a 1-Click Filing Bar right underneath (no Review detour, no modal).
-// - Click Open tasks → grouped tasks in the list pane beside the task's live editable note (never a modal trap).
-// - Ctrl E toggles Read view in place; Ctrl . toggles the unified Inspector (About + History); Ctrl H jumps to History.
-// - Ctrl 0 toggles Zen writing focus; Ctrl K finds, runs commands, or asks Claude.
+// The main window: one column on the left (Rail.tsx) and the page.
+// - The column holds the places, or, in their place, the list you opened: a collection, the inbox, the open tasks.
+//   ‹ or Esc goes back to the places. There is never a third column.
+// - The page keeps one position and one width whatever is open beside it (`--col-left` in tokens.css).
+// - Ctrl E reads the note in place; Ctrl . shows what is about it in the margin, Ctrl H its history.
+// - Ctrl 0 hides the column; Ctrl K finds, runs commands, or asks Claude.
 
 import "./styles/library.css";
 import "./styles/day.css";
@@ -13,7 +12,7 @@ import "./styles/panels.css";
 import "./styles/sidebar.css";
 import "./styles/settings.css";
 
-import { createEffect, createResource, createSignal, For, lazy, onCleanup, onMount, Show, Suspense } from "solid-js";
+import { createEffect, createResource, createSignal, For, lazy, on, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { api, errText, inTauri, type AiStatus, type AiSuggestion, type Conflict, type Note, type NoteSummary, type ScanReport } from "./api";
 import { copyBody } from "./collection/snippetText";
 import { plainText } from "./copy";
@@ -42,6 +41,7 @@ import Tasks from "./palette/Tasks";
 import { applyPrefs, changePref, parsePrefs, prefs, setPrefs, stepSize } from "./settings/prefs";
 import type { Section } from "./settings/Settings";
 import Shortcuts from "./Shortcuts";
+import { RailFoot, RailTop } from "./Rail";
 import Sidebar, { type Place } from "./Sidebar";
 import { syncStatus, watchSync } from "./sync";
 import TitleBar from "./TitleBar";
@@ -62,7 +62,7 @@ type Stage =
 
 const NEW_FOLDER = "inbox";
 const RESUME_MS = 10 * 60 * 1000;
-const SIDEBAR_DOCK_PX = 1000;
+const SIDEBAR_DOCK_PX = 900;
 const RECENT_MAX = 12;
 const SWITCH_SHOW_MS = 280;
 const LATER_KEY = "ui.review.later";
@@ -88,7 +88,6 @@ export default function App() {
   const [pane, setPane] = createSignal<Pane>(null);
   const [lastPlace, setLastPlace] = createSignal<string>("inbox");
   const [stage, setStage] = createSignal<Stage>({ kind: "note", id: null, folder: NEW_FOLDER, focus: true });
-  const [title, setTitle] = createSignal("");
   /** The open task picked last in Open tasks, shown on its note's page when that loads. */
   let taskLine: string | null = null;
   const [readMode, setReadMode] = createSignal(false);
@@ -98,12 +97,35 @@ export default function App() {
   const [askAll, setAskAll] = createSignal("");
   const [beside, setBeside] = createSignal<number | null>(null);
 
-  const [sideOn, setSideOn] = createSignal(true);
+  const [sideOn, setSideOn] = createSignal(innerWidth >= SIDEBAR_DOCK_PX);
   const [wide, setWide] = createSignal(innerWidth >= SIDEBAR_DOCK_PX);
-  const docked = () => sideOn() && wide();
+  // An open list is beside the page even on a narrow window: it is what you are working through.
+  const docked = () => sideOn() && (wide() || pane() !== null);
   let sidePref = true;
+  /** Hidden by you, shown for now because you asked for a list. */
+  let lent = false;
+  let stayOpen = false;
+  const showList = (next: Pane) => {
+    if (!sideOn()) {
+      lent = true;
+      setSideOn(true);
+    }
+    setPane(next);
+  };
+  createEffect(
+    on(
+      () => pane() !== null,
+      (open) => {
+        if (open) return;
+        if ((lent || !wide()) && !stayOpen) setSideOn(false);
+        lent = stayOpen = false;
+      },
+      { defer: true },
+    ),
+  );
   const toggleSide = () => {
     const on = !sideOn();
+    lent = false;
     setSideOn(on);
     if (wide()) {
       sidePref = on;
@@ -198,16 +220,24 @@ export default function App() {
   const openPlace = async (place: string) => {
     if (stage().kind === "note") await page?.flush();
     setLastPlace(place);
-    setPane({ kind: "list", place });
+    showList({ kind: "list", place });
     setReadMode(false);
     setRev((r) => r + 1);
   };
 
   const openTasksPane = async () => {
     if (stage().kind === "note") await page?.flush();
-    setPane({ kind: "tasks" });
+    showList({ kind: "tasks" });
     setReadMode(false);
     setRev((r) => r + 1);
+  };
+
+  /** From the open list back to the places. The page stays as it is; a card gives way to a new page. */
+  const leaveList = (keepSide = false) => {
+    stayOpen = keepSide;
+    setPane(null);
+    if (stage().kind !== "note") void newNote();
+    else page?.focus();
   };
 
   // Auto-select the first relevant item in a newly opened list (or after filing/deleting the active item).
@@ -248,7 +278,9 @@ export default function App() {
     }
 
     // Pages collection: live editable NotePage right beside the list!
-    if (st.kind === "note" && (st.id === null || list.some((n) => n.id === st.id))) return;
+    // A new page that belongs here stays; one from elsewhere gives way, so the page is always one of the list.
+    const inside = (f: string) => f === folder || (folder !== "" && f.startsWith(`${folder}/`));
+    if (st.kind === "note" && (st.id === null ? inside(st.folder) : list.some((n) => n.id === st.id))) return;
     if (list.length) setStage({ kind: "note", id: list[0].id, folder, focus: false });
     else setStage({ kind: "note", id: null, folder, focus: false });
   });
@@ -276,9 +308,10 @@ export default function App() {
     if (pn?.kind === "list") return pn.place === "inbox" ? "inbox" : (pn.place as Place);
     const st = stage();
     if (st.kind === "note" && (st.day === today() || onDay() === today())) return "today";
-    const f = noteFolder();
+    const f = noteFolder() ?? (st.kind === "note" && st.folder !== NEW_FOLDER ? st.folder || null : null);
     if (f === "inbox") return "inbox";
-    return f ? `c:${f}` : null;
+    // The top of the folder is a collection too, "Notes", with an empty name.
+    return f === null ? null : `c:${f}`;
   };
 
   async function folderMoved(from: string, to: string | null) {
@@ -368,7 +401,9 @@ export default function App() {
         undo: () =>
           s.undo(change.token.token).then(() => {
             setRev((r) => r + 1);
-            if (stage().kind === "note") void openNote(n.id, pane() !== null);
+            // Still open: read it again, or it would go on showing the place it was moved to.
+            if (current()?.id === n.id) void page?.reload();
+            else if (stage().kind === "note") void openNote(n.id, pane() !== null);
           }),
       });
       if (stage().kind === "note" && current()?.id === n.id) {
@@ -490,7 +525,7 @@ export default function App() {
     { id: "new", label: "New note", get keys() { return keyLabel("new"); }, run: () => void newNote() },
     { id: "capture", label: "Quick Bar: Capture", get keys() { return keyLabel("capture"); }, run: () => void api().then((s) => s.openCapture()) },
     { id: "picker", label: "Quick Bar: Copy prompt or snippet", get keys() { return keyLabel("picker"); }, run: () => void api().then((s) => s.openPicker()) },
-    { id: "library", label: "Toggle collection list", get keys() { return keyLabel("library"); }, run: () => void (pane()?.kind === "list" ? setPane(null) : openPlace(lastPlace())) },
+    { id: "library", label: "Toggle collection list", get keys() { return keyLabel("library"); }, run: () => void (pane()?.kind === "list" ? leaveList() : openPlace(lastPlace())) },
     { id: "today", label: "Today's page", get keys() { return keyLabel("today"); }, run: () => void openDay(today()) },
     { id: "inbox", label: "Inbox", run: () => void openPlace("inbox") },
     { id: "tasks", label: "Open tasks", run: () => void openTasksPane() },
@@ -519,7 +554,7 @@ export default function App() {
       },
     },
     { id: "pin", label: "Pin or unpin this note", when: onNote, run: () => current() && void pinOne(current()!) },
-    { id: "inspector", label: "Toggle Inspector (Outline, Links & History)", get keys() { return keyLabel("inspector"); }, when: () => stage().kind === "note", run: () => setInspector(inspector() ? null : "about") },
+    { id: "inspector", label: "About this note: headings, links and history", get keys() { return keyLabel("inspector"); }, when: () => stage().kind === "note", run: () => setInspector(inspector() ? null : "about") },
     { id: "history", label: "History of this note", get keys() { return keyLabel("history"); }, when: onNote, run: () => setInspector(inspector() === "history" ? null : "history") },
     { id: "read", label: "Toggle Read view (in place)", get keys() { return keyLabel("read"); }, when: onNote, run: () => setReadMode(!readMode()) },
     { id: "delete", label: "Delete this note", when: onNote, run: () => current() && void trashNote(current()!) },
@@ -574,6 +609,9 @@ export default function App() {
     if (switcher() && (e.key === "Control" || e.key === "Meta")) switchDone();
   };
 
+  /** In the note's own text, where Esc is free once the editor has nothing to close with it. */
+  const inText = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?.closest(".page .cm-content");
+
   const key = (e: KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey;
     if (matches(e, "find")) setBar(bar() ? null : "all");
@@ -582,7 +620,7 @@ export default function App() {
     else if (overlay()) return;
     else if (matches(e, "sidebar")) toggleSide();
     else if (matches(e, "new")) void newNote();
-    else if (matches(e, "library")) void (pane()?.kind === "list" ? setPane(null) : openPlace(lastPlace()));
+    else if (matches(e, "library")) void (pane()?.kind === "list" ? leaveList() : openPlace(lastPlace()));
     else if (matches(e, "settings")) setSettings("all");
     else if (matches(e, "inspector") && stage().kind === "note") setInspector(inspector() ? null : "about");
     else if (matches(e, "history") && onNote()) setInspector(inspector() === "history" ? null : "history");
@@ -603,9 +641,12 @@ export default function App() {
       page?.focus();
     } else if (e.key === "Escape" && beside() !== null && !e.defaultPrevented && !document.querySelector(".scrim, .menu, .explain")) {
       void closeBeside();
-    } else if (e.key === "Escape" && pane() !== null && !typing(e) && !document.querySelector(".scrim")) {
-      setPane(null);
-      if (stage().kind !== "note") void newNote();
+    } else if (e.key === "Escape" && sideOn() && !docked() && !e.defaultPrevented) {
+      setSideOn(false);
+      page?.focus();
+    } else if (e.key === "Escape" && pane() !== null && !e.defaultPrevented && (!typing(e) || inText(e)) && !document.querySelector(".scrim, .menu, .explain, .ws-list-rows.selecting")) {
+      // With notes picked, the first Esc is the list's own: it lets go of them.
+      leaveList();
     } else if (!mod && !typing(e) && e.key === "z") {
       if (!undoLast()) return;
     } else return;
@@ -635,7 +676,7 @@ export default function App() {
     document.addEventListener("keyup", keyUp, true);
     window.addEventListener("resize", () => {
       const w = innerWidth >= SIDEBAR_DOCK_PX;
-      if (w !== wide()) setSideOn(w && sidePref);
+      if (w !== wide()) setSideOn(pane() !== null ? sideOn() : w && sidePref);
       setWide(w);
     });
     window.addEventListener("blur", () => switcher() && switchDone(false));
@@ -716,104 +757,109 @@ export default function App() {
     return st.kind === "copy" ? st : null;
   };
 
-  const barTitle = () => {
+  /** The one thing the title bar says: where the open note is. */
+  const place = () => {
     if (settings()) return "Settings";
-    const pn = pane();
     const st = stage();
     if (st.kind === "inbox-clear") return "Inbox";
-    if (st.kind === "copy") {
-      const n = lib()?.notes.find((x) => x.id === st.id);
-      return n ? (n.folder === "inbox" ? "Capture" : n.title) : pn?.kind === "list" && pn.place === "inbox" ? "Inbox" : "";
-    }
-    return title() || (noteStage()?.id === null ? "New note" : "");
+    if (st.kind === "copy") return folderName(st.folder);
+    return folderName(onDay() ? JOURNAL : (noteFolder() ?? st.folder));
   };
 
-  const activeFolder = () => {
-    const st = stage();
-    if (st.kind === "note") return onDay() ? "journal" : (noteFolder() ?? st.folder);
-    if (st.kind === "copy") return st.folder;
-    return null;
+  // Where + makes a note: the open collection, or the inbox.
+  const [listFolder, setListFolder] = createSignal("");
+  const inCollection = () => {
+    const pn = pane();
+    return pn?.kind === "list" && pn.place !== "inbox";
   };
+  const newHere = () => (inCollection() ? void setNoteStage({ id: null, folder: listFolder(), focus: true }) : void newNote());
 
   return (
-    <div class="app">
-      <TitleBar
-        title={barTitle()}
-        folder={settings() ? null : activeFolder()}
-        place={settings() ? null : pane()?.kind === "tasks" ? "Open tasks" : null}
-        canMove={onNote() && !onDay()}
-        onMove={(anchor) => current() && setMoving({ note: current()!, anchor })}
-        sidebar={sideOn()}
-        onSidebar={toggleSide}
-        onSearch={() => setBar("all")}
-        onNote={onNote()}
-        readMode={readMode()}
-        onToggleRead={() => setReadMode(!readMode())}
-        inspectorOpen={inspector() !== null}
-        onToggleInspector={() => setInspector(inspector() ? null : "about")}
-      />
-
-      <div class="app-body">
-        <Show when={sideOn()}>
-          <Show when={!docked()}>
-            <div class="side-scrim" onMouseDown={() => setSideOn(false)} />
+    <div class="app" classList={{ railed: docked(), "in-settings": !!settings() }}>
+      <Show when={sideOn()}>
+        <Show when={!docked()}>
+          <div class="side-scrim" onMouseDown={() => setSideOn(false)} />
+        </Show>
+        <nav class="sidebar" classList={{ docked: docked() }} aria-label="Sidebar">
+          <RailTop
+            newLabel={inCollection() ? `New in ${folderName(listFolder())} (n)` : `New note (${keyLabel("new")})`}
+            onHide={toggleSide}
+            onNew={() => {
+              newHere();
+              if (!docked()) setSideOn(false);
+            }}
+          />
+          {/* Kept while a list is open in its place, so going back is instant. */}
+          <div class="rail-part" classList={{ away: pane() !== null }}>
+            <Sidebar
+              rev={rev()}
+              pinRev={pinRev()}
+              noteId={stage().kind === "note" ? (current()?.id ?? null) : null}
+              onNote={(id) => void openNote(id)}
+              here={here()}
+              docked={docked()}
+              onFind={() => setBar("all")}
+              onToday={() => void openDay(today())}
+              onInbox={() => void openPlace("inbox")}
+              onTasks={() => void openTasksPane()}
+              onCollection={(f) => void openPlace(`c:${f}`)}
+              onFolderChanged={(from, to) => void folderMoved(from, to)}
+              onClose={() => setSideOn(false)}
+            />
+          </div>
+          <Show when={pane()?.kind === "list"}>
+            <WorkspaceList
+              place={(pane() as { kind: "list"; place: string }).place}
+              data={lib()}
+              activeId={copyStage()?.id ?? noteStage()?.id ?? (noteStage() ? (current()?.id ?? null) : null)}
+              snoozed={snoozed()}
+              busy={overlay()}
+              onSelect={selectFromList}
+              onNew={(folder) => void setNoteStage({ id: null, folder, focus: true })}
+              onFolder={setListFolder}
+              onBack={() => leaveList(true)}
+              onMoveMany={(ns) => setMovingMany(ns)}
+              onPinMany={(ns) => void pinMany(ns)}
+              onCopyMany={(ns) => void copyMany(ns)}
+              onDeleteMany={(ns) => void removeMany(ns)}
+              onSettle={setSettling}
+              onFace={(top) => setFacing(top)}
+              onPin={(n) => void pinOne(n)}
+            />
           </Show>
-          <Sidebar
-            rev={rev()}
-            pinRev={pinRev()}
-            noteId={stage().kind === "note" ? (current()?.id ?? null) : null}
-            onNote={(id) => void openNote(id)}
-            here={here()}
-            listOpen={pane() !== null}
-            docked={docked()}
-            root={root()}
-            onNew={() => void newNote()}
-            onToday={() => void openDay(today())}
-            onInbox={() => void openPlace("inbox")}
-            onTasks={() => void openTasksPane()}
-            onCollection={(f) => void openPlace(`c:${f}`)}
-            onFolderChanged={(from, to) => void folderMoved(from, to)}
-            onSettings={() => setSettings("all")}
-            onSync={() => setSettings("sync")}
-            onClose={() => setSideOn(false)}
-          />
-        </Show>
+          <Show when={pane()?.kind === "tasks"}>
+            <Tasks
+              rev={rev()}
+              activeNoteId={stage().kind === "note" ? (current()?.id ?? null) : null}
+              onBack={() => leaveList(true)}
+              onSelect={(id, text) => {
+                taskLine = text ?? null;
+                if (current()?.id === id && taskLine) page?.showTask(taskLine);
+                else void setNoteStage({ id, folder: "", focus: false });
+              }}
+              onTicked={(id) => {
+                setRev((r) => r + 1);
+                if (current()?.id === id) void page?.refresh();
+              }}
+            />
+          </Show>
+          <RailFoot root={root()} onSync={() => setSettings("sync")} onSettings={() => setSettings("all")} />
+        </nav>
+      </Show>
 
-        {/* Middle Context Pane (Slim list for Collection / Inbox, or Open Tasks — hidden in pure writing / Today) */}
-        <Show when={pane()?.kind === "list"}>
-          <WorkspaceList
-            place={(pane() as { kind: "list"; place: string }).place}
-            data={lib()}
-            activeId={stage().kind === "note" || stage().kind === "copy" ? (stage() as { id: number | null }).id : null}
-            snoozed={snoozed()}
-            busy={overlay()}
-            onSelect={selectFromList}
-            onNew={(folder) => void setNoteStage({ id: null, folder, focus: true })}
-            onMoveMany={(ns) => setMovingMany(ns)}
-            onPinMany={(ns) => void pinMany(ns)}
-            onCopyMany={(ns) => void copyMany(ns)}
-            onDeleteMany={(ns) => void removeMany(ns)}
-            onSettle={setSettling}
-            onFace={(top) => setFacing(top)}
-            onPin={(n) => void pinOne(n)}
-          />
-        </Show>
-
-        <Show when={pane()?.kind === "tasks"}>
-          <Tasks
-            rev={rev()}
-            activeNoteId={stage().kind === "note" ? (current()?.id ?? null) : null}
-            onSelect={(id, text) => {
-              taskLine = text ?? null;
-              if (current()?.id === id && taskLine) page?.showTask(taskLine);
-              else void setNoteStage({ id, folder: "", focus: false });
-            }}
-            onTicked={(id) => {
-              setRev((r) => r + 1);
-              if (current()?.id === id) void page?.refresh();
-            }}
-          />
-        </Show>
+      <div class="app-main">
+        <TitleBar
+          place={place()}
+          onMove={onNote() && !onDay() && !settings() ? (anchor) => current() && setMoving({ note: current()!, anchor }) : undefined}
+          sidebar={docked()}
+          onSidebar={toggleSide}
+          onNew={() => void newNote()}
+          onNote={onNote() && !settings()}
+          besideOpen={beside() !== null}
+          onBeside={() => (beside() !== null ? void closeBeside() : setBar("beside"))}
+          aboutOpen={inspector() !== null}
+          onAbout={() => setInspector(inspector() ? null : "about")}
+        />
 
         {/* Main Direct Stage */}
         <main class="view" classList={{ split: beside() !== null && stage().kind === "note" }}>
@@ -866,12 +912,13 @@ export default function App() {
                   onHome={() => void newNote()}
                   onHistory={() => setInspector("history")}
                   onAiSetup={() => setSettings("ai")}
-                  onTitle={setTitle}
                   day={v().day ?? null}
                   onDay={(d) => void openDay(d)}
-                  onNoteId={(id) => {
+                  onNoteId={(id, folder) => {
                     seen(id);
-                    setNoteFolder(page?.note()?.folder ?? null);
+                    setNoteFolder(folder);
+                    // A page just made in the open list joins it.
+                    if (id !== null && pane()?.kind === "list" && lib() && !lib()!.notes.some((n) => n.id === id)) setRev((r) => r + 1);
                     // Picked from Open tasks: show the task's line once the note is in.
                     if (taskLine && id !== null) queueMicrotask(() => (page?.showTask(taskLine!), (taskLine = null)));
                   }}
@@ -943,24 +990,25 @@ export default function App() {
       </Show>
 
       {/* Lightweight Move Popover / Picker */}
-      <Show when={moving()}>
+      {/* Keyed: Destination reads these while it closes, and an accessor from an unkeyed Show throws by then. */}
+      <Show when={moving()} keyed>
         {(m) => (
           <Destination
-            exclude={m().note.id}
-            what={m().note.folder === "inbox" ? undefined : m().note.title}
-            from={m().note.folder === "inbox" ? undefined : m().note.folder}
-            anchored={m().anchor}
-            onPick={(t) => void fileOne(m().note, t)}
+            exclude={m.note.id}
+            what={m.note.folder === "inbox" ? undefined : m.note.title}
+            from={m.note.folder === "inbox" ? undefined : m.note.folder}
+            anchored={m.anchor}
+            onPick={(t) => void fileOne(m.note, t)}
             onClose={() => setMoving(null)}
           />
         )}
       </Show>
-      <Show when={movingMany()}>
+      <Show when={movingMany()} keyed>
         {(ns) => (
           <Destination
-            exclude={ns().map((n) => n.id)}
-            what={`${ns().length} selected ${ns().length === 1 ? "note" : "notes"}`}
-            onPick={(t) => void fileMany(ns(), t)}
+            exclude={ns.map((n) => n.id)}
+            what={`${ns.length} selected ${ns.length === 1 ? "note" : "notes"}`}
+            onPick={(t) => void fileMany(ns, t)}
             onClose={() => setMovingMany(null)}
           />
         )}

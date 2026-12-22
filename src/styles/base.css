@@ -270,99 +270,77 @@ kbd {
 
 .app {
   display: flex;
-  flex-direction: column;
   height: 100%;
+  position: relative;
   background: var(--paper);
+  /* Where the text column starts in the page: in the middle of the window, and nothing that opens beside the text
+     moves it. `cqi` is the page's width. With the sidebar hidden it keeps the same place, except in a window too
+     narrow for that to look centred. */
+  --col-left: max(0px, min(var(--rail) + 48px, (100cqi - var(--editor-max)) * 0.55), 50vw - var(--editor-max) / 2);
+}
+/* Beside the sidebar it keeps 48 px of air while there is room. */
+.app.railed {
+  --col-left: max(clamp(0px, 100cqi - var(--editor-max), 48px), 50vw - var(--editor-max) / 2 - var(--rail));
+}
+.app-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .titlebar {
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
   height: var(--titlebar-h);
-  padding: 0 var(--s-2);
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
+  container-type: inline-size;
   user-select: none;
 }
-.titlebar-left,
-.titlebar-right {
+.titlebar-rail {
+  flex: none;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
+  gap: 2px;
+  width: 76px;
+  padding-left: 11px;
 }
-.titlebar-left {
+/* Over the text's left edge. */
+.titlebar-place {
   flex: 1;
-}
-.titlebar-right {
-  flex: none;
-}
-.titlebar-crumb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   min-width: 0;
-  font-size: var(--t-sm);
-}
-.crumb-folder {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 7px;
-  border-radius: var(--r-sm);
-  color: var(--ink-2);
-  font-weight: 500;
-}
-@media (hover: hover) and (pointer: fine) {
-  .crumb-folder.clickable:hover {
-    background: var(--hover);
-    color: var(--ink);
-  }
-}
-.crumb-sep {
-  color: var(--faint);
-}
-.titlebar-title {
-  min-width: 0;
+  padding-left: calc(var(--col-left) + var(--s-5));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--t-sm);
   color: var(--muted);
-  transition: opacity var(--d-base) var(--ease);
 }
-.titlebar-search {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-  padding: 0 8px 0 10px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--line);
-  background: var(--raised);
-  color: var(--muted);
-  font-size: var(--t-sm);
+.titlebar-rail + .titlebar-place {
+  padding-left: max(8px, var(--col-left) + var(--s-5) - 76px);
+}
+.titlebar-place button {
+  padding: 3px 7px;
+  margin-left: -7px;
+  border-radius: var(--r-sm);
 }
 @media (hover: hover) and (pointer: fine) {
-  .titlebar-search:hover {
-    border-color: var(--line-strong);
+  .titlebar-place button:hover {
+    background: var(--hover);
     color: var(--ink);
   }
 }
-@media (max-width: 680px) {
-  .titlebar-search-label {
-    display: none;
-  }
+.titlebar-right {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 11px;
 }
-/* Writing: the bar keeps quiet until the pointer comes back to it. */
-@media (hover: hover) and (pointer: fine) {
-  .titlebar:not(:hover) .icon-btn:not(.on),
-  .titlebar:not(:hover) .titlebar-search {
-    opacity: 0.72;
-  }
+.titlebar-right:has(.window-buttons) {
+  padding-right: 0;
+}
+.titlebar-right .window-buttons {
+  margin-left: 10px;
 }
 .tabs {
   display: flex;
@@ -400,10 +378,10 @@ kbd {
 .icon-btn {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--r-md);
-  color: var(--ink-2);
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--muted);
   transition: opacity var(--d-fast) var(--ease);
 }
 @media (hover: hover) and (pointer: fine) {

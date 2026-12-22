@@ -10,7 +10,7 @@
   background: var(--paper);
 }
 .set-nav {
-  width: 240px;
+  width: var(--rail);
   flex: none;
   display: flex;
   flex-direction: column;

@@ -5,8 +5,8 @@
 // (`journal/YYYY-MM-DD.md`) has the date for a title, the month beside it, and the time at the start of each entry.
 // Pasted pictures are saved next to the note and shown under their line.
 
-import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
-import { aiLive, api, errText, type AiRelated, type AiTask, type Backlinks, type Note, type NoteSummary } from "../api";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { aiLive, api, errText, type AiRelated, type AiTask, type Backlinks, type Note, type NoteSummary, type NoteVersion } from "../api";
 import { blanks, fill, todayText } from "../blanks";
 import FillBlanks from "../collection/FillBlanks";
 import { lastVersions } from "../collection/BlankFields";
@@ -25,11 +25,10 @@ import { parseLinks } from "../notes/parse";
 import { createNoteSaver, type NoteSaver, type SaveState } from "../notes/saver";
 import { prefs } from "../settings/prefs";
 import { wordCount } from "../copy";
-import { folderName, KeyHints, say } from "../ui";
+import { ago, folderName, KeyHints, say } from "../ui";
 import { rank } from "../palette/match";
-import { keyLabel, matches } from "../keys";
+import { matches } from "../keys";
 
-const chips = keyLabel;
 import { aiPreview, keepPreview, previewOf, setPreview, type Preview } from "./aiPreview";
 import { currentHeading, outline, type Heading } from "./outline";
 import { EditorView } from "@codemirror/view";
@@ -75,10 +74,8 @@ interface Props {
   onFolder(folder: string): void;
   onHome(): void;
   onHistory(): void;
-  /** The title as it is typed, for the title bar. */
-  onTitle?(title: string): void;
-  /** The note being written on, once it is a file: for Back (Ctrl Tab). */
-  onNoteId?(id: number | null): void;
+  /** The note being written on, once it is a file, and the folder it is in; again when it moves to another. */
+  onNoteId?(id: number | null, folder: string | null): void;
   /** Open a note on the right (Shift Enter on a link). */
   onBeside?(id: number): void;
   /** Opens Ctrl K for questions about this note alone, asking `ask` at once when given. */
@@ -202,8 +199,9 @@ export default function NotePage(p: Props) {
     setRelated(null);
     setMenu(null);
     setExplain(null);
+    const focus = p.autoFocus !== false;
     if (id === null) {
-      saver.load(null);
+      saver.load(null, focus);
       setNote(null);
       setTitle("");
       setLinks({ linked: [], mentioned: [] });
@@ -211,8 +209,8 @@ export default function NotePage(p: Props) {
       setHeads([]);
       if (p.day) {
         // Today's empty page starts with the time; it is not a file until something is written after it.
-        if (p.day === today()) editor?.load(`${clock()} `, 6);
-        if (p.autoFocus !== false) editor?.view.focus();
+        if (p.day === today()) editor?.load(`${clock()} `, 6, focus);
+        if (focus) editor?.view.focus();
       } else {
         // A collection with a template: the page starts from it, today and the time filled in. It is not a file
         // until something is written.
@@ -220,19 +218,19 @@ export default function NotePage(p: Props) {
         const t = folder && folder !== "inbox" ? await (await api()).collectionTemplate(folder).catch(() => "") : "";
         if (t && note() === null && editor && !editor.text()) {
           const text = fill(t, { today: todayText(), date: todayText(), time: clock() });
-          editor.load(text, text.length);
+          editor.load(text, text.length, focus);
         }
-        if (p.autoFocus !== false) titleInput?.focus();
+        if (focus) titleInput?.focus();
       }
       return;
     }
     try {
       const n = await (await api()).openNote(id);
-      saver.load(n);
+      saver.load(n, focus);
       setTitle(n.title);
       measure();
       void loadLinks(n.id);
-      if (p.autoFocus !== false) editor?.view.focus();
+      if (focus) editor?.view.focus();
       // Opened from a search: start where the words are.
       const found = takeJump(n.id, editor?.text() ?? "");
       if (found !== null && editor) {
@@ -243,7 +241,7 @@ export default function NotePage(p: Props) {
       if (editor && n.folder === JOURNAL && n.title === today() && n.body.trim()) {
         if (shouldStartFreshEntry(n.body, new Date(), 5)) {
           const t = `${n.body.replace(/\s+$/, "")}\n\n${clock()} `;
-          saver.load({ ...n, body: t });
+          saver.load({ ...n, body: t }, focus);
           editor.select(t.length, t.length);
           requestAnimationFrame(() => editor?.view.dispatch({ effects: EditorView.scrollIntoView(t.length, { y: "center" }) }));
         } else {
@@ -715,7 +713,7 @@ export default function NotePage(p: Props) {
         }
         const at = editor.cursor();
         const top = editor.view.scrollDOM.scrollTop;
-        saver.load(fresh);
+        saver.load(fresh, editor.view.hasFocus);
         editor.select(at, at);
         editor.view.scrollDOM.scrollTop = top;
         measure();
@@ -733,11 +731,8 @@ export default function NotePage(p: Props) {
   createEffect(() => editor?.setTypewriter(prefs().typewriter));
   createEffect(() => editor?.setFocusMode(prefs().focus));
   createEffect(() => editor?.setQuietMarks(prefs().quietMarks));
-  createEffect(on(() => note()?.id ?? null, (id) => p.onNoteId?.(id)));
-  createEffect(() => {
-    const d = dayPage();
-    p.onTitle?.(d ? (d === today() ? "Today" : dayTitle(d)) : title() || (note() ? note()!.title : ""));
-  });
+  const noteIs = createMemo(() => note() && ([note()!.id, note()!.folder] as const), null, { equals: (a, b) => a?.[0] === b?.[0] && a?.[1] === b?.[1] });
+  createEffect(on(noteIs, (n) => p.onNoteId?.(n?.[0] ?? null, n?.[1] ?? null)));
 
   // Another note, or another day whose page has no file yet (the id stays null): load again.
   createEffect(on(() => [p.id, p.day] as const, ([id, day], prev) => {
@@ -834,7 +829,17 @@ export default function NotePage(p: Props) {
       .catch((e) => say(errText(e), { error: true }));
   };
   const showInspector = () => !p.besideOpen && (p.inspector === "about" || p.inspector === "history");
-  const showDayMarginAuto = () => !!dayPage() && !p.besideOpen && p.inspector === undefined;
+  /** For the margin's one line about the history, read when the margin opens. */
+  const [versions, setVersions] = createSignal<NoteVersion[] | null>(null);
+  createEffect(
+    on(
+      () => (p.inspector === "about" ? (note()?.id ?? null) : null),
+      (id) => {
+        setVersions(null);
+        if (id !== null) void api().then((s) => s.noteVersions(id)).then((vs) => note()?.id === id && setVersions(vs), () => {});
+      },
+    ),
+  );
 
   return (
     <div class="page" classList={{ "day-page": !!dayPage(), "beside-open": !!p.besideOpen, "inspector-open": showInspector() }}>
@@ -845,7 +850,6 @@ export default function NotePage(p: Props) {
         <Show when={p.readMode}>
             <article class="reading-inline" classList={{ song: readSong() }} aria-label={`Reading ${title() || note()?.title || ""}`}>
               <div class="reading-inline-head">
-                <span class="reading-meta">{dayPage() ? "Journal" : folderName(note()?.folder ?? p.folder)}</span>
                 <button type="button" class="link small" onClick={() => p.onExitRead?.()}>
                   Back to editing <kbd>Esc</kbd>
                 </button>
@@ -916,59 +920,16 @@ export default function NotePage(p: Props) {
             <FirstSteps />
           </Show>
         </div>
-        {/* Quiet right rail on narrow/closed inspector when note has headings */}
-        <Show when={!showInspector() && !showDayMarginAuto() && !p.readMode && heads().length > 0 && !p.besideOpen}>
-          <button
-            type="button"
-            class="margin-rail-btn"
-            title="Open Inspector (Ctrl .)"
-            aria-label="Open Inspector"
-            onClick={() => p.onInspector?.("about")}
-          >
-            <For each={heads().slice(0, 18)}>
-              {(h, i) => <span class="rail-dash" classList={{ on: i() === here() }} style={{ width: `${Math.max(6, 16 - (h.level - minLevel()) * 4)}px` }} />}
-            </For>
-          </button>
-        </Show>
       </div>
 
-      {/* Unified Collapsible Right Inspector Drawer (About: Outline + Links + Calendar | History: Versions diff) */}
-      <Show when={showInspector() || showDayMarginAuto()}>
-        <aside class="inspector-drawer" classList={{ quiet: typingNow() && p.inspector !== "history" }} aria-label="Inspector">
-          <header class="inspector-head">
-            <div class="seg inspector-seg" role="tablist" aria-label="Inspector">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={p.inspector !== "history"}
-                classList={{ on: p.inspector !== "history" }}
-                onClick={() => p.onInspector?.("about")}
-              >
-                About
-              </button>
-              <Show when={note()}>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={p.inspector === "history"}
-                  classList={{ on: p.inspector === "history" }}
-                  onClick={() => p.onInspector?.("history")}
-                >
-                  History
-                </button>
-              </Show>
-            </div>
-            <span class="grow" />
-            <button type="button" class="icon-btn" title="Close Inspector (Ctrl .)" aria-label="Close Inspector" onClick={() => p.onInspector?.(null)}>
-              ×
-            </button>
-          </header>
-
-          <div class="inspector-body">
+      {/* The margin: what is about the note, beside the text when there is room, over the page's edge when there is
+          not. The text never moves for it. */}
+      <Show when={showInspector()}>
+        <aside class="note-about" classList={{ quiet: typingNow() && p.inspector !== "history", past: p.inspector === "history" }} aria-label="About this note">
             <Show
               when={p.inspector === "history" && note()}
               fallback={
-                <div class="inspector-about">
+                <>
                   <Show when={dayPage()}>
                     {(d) => <DayMargin day={d()} state={day} onDay={(x) => p.onDay?.(x)} onOpen={p.onOpen} onInbox={() => p.onFolder("inbox")} />}
                   </Show>
@@ -980,7 +941,7 @@ export default function NotePage(p: Props) {
                           <button
                             class="outline-row"
                             classList={{ on: i() === here() }}
-                            style={{ "padding-left": `${(h.level - minLevel()) * 12 + 10}px` }}
+                            style={{ "padding-left": `${(h.level - minLevel()) * 12}px` }}
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => jump(h.from)}
                           >
@@ -992,7 +953,7 @@ export default function NotePage(p: Props) {
                   </Show>
                   <Show when={outLinks().length}>
                     <section aria-label="Links in this note">
-                      <h4>Links in this note</h4>
+                      <h4>Links</h4>
                       <For each={outLinks()}>
                         {(l) => (
                           <button class="link-row" onClick={() => void followLink(l)}>
@@ -1054,47 +1015,46 @@ export default function NotePage(p: Props) {
                       </Show>
                     </section>
                   </Show>
-                  <Show when={!dayPage() && !heads().length && !outLinks().length && !hasLinks()}>
-                    <p class="muted small">Headings, links and backlinks appear here as you write.</p>
+                  <Show when={note()}>
+                    <section aria-label="History">
+                      <h4>History</h4>
+                      <Show when={versions()?.length} fallback={<p class="muted small">No versions yet</p>}>
+                        <button class="link-row" onClick={() => p.onInspector?.("history")}>
+                          <span class="link-title">{versions()!.length === 1 ? "1 version" : `${versions()!.length} versions`}</span>
+                          <span class="link-line">The last one from {ago(versions()![0].createdAt)}</span>
+                        </button>
+                      </Show>
+                    </section>
                   </Show>
                   <Show when={note() && !related()}>
                     <button class="link small margin-related" onClick={() => p.aiReady ? findRelated() : p.onAiSetup()}>
                       <span class="spark">✦</span> Find related notes
                     </button>
                   </Show>
-                </div>
+                </>
               }
             >
               {(n) => (
-                <Versions
-                  inline
-                  noteId={n().id}
-                  title={n().title}
-                  current={editor?.text() ?? n().body}
-                  onClose={() => p.onInspector?.(null)}
-                  onRestored={() => void load(n().id)}
-                />
+                <>
+                  <button type="button" class="about-back" onClick={() => p.onInspector?.("about")}>
+                    ‹ History
+                  </button>
+                  <Versions
+                    inline
+                    noteId={n().id}
+                    title={n().title}
+                    current={editor?.text() ?? n().body}
+                    onClose={() => p.onInspector?.(null)}
+                    onRestored={() => void load(n().id)}
+                  />
+                </>
               )}
             </Show>
-          </div>
         </aside>
       </Show>
       </div>
       <footer class="page-foot">
-        <span>{dayPage() ? "Journal" : folderName(note()?.folder ?? p.folder)}</span>
-        <Show when={!dayPage() && words()}>
-          <span>{words()} words</span>
-        </Show>
-        <KeyHints
-          hints={[
-            !!dayPage() && ["Alt ← →", "other days"],
-            dayPage() === today() && ["Ctrl Enter", "new entry"],
-            [chips("find"), "find"],
-            [chips("ai"), "AI"],
-            [chips("inspector"), "inspector"],
-            [chips("shortcuts"), "all keys"],
-          ]}
-        />
+        <span>{words()} {words() === 1 ? "word" : "words"}</span>
         <Show when={p.notice}>
           <span class="notice">{p.notice}</span>
         </Show>

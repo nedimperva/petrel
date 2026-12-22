@@ -15,8 +15,8 @@
   overflow: auto;
 }
 .state {
-  font-size: var(--t-xs);
-  color: var(--faint);
+  font-size: var(--t-sm);
+  color: var(--muted);
 }
 .state.bad {
   color: var(--bad);
@@ -34,7 +34,7 @@
 .title-input {
   width: 100%;
   max-width: var(--editor-max);
-  margin: 0 auto;
+  margin: 0;
   padding: var(--s-7) var(--s-5) 0 !important;
   border: 0 !important;
   background: transparent !important;
@@ -55,10 +55,10 @@
   display: flex;
   align-items: center;
   gap: var(--s-4);
-  height: 36px;
-  padding: 0 var(--s-4);
-  color: var(--faint);
-  font-size: var(--t-xs);
+  height: 44px;
+  padding: 0 var(--s-5);
+  color: var(--muted);
+  font-size: var(--t-sm);
   transition: opacity var(--d-slow) var(--ease);
 }
 /* Typing: the footer steps back, like Tern's writing mode. */
@@ -96,6 +96,33 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The one text column: the title, the text, the read view and the line below all start at the same place and are as
+   wide, whatever is open beside them. */
+.page .title-input,
+.page .day-head,
+.page .first-steps,
+.page .reading-inline,
+.page .writer .cm-content,
+.page > .page-foot {
+  margin-left: var(--col-left);
+  margin-right: 0;
+}
+.page > .page-foot {
+  width: 100%;
+  max-width: var(--editor-max);
+}
+.page .title-input,
+.page .day-head,
+.page .first-steps,
+.page .reading-inline,
+.page > .page-foot {
+  width: min(100% - var(--col-left), var(--editor-max));
+}
+/* A note beside takes half the window: here the text is in the middle of what is left. */
+.page.beside-open {
+  --col-left: max(0px, (100cqi - var(--editor-max)) / 2);
 }
 
 /* AI in the text: the bar, the slash menu, the suggestion in place. */

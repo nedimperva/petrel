@@ -51,9 +51,9 @@ shorten, continue or explain your text and answer questions from your notes, but
 | Where | Keys |
 |---|---|
 | Anywhere | `Ctrl K` search, commands or ask (`in:travel`, `is:pinned`, `when:today`, `when:week`, `has:link`, `has:picture`, `has:task`; a plain "today" or "pinned" is offered as a filter, Tab takes it) · `Ctrl P` find a note · `Ctrl N` new note · `Ctrl D` today's page · `Ctrl L` library · `Ctrl 0` the sidebar · `Ctrl Tab` the note before (hold `Ctrl` for the last few) · `Ctrl Shift Enter` a note beside · `Ctrl ,` settings |
-| Settings | `Ctrl ,` or the sliders in the title bar: General, Writing, Look, Capture, Keys (click a shortcut, press the new keys; on Omarchy the capture and picker show the `bind` line to copy), AI, About |
+| Settings | `Ctrl ,` or the sliders at the foot of the sidebar: General, Writing, Look, Capture, Keys (click a shortcut, press the new keys; on Omarchy the capture and picker show the `bind` line to copy), AI, About |
 | Shortcuts | `Ctrl /`, or `?` when not typing: every shortcut on this computer |
-| Sidebar | click a collection to open it · `F2` or a double-click renames it · right-click or `⋯`: colour and mark, pages or to copy, a collection inside, show in the folder, the trash · "New collection" makes one |
+| Sidebar | click a collection to open its list in the sidebar's place, `Esc` or `‹` goes back · `F2` or a double-click renames it · right-click or `⋯`: colour and mark, pages or to copy, a collection inside, show in the folder, the trash · `+` beside Collections makes one |
 | Ctrl K | the last row asks your notes · an answer: `Tab` ask again · `Ctrl Enter` save the exchange · "Open tasks in every note": `x` tick · `Enter` open · `Esc` in a panel goes back to Ctrl K |
 | Today's page | opens on a new line with the time · `Alt ←` `Alt →` other days · `Enter` on an empty line stamps the time · the week is in `Ctrl K` |
 | A note | headings, links and related notes in the right margin · `Ctrl J` or `/` on an empty line: the AI menu (`↑` `↓` choose, type to narrow or to ask; your prompts at the end) · `Ctrl Shift C` copy as Markdown · `Ctrl H` history · `Ctrl M` move it · `[[` link · `Alt Enter` follow it · `Shift Enter` open it beside · `Esc` close the note beside |

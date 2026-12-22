@@ -1,32 +1,128 @@
-/* The right margin and a note beside. The main window only. */
+/* What is about the note, a note beside, and the read view. The main window only. */
 
-/* ---- headings in the margin ------------------------------------------------------------------------------ */
+/* ---- the margin: headings, links and history of the note (Ctrl .) ------------------------------------------- */
 
-.note-outline {
+.page {
+  container-type: inline-size;
+}
+.page-split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+.page-split > .page-main {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+/* No room beside the text: it lies over the page's edge, and the text stays where it is. */
+.note-about {
   position: absolute;
-  top: var(--s-7);
-  right: var(--s-6);
-  width: 196px;
-  max-height: calc(100% - 140px);
-  overflow: auto;
+  top: var(--s-2);
+  right: var(--s-3);
+  z-index: 5;
+  width: 248px;
+  max-height: calc(100% - var(--s-4));
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  font-size: var(--t-sm);
+  gap: 28px;
+  padding: var(--s-4);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  box-shadow: var(--shadow-lg);
   transition: opacity var(--d-slow) var(--ease);
 }
-@media (hover: hover) and (pointer: fine) {
-  .note-outline.quiet:not(:hover) {
-    opacity: 0.2;
+.note-about.past {
+  width: 320px;
+  gap: var(--s-4);
+}
+/* Room for it: plain words in the margin, no panel. With the sidebar hidden the text starts further in, so that takes
+   a wider page. The history has two texts to compare and stays a panel. */
+@container (min-width: 960px) {
+  .app.railed .note-about:not(.past) {
+    top: 0;
+    left: calc(var(--col-left) + var(--editor-max) + var(--s-4));
+    right: var(--s-5);
+    width: auto;
+    max-width: 260px;
+    max-height: 100%;
+    padding: 58px 0 var(--s-5);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
   }
 }
-.outline-row {
+@container (min-width: 1180px) {
+  .note-about:not(.past) {
+    top: 0;
+    left: calc(var(--col-left) + var(--editor-max) + var(--s-4));
+    right: var(--s-5);
+    width: auto;
+    max-width: 260px;
+    max-height: 100%;
+    padding: 58px 0 var(--s-5);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .note-about.quiet:not(:hover) {
+    opacity: 0.45;
+  }
+}
+.note-about section {
+  display: flex;
+  flex-direction: column;
+}
+.note-about h4 {
+  margin: 0 0 6px;
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--muted);
+}
+.note-about section > * + h4 {
+  margin-top: 22px;
+}
+.note-about .link-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  width: auto;
   padding: 3px 8px;
-  border: 0;
-  border-left: 2px solid transparent;
+  margin: 0 -8px;
+}
+.note-about .link-title {
+  font: 400 var(--t-rd) / 1.4 var(--font-write);
+  color: var(--ink);
+}
+.note-about .link-line {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  line-height: 1.4;
+}
+.margin-related {
+  align-self: flex-start;
+}
+.about-back {
+  align-self: flex-start;
+  flex: none;
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+.outline-row {
+  padding: 3px 0;
   background: none;
   color: var(--muted);
-  font: inherit;
+  font: 400 var(--t-rd) / 1.4 var(--font-write);
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
@@ -39,14 +135,35 @@
   }
 }
 .outline-row.on {
-  border-left-color: var(--accent);
   color: var(--ink);
-  font-weight: 500;
 }
-@media (max-width: 1180px) {
-  .note-outline {
-    display: none;
-  }
+.insp-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.insp-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  font-size: var(--t-md);
+}
+.insp-ver-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 180px;
+  overflow: auto;
+}
+.insp-diff-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--line);
+}
+.insp-diff {
+  font: 400 var(--t-rd) / 1.6 var(--font-write);
 }
 
 /* ---- a note beside ------------------------------------------------------------------------------------- */
@@ -59,9 +176,6 @@
 .view.split > .page {
   min-width: 0;
   overflow: hidden;
-}
-.view.split .day-month {
-  display: none;
 }
 .beside {
   display: flex;
@@ -98,7 +212,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  --editor-max: 640px;
+  --editor-max: 688px;
   --editor-top: var(--s-2);
   cursor: text;
 }
@@ -152,333 +266,28 @@
   color: var(--accent);
 }
 
-/* ---- the right margin: what is about the note (its headings, what links here, the month on a day's page) --- */
-
-.page {
-  container-type: inline-size;
-}
-/* Narrow (or a note open beside): the margin waits at the right edge as a rail of short lines, one per heading,
-   and opens over the text while the pointer is on it. */
-.margin-dock {
-  position: absolute;
-  top: var(--s-7);
-  right: 0;
-  bottom: 48px;
-  z-index: 5;
-  width: 32px;
-}
-.margin-dock:not(:has(.note-margin > *)) {
-  display: none;
-}
-.margin-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 7px;
-  padding: 6px 10px 0 0;
-  transition: opacity var(--d-base) var(--ease);
-}
-.rail-dash {
-  display: block;
-  width: 14px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--line-strong);
-}
-.rail-dash.on {
-  background: var(--ink-2);
-}
-.margin-dock:focus-within .margin-rail {
-  opacity: 0;
-}
-@media (hover: hover) and (pointer: fine) {
-  .margin-dock:hover .margin-rail {
-    opacity: 0;
-  }
-}
-.note-margin {
-  position: absolute;
-  top: 0;
-  right: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-5);
-  width: 280px;
-  max-height: 100%;
-  box-sizing: border-box;
-  padding: var(--s-4);
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg, 10px);
-  box-shadow: var(--shadow-lg);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(6px);
-  transition:
-    opacity var(--d-base) var(--ease),
-    transform var(--d-base) var(--ease);
-}
-.margin-dock:focus-within .note-margin {
-  opacity: 1;
-  pointer-events: auto;
-  transform: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .margin-dock:hover .note-margin {
-    opacity: 1;
-    pointer-events: auto;
-    transform: none;
-  }
-}
-.note-margin:not(:has(> *)) {
-  display: none;
-}
-.note-margin .day-month {
-  max-width: 300px;
-}
-/* Beside the text only when the text keeps a good width next to it. */
-@container (min-width: 960px) {
-  .page:not(.beside-open) .page-main {
-    padding-right: var(--margin-w);
-  }
-  .page:not(.beside-open) .margin-dock {
-    display: contents;
-  }
-  .page:not(.beside-open) .margin-rail {
-    display: none;
-  }
-  .page:not(.beside-open) .note-margin {
-    position: absolute;
-    top: var(--s-7);
-    /* 8 px of room each side for the rows' hover, which reach 8 px past the text. */
-    right: calc(var(--s-5) - 8px);
-    bottom: 48px;
-    width: calc(var(--margin-w) - var(--s-5) - var(--s-3) + 16px);
-    max-height: none;
-    padding: 0 8px;
-    background: none;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    opacity: 1;
-    pointer-events: auto;
-    transform: none;
-    /* Thin, and only shown while the pointer is over the margin. */
-    scrollbar-color: transparent transparent;
-    gap: var(--s-6);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .page:not(.beside-open) .note-margin:hover {
-      scrollbar-color: var(--line-strong) transparent;
-    }
-  }
-  .page:not(.beside-open) .note-margin .day-month {
-    max-width: none;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .page:not(.beside-open) .note-margin.quiet:not(:hover) {
-      opacity: 0.25;
-    }
-  }
-}
-.page {
-  /* 320 px on a wide page; on a laptop it gives up a little to keep the text wide enough. */
-  --margin-w: clamp(240px, 27cqi, 320px);
-}
-.note-margin h4 {
-  margin: 0 0 var(--s-2);
-  font-size: var(--t-sm);
-  font-weight: 400;
-  color: var(--muted);
-}
-.note-margin section {
-  display: flex;
-  flex-direction: column;
-}
-.note-margin .outline-row {
-  padding-top: 4px;
-  padding-bottom: 4px;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.note-margin .link-row {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
-  width: calc(100% + 16px);
-  min-width: 0;
-}
-.note-margin .link-line {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--t-xs);
-  color: var(--muted);
-}
-.note-margin .day-month {
-  position: static;
-  display: flex;
-  width: auto;
-}
-.margin-related {
-  align-self: flex-start;
-}
-
-/* ---- unified collapsible right Inspector drawer + in-place Read view -------------------------------------- */
-
-.page-split {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  position: relative;
-}
-.page-split > .page-main {
-  flex: 1;
-  min-width: 0;
-  position: relative;
-}
-.margin-rail-btn {
-  position: absolute;
-  top: var(--s-6);
-  right: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  padding: 8px 6px;
-  border-radius: var(--r-md);
-  opacity: 0.65;
-  transition: opacity var(--d-fast) var(--ease);
-}
-@media (hover: hover) and (pointer: fine) {
-  .margin-rail-btn:hover {
-    opacity: 1;
-    background: var(--hover);
-  }
-}
-.inspector-drawer {
-  width: clamp(250px, 28%, 320px);
-  flex: none;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  border-left: 1px solid var(--line);
-  background: var(--sunk);
-  transition: opacity var(--d-slow) var(--ease);
-}
-@media (hover: hover) and (pointer: fine) {
-  .inspector-drawer.quiet:not(:hover) {
-    opacity: 0.45;
-  }
-}
-.inspector-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
-}
-.inspector-seg button {
-  padding: 3px 9px;
-}
-.inspector-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: var(--s-4);
-}
-.inspector-about {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-5);
-}
-.inspector-about h4 {
-  margin: 0 0 var(--s-2);
-  font-size: var(--t-sm);
-  font-weight: 500;
-  color: var(--muted);
-}
-.inspector-about section {
-  display: flex;
-  flex-direction: column;
-}
-.inspector-about .link-row {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
-}
-/* Small sans titles in the inspector: the notes on the page are the loud words, not their neighbours. */
-.inspector-about .link-title {
-  font: 600 var(--t-sm) / 1.35 var(--font-ui);
-}
-.inspector-about .day-month {
-  position: static;
-  width: auto;
-}
-.insp-history {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-}
-.insp-empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-  font-size: var(--t-md);
-}
-.insp-ver-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 180px;
-  overflow: auto;
-}
-.insp-diff-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: var(--s-2);
-  border-top: 1px solid var(--line);
-}
-.insp-diff {
-  padding: var(--s-3);
-  border-radius: var(--r-md);
-  background: var(--raised);
-  border: 1px solid var(--line);
-  font: 400 var(--t-rd) / 1.6 var(--font-write);
-  max-height: 360px;
-  overflow: auto;
-}
-
 /* In-place Read view (replaces full-screen Reading.tsx overlay) */
 .reading-inline {
-  max-width: 700px;
-  width: 100%;
-  margin: 0 auto;
-  padding: var(--s-6) var(--s-5) 72px;
+  max-width: var(--editor-max);
+  padding: var(--s-7) var(--s-5) 72px;
   font: calc(var(--editor-size) + 1px) / 1.75 var(--editor-font);
   color: var(--ink);
 }
-.reading-inline.song {
-  max-width: 980px;
+.page .reading-inline.song {
+  width: min(100% - var(--col-left), 980px);
+  max-width: none;
 }
+/* Above the title, in the space already there, so the title stays where it was while you wrote. */
 .reading-inline-head {
+  position: relative;
+  top: -30px;
+  height: 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--s-2);
-}
-.reading-inline .reading-meta {
-  margin: 0;
+  justify-content: flex-end;
+  font: 400 var(--t-sm) / 1.5 var(--font-ui);
 }
 .reading-inline .reading-title {
   margin: 0 0 var(--s-5);
-  font: 600 32px / 1.2 var(--font-write);
+  font: 600 30px / 1.25 var(--font-write);
+  letter-spacing: -0.015em;
 }

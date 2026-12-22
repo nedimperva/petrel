@@ -1,17 +1,17 @@
-// The sidebar, as in Tern: where you are, on the left. New note, today's page, the inbox and the open tasks, then
-// the collections, the ones to copy first and the pages after. A collection is managed right here: F2 or a
-// double-click renames it, right-click (or ⋯) has the rest, and the last row makes a new one. Docked beside the
-// page on a wide window; on a narrow one it slides over and closes after a pick. Ctrl 0 shows or hides it.
+// The places, in the column on the left (Rail.tsx): find, today's page, the inbox and the open tasks, the pinned
+// notes, then the collections, the ones to copy first. Words only: what a collection holds shows when it opens. A
+// collection is managed right here: F2 or a double-click renames it, right-click (or ⋯) has the rest, and + beside
+// the heading makes a new one. Docked beside the page on a wide window; on a narrow one it slides over and closes
+// after a pick. Ctrl 0 shows or hides it.
 
 import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { api, errText, type NoteFolder, type NoteSummary } from "./api";
-import { clock } from "./journal/days";
 import FacePicker from "./library/FacePicker";
-import Mark, { faces, loadFaces, saveFace } from "./library/Mark";
+import { faces, loadFaces, saveFace } from "./library/Mark";
 import { toCopy } from "./library/faces";
-import { folderName, Kbd, say } from "./ui";
+import { RailIcon } from "./Rail";
+import { folderName, say } from "./ui";
 import { keyLabel } from "./keys";
-import { syncLine, syncStatus } from "./sync";
 
 export type Place = "today" | "inbox" | "tasks" | `c:${string}` | null;
 
@@ -41,28 +41,17 @@ export default function Sidebar(p: {
   noteId: number | null;
   onNote(id: number): void;
   here: Place;
-  /** A list (a collection, the inbox, the tasks) is open beside the page: that list is where you are. */
-  listOpen?: boolean;
   docked: boolean;
-  root: string;
-  onNew(): void;
+  onFind(): void;
   onToday(): void;
   onInbox(): void;
   onTasks(): void;
   onCollection(folder: string): void;
   /** A collection was renamed or trashed: what is open may have moved. */
   onFolderChanged(from: string, to: string | null): void;
-  onSettings(): void;
-  /** Settings › Sync. */
-  onSync(): void;
   onClose(): void;
 }) {
-  // "Synced 2 min ago" stays true: the foot is redrawn every half minute.
-  const [tick, setTick] = createSignal(0);
-  const ticker = setInterval(() => setTick((n) => n + 1), 30_000);
-  onCleanup(() => clearInterval(ticker));
   const [data, { refetch }] = createResource(() => `${p.rev}:${p.pinRev}`, load);
-  const [now, setNow] = createSignal(clock());
   const [renaming, setRenaming] = createSignal<string | null>(null);
   // Making a collection: at the top (`parent: null`) or inside one.
   const [making, setMaking] = createSignal<{ parent: string | null } | null>(null);
@@ -71,20 +60,19 @@ export default function Sidebar(p: {
 
   onMount(() => {
     void loadFaces();
-    const t = setInterval(() => setNow(clock()), 30_000);
     const away = (e: MouseEvent) => menu() && !(e.target as HTMLElement).closest(".side-menu") && setMenu(null);
     document.addEventListener("mousedown", away);
-    onCleanup(() => (clearInterval(t), document.removeEventListener("mousedown", away)));
+    onCleanup(() => document.removeEventListener("mousedown", away));
   });
 
   const tops = () => (data()?.folders ?? []).filter((f) => f.depth === 0);
   const kids = (top: string) => (top ? (data()?.folders ?? []).filter((f) => f.depth === 1 && f.path.startsWith(`${top}/`)) : []);
   const count = (path: string) =>
     (data()?.folders ?? []).filter((f) => f.path === path || (path !== "" && f.path.startsWith(`${path}/`))).reduce((a, f) => a + f.count, 0);
-  const copyTops = () => tops().filter((f) => toCopy(f.path, faces()));
-  const pageTops = () => tops().filter((f) => !toCopy(f.path, faces()));
-  // One lit row: the list you are in; with no list open, a pinned note you opened from here, else its collection.
-  const pinHere = () => !p.listOpen && !!data()?.pins.some((n) => n.id === p.noteId);
+  // One list: the collections to copy first, then the pages.
+  const shown = () => [...tops().filter((f) => toCopy(f.path, faces())), ...tops().filter((f) => !toCopy(f.path, faces()))];
+  // One lit row: a pinned note that is open, else the place it is in.
+  const pinHere = () => !!data()?.pins.some((n) => n.id === p.noteId);
   const lit = (place: Place) => p.here === place && !pinHere();
   const open = (folder: string) => p.here === `c:${folder}` || (p.here?.startsWith(`c:${folder}/`) ?? false);
 
@@ -159,7 +147,6 @@ export default function Sidebar(p: {
         when={renaming() !== f.path}
         fallback={
           <div class="side-row editing" classList={{ child }}>
-            <Mark folder={f.path} size={12} />
             {nameInput(folderName(f.path), (v) => void rename(f.path, v), () => setRenaming(null), `Rename ${folderName(f.path)}`)}
           </div>
         }
@@ -168,7 +155,7 @@ export default function Sidebar(p: {
           type="button"
           class="side-row"
           classList={{ on: lit(`c:${f.path}`), child }}
-          onClick={pick(() => p.onCollection(f.path))}
+          onClick={() => p.onCollection(f.path)}
           onDblClick={() => setRenaming(f.path)}
           onKeyDown={(e) => e.key === "F2" && (e.preventDefault(), setRenaming(f.path))}
           onContextMenu={(e) => {
@@ -177,9 +164,6 @@ export default function Sidebar(p: {
           }}
           title="F2 renames · right-click for more"
         >
-          <Show when={!child} fallback={<span class="side-slot" />}>
-            <Mark folder={f.path} size={12} />
-          </Show>
           <span class="side-name">{folderName(f.path)}</span>
           <span class="side-count">{count(f.path) || ""}</span>
           <span
@@ -207,101 +191,49 @@ export default function Sidebar(p: {
   );
 
   return (
-    <nav class="sidebar" classList={{ docked: p.docked }} aria-label="Sidebar">
-      <button type="button" class="side-new" onClick={pick(p.onNew)}>
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-        New note
-        <Kbd keys={keyLabel("new")} />
+    <>
+      <button type="button" class="rail-find" onClick={pick(p.onFind)}>
+        <span>Find or ask</span>
+        <span class="rail-key">{keyLabel("find")}</span>
       </button>
 
-      <div class="side-group">
+      <div class="side-scroll">
         <button type="button" class="side-row" classList={{ on: lit("today") }} onClick={pick(p.onToday)}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-            <rect x="4" y="5" width="16" height="15" rx="2" />
-            <path d="M8 3v4M16 3v4M4 10h16" />
-          </svg>
           <span class="side-name">Today</span>
-          <span class="side-count">{now()}</span>
         </button>
-        <button type="button" class="side-row" classList={{ on: lit("inbox") }} onClick={pick(p.onInbox)}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z" />
-          </svg>
+        <button type="button" class="side-row" classList={{ on: lit("inbox") }} onClick={p.onInbox}>
           <span class="side-name">Inbox</span>
-          <span class="side-count" classList={{ keep: !!data()?.inbox }}>{data()?.inbox || ""}</span>
+          <span class="side-count keep">{data()?.inbox || ""}</span>
         </button>
-        <button type="button" class="side-row" classList={{ on: lit("tasks") }} onClick={pick(p.onTasks)}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="4" y="4" width="16" height="16" rx="3" />
-            <path d="M8 12l3 3 5-6" />
-          </svg>
+        <button type="button" class="side-row" classList={{ on: lit("tasks") }} onClick={p.onTasks}>
           <span class="side-name">Open tasks</span>
-          <span class="side-count">{data()?.tasks || ""}</span>
+          <span class="side-count keep">{data()?.tasks || ""}</span>
         </button>
+
         <Show when={data()?.pins.length}>
-          <div class="side-pins" aria-label="Pinned">
+          <div class="side-pins" role="group" aria-label="Pinned">
             <For each={data()?.pins}>
               {(n) => (
-                <button type="button" class="side-row side-pin" classList={{ on: p.noteId === n.id && pinHere(), open: p.noteId === n.id && !pinHere() }} onClick={pick(() => p.onNote(n.id))} title={`${n.title}, pinned. Unpin with p in the library or from Ctrl K.`}>
-                  <span class="side-slot pin-mark" aria-hidden="true" />
+                <button type="button" class="side-row side-pin" classList={{ on: p.noteId === n.id }} onClick={pick(() => p.onNote(n.id))} title={`${n.title}, pinned. Unpin with p in its collection or from ${keyLabel("find")}.`}>
                   <span class="side-name">{n.title || "Untitled"}</span>
                 </button>
               )}
             </For>
           </div>
         </Show>
-      </div>
 
-      <div class="side-scroll">
-        <Show when={copyTops().length}>
-          <div class="side-head">To copy</div>
-          <For each={copyTops()}>{(f) => row(f)}</For>
-        </Show>
-        <Show when={pageTops().length}>
-          <div class="side-head">Pages</div>
-          <For each={pageTops()}>{(f) => row(f)}</For>
-        </Show>
-        <Show
-          when={making() && making()!.parent === null}
-          fallback={
-            <button type="button" class="side-row side-add" onClick={() => setMaking({ parent: null })}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-              <span class="side-name">New collection</span>
-            </button>
-          }
-        >
+        <div class="side-head">
+          <span>Collections</span>
+          <button type="button" class="icon-btn" title="New collection" aria-label="New collection" onClick={() => setMaking({ parent: null })}>
+            {RailIcon.plus()}
+          </button>
+        </div>
+        <Show when={making() && making()!.parent === null}>
           <div class="side-row editing">{nameInput("", (v) => void make("", v), () => setMaking(null), "New collection")}</div>
           <p class="side-hint">A collection is a folder. Enter makes it; pages or things to copy is in its ⋯ menu.</p>
         </Show>
+        <For each={shown()}>{(f) => row(f)}</For>
       </div>
-
-      <footer class="side-foot">
-        <Show
-          when={(tick(), syncLine(syncStatus()))}
-          fallback={
-            <span class="side-root" title={p.root}>
-              {/google drive|googledrive|my drive/i.test(p.root) ? "Google Drive" : p.root.split(/[\\/]/).filter(Boolean).pop() ?? ""}
-            </span>
-          }
-        >
-          {(line) => (
-            <button type="button" class={`side-sync ${line().tone}`} title={syncStatus()?.message ?? `${p.root}, synced with Google Drive`} onClick={p.onSync}>
-              <span class="sync-dot" aria-hidden="true" />
-              {line().text}
-            </button>
-          )}
-        </Show>
-        <button type="button" class="icon-btn" title="Settings (Ctrl ,)" aria-label="Settings" onClick={p.onSettings}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-          </svg>
-        </button>
-      </footer>
 
       <Show when={menu()}>
         {(m) => (
@@ -342,6 +274,6 @@ export default function Sidebar(p: {
         )}
       </Show>
       <Show when={facing()}>{(top) => <FacePicker top={top()} onClose={() => setFacing(null)} />}</Show>
-    </nav>
+    </>
   );
 }

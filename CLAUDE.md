@@ -5,7 +5,14 @@ Markdown files in one folder; a Rust engine (`crates/petrel-core`) indexes them 
 (`src-tauri`) adds windows, tray, hotkeys and AI, and a SolidJS UI (`src`) draws it. The README covers setup and
 keys; `docs/design/petrel.md` is the design; this file covers state and decisions that aren't visible from the code.
 
-## Where things stand (2026-11-28)
+## Where things stand (2026-12-22)
+
+- **Calmer screens, rows 1 and 2 (owner said yes 2026-12-22, canvas https://claude.ai/artifact/QfMMkq7SP5SRFUZtESZ3Sd),
+  branch `calmer-screens`:** one column on the left (`src/Rail.tsx`; an open list takes the places' room, `Esc` or `‹`
+  back) and a text column that never moves (`--col-left` in `base.css`). The inspector drawer is the margin,
+  `.note-about`. Summary in `docs/design/petrel.md` › Calmer screens. Rows 3–9 of the canvas are not approved. A
+  `<Show>` whose child reads the value while closing must be `keyed` (Move stayed open without it). Tried in a browser
+  against the fake store; not on Windows.
 
 - **One workspace and one Quick Bar (owner's own commit 313f004, 2026-11-28) plus polish (board
   https://claude.ai/artifact/T4XL2QdHgvQyuYqTvTQJFL), same branch:** the capture window and the picker are one

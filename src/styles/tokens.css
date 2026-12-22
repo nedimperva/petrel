@@ -62,8 +62,10 @@
   --editor-font: var(--font-write);
   --editor-size: 18px;
   --editor-leading: 1.7;
-  --editor-max: 680px;
-  --titlebar-h: 40px;
+  /* 640 px of text and 24 px of room each side. */
+  --editor-max: 688px;
+  --titlebar-h: 44px;
+  --rail: 232px;
   /* A grain you only see up close, so the page reads as paper rather than a screen. */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .26 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }

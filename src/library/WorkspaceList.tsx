@@ -1,18 +1,19 @@
-// Unified Workspace List: one calm slim list column for Inbox, To-copy collections, and Pages collections.
-// Replaces Shelves, Collection cards, Reader, and Review:
-// - Clicking a Page opens it LIVE and EDITABLE right beside this list.
-// - Clicking a To-copy card shows it with inline-editable `{{blanks}}` right beside this list.
-// - Clicking an Inbox capture shows it with its 1-Click Filing Bar right beside this list.
+// The open list, in the column on the left where the places were: the inbox, a collection of pages, or one of things to
+// copy. The page beside it stays where it was:
+// - A page opens LIVE and EDITABLE beside this list.
+// - A thing to copy opens with inline-editable `{{blanks}}`.
+// - A capture opens with its filing tray.
 
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import type { Conflict, NoteSummary } from "../api";
 import { listName } from "../journal/days";
-import { ago, folderName, Kbd, typing, undoLast } from "../ui";
+import { RailBack } from "../Rail";
+import { agoShort, folderName, typing, undoLast } from "../ui";
 import { keyLabel } from "../keys";
 import type { LibraryData } from "./data";
 import { toCopy } from "./faces";
-import Mark, { faces, hueClass } from "./Mark";
-import { blankNames, plain, subOf } from "./preview";
+import { faces, hueClass } from "./Mark";
+import { plain, subOf } from "./preview";
 import { pruneSelection, rangeSelection, toggleSelection } from "./selection";
 import { loadTaskCounts, tasksOf } from "./taskCounts";
 
@@ -28,6 +29,10 @@ export default function WorkspaceList(p: {
   snoozed?: Set<string>;
   onSelect(n: NoteSummary): void;
   onNew(folder: string): void;
+  /** The folder + makes a note in: the collection, or the one inside it that the list is narrowed to. */
+  onFolder(folder: string): void;
+  /** ‹: back to the places. */
+  onBack(): void;
   onMoveMany(ns: NoteSummary[]): void;
   onPinMany(ns: NoteSummary[]): void;
   onCopyMany(ns: NoteSummary[]): void;
@@ -64,6 +69,14 @@ export default function WorkspaceList(p: {
       },
     ),
   );
+
+  const newIn = () => (sub() ? `${folder()}/${sub()}` : folder());
+  createEffect(() => p.onFolder(newIn()));
+
+  // One word that says the order, and changes it.
+  const orders = (): Order[] => (isCopy() ? ["default", "az"] : ["default", "az", "tasks"]);
+  const orderName = (o: Order) => (o === "az" ? "A–Z" : o === "tasks" ? "Open tasks" : isCopy() ? "Most used" : "Newest");
+  const nextOrder = () => orders()[(orders().indexOf(order()) + 1) % orders().length];
 
   const raw = createMemo(() => {
     const all = p.data?.notes ?? [];
@@ -112,7 +125,6 @@ export default function WorkspaceList(p: {
   const selectedItems = createMemo(() => items().filter((n) => selected().has(n.id)));
   const inSelect = () => selected().size > 0;
   const conflicts = () => (isInbox() && !q() ? (p.data?.conflicts ?? []) : []);
-  const blanksOf = (n: NoteSummary) => p.data?.blanks[n.id] ?? blankNames(p.data?.firstVersion[n.id] ?? n.preview);
 
   const toggleItem = (id: number, shift = false) => {
     const ids = items().map((n) => n.id);
@@ -212,7 +224,7 @@ export default function WorkspaceList(p: {
         else return;
         break;
       case "n":
-        if (!isInbox()) p.onNew(sub() ? `${folder()}/${sub()}` : folder());
+        if (!isInbox()) p.onNew(newIn());
         else return;
         break;
       case "/":
@@ -238,64 +250,26 @@ export default function WorkspaceList(p: {
 
   return (
     <section class={`ws-list ${hueClass(folder() || "inbox")}`} aria-label={title()}>
+      <label class="rail-find">
+        <input ref={filterInput} placeholder={`Find in ${title()}`} aria-label={`Find in ${title()}`} value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
+        <span class="rail-key">/</span>
+      </label>
+
       <div class="ws-list-head">
-        <Show
-          when={!isInbox() && folder()}
-          fallback={<Mark folder="inbox" class="tile" />}
-        >
-          <button type="button" class="mark-btn" title="Colour and kind (t)" aria-label={`Look and kind for ${title()}`} onClick={() => p.onFace(folder().split("/")[0])}>
-            <Mark folder={folder()} class="tile" />
-          </button>
-        </Show>
-        <h2>{title()}</h2>
-        <span class="muted small">{items().length}</span>
-        <span class="grow" />
+        <RailBack name={title()} onBack={p.onBack} />
         <Show when={!isInbox()}>
-          <button
-            type="button"
-            class="icon-btn"
-            title={`New in ${title()} (n)`}
-            aria-label={`New in ${title()}`}
-            onClick={() => p.onNew(sub() ? `${folder()}/${sub()}` : folder())}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+          <button type="button" class="rail-sort" title={`Shown: ${orderName(order())}. Click for ${orderName(nextOrder())}.`} onClick={() => setOrder(nextOrder())}>
+            {orderName(order())}
           </button>
         </Show>
       </div>
 
-      <label class="lib-filter ws-filter">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
-        <input ref={filterInput} placeholder={`Filter ${title()}`} aria-label={`Filter ${title()}`} value={q()} onInput={(e) => setQ(e.currentTarget.value)} />
-        <kbd>/</kbd>
-      </label>
-
-      <Show when={!isInbox()}>
-        <div class="ws-list-chips" role="group" aria-label="Sort">
-          <button type="button" class="chip small" classList={{ on: order() === "default" }} onClick={() => setOrder("default")}>
-            {isCopy() ? "Most used" : "Newest"}
-          </button>
-          <button type="button" class="chip small" classList={{ on: order() === "az" }} onClick={() => setOrder("az")}>
-            A–Z
-          </button>
-          <Show when={!isCopy()}>
-            <button type="button" class="chip small" classList={{ on: order() === "tasks" }} onClick={() => setOrder("tasks")}>
-              Open tasks
-            </button>
-          </Show>
-        </div>
-      </Show>
-
       <Show when={subfolders().length}>
-        <div class="ws-list-chips" role="group" aria-label="Subfolders">
-          <button type="button" class="chip small" classList={{ on: !sub() }} onClick={() => setSub("")}>All</button>
+        <div class="ws-subs" role="group" aria-label="Collections inside">
+          <button type="button" classList={{ on: !sub() }} aria-pressed={!sub()} onClick={() => setSub("")}>All</button>
           <For each={subfolders()}>
             {(s) => (
-              <button type="button" class="chip small" classList={{ on: sub() === s }} onClick={() => setSub(s)}>
+              <button type="button" classList={{ on: sub() === s }} aria-pressed={sub() === s} onClick={() => setSub(s)}>
                 {folderName(s)}
               </button>
             )}
@@ -304,25 +278,15 @@ export default function WorkspaceList(p: {
       </Show>
 
       <div class="ws-list-rows" classList={{ selecting: inSelect() }} ref={rowsEl}>
-        <For each={conflicts()}>
-          {(c) => (
-            <button type="button" class="ws-row conflict" onClick={() => p.onSettle(c)}>
-              <div class="ws-row-top">
-                <span class="ws-row-title">{c.title}</span>
-                <span class="ws-row-meta bad">to settle</span>
-              </div>
-              <span class="ws-row-sub">Changed in two places. Pick which to keep.</span>
-            </button>
-          )}
-        </For>
-
         <For each={items()}>
           {(n) => {
             const isSel = () => selected().has(n.id);
             const subName = () => (!isInbox() && folder() ? subOf(n.folder, folder()) : "");
-            const bs = () => (isCopy() ? blanksOf(n).length : 0);
             const vCount = () => p.data?.versions[n.id] ?? 0;
-            const k = () => uses(n);
+            const under = () =>
+              [n.pinned ? "pinned" : "", subName() && !sub() ? folderName(subName()) : "", isCopy() ? (vCount() > 1 ? `${vCount()} versions` : "") : firstLine(n)]
+                .filter(Boolean)
+                .join(" · ");
             return (
               <div
                 class="ws-row"
@@ -333,6 +297,17 @@ export default function WorkspaceList(p: {
                   else p.onSelect(n);
                 }}
               >
+                <div class="ws-row-top">
+                  {/* A capture is its words: up to two lines of them, ending where a line ends. */}
+                  <span class="ws-row-title" classList={{ capture: isInbox() }}>{isInbox() ? n.preview.replace(/\s+/g, " ").trim() || n.title : listName(n)}</span>
+                  <span class="ws-row-meta" title={isCopy() && uses(n) ? `Copied ${uses(n)} times` : undefined}>
+                    {isCopy() ? (uses(n) ? `${uses(n)}×` : "") : agoShort(n.modifiedAt)}
+                  </span>
+                </div>
+                <Show when={!isInbox() && under()}>
+                  <span class="ws-row-sub">{under()}</span>
+                </Show>
+                {/* Over the time, on the row you point at, so a list you only read has no empty slot for it. */}
                 <button
                   type="button"
                   class="sel-check"
@@ -342,41 +317,21 @@ export default function WorkspaceList(p: {
                 >
                   {isSel() ? "✓" : ""}
                 </button>
-                <div class="ws-row-body">
-                  <Show
-                    when={!isInbox()}
-                    fallback={
-                      <>
-                        <div class="ws-row-top">
-                          {/* A capture is its words: up to two lines of them, ending where a line ends. */}
-                          <span class="ws-row-title capture">{n.preview.replace(/\s+/g, " ").trim() || n.title}</span>
-                          <span class="ws-row-meta">{ago(n.modifiedAt)}</span>
-                        </div>
-                      </>
-                    }
-                  >
-                    <div class="ws-row-top">
-                      <span class="ws-row-title">{listName(n)}</span>
-                      <span class="ws-row-meta">{isCopy() ? (k() ? `copied ${k()}×` : "") : ago(n.modifiedAt)}</span>
-                    </div>
-                    <div class="ws-row-sub">
-                      <Show when={subName()}>
-                        <span class="card-sub-tag">{folderName(subName())}</span>{" "}
-                      </Show>
-                      <Show when={n.pinned}>
-                        <span class="muted">pinned · </span>
-                      </Show>
-                      <Show when={isCopy()} fallback={firstLine(n)}>
-                        {[vCount() > 1 ? `${vCount()} versions` : "", bs() ? `${bs()} ${bs() === 1 ? "blank" : "blanks"}` : ""].filter(Boolean).join(" · ") ||
-                          firstLine(n) ||
-                          ago(n.modifiedAt)}
-                      </Show>
-                    </div>
-                  </Show>
-                </div>
               </div>
             );
           }}
+        </For>
+
+        <For each={conflicts()}>
+          {(c) => (
+            <button type="button" class="ws-row" onClick={() => p.onSettle(c)}>
+              <span class="ws-row-top">
+                <span class="ws-row-title">{c.title}</span>
+                <span class="ws-row-meta to-settle">to settle</span>
+              </span>
+              <span class="ws-row-sub">Changed in two places</span>
+            </button>
+          )}
         </For>
 
         <Show when={p.data && !items().length && !conflicts().length}>
@@ -388,25 +343,19 @@ export default function WorkspaceList(p: {
                 : `Nothing in ${title()} yet.`}
           </p>
         </Show>
-
-        <Show when={!isInbox()}>
-          <button type="button" class="lib-new" onClick={() => p.onNew(sub() ? `${folder()}/${sub()}` : folder())}>
-            New in {title()} <Kbd keys={keyLabel("new")} />
-          </button>
-        </Show>
       </div>
 
       <Show when={inSelect()}>
         <footer class="ws-batch-bar" role="region" aria-label="Selection actions">
-          <span class="sel-count"><b>{selected().size}</b></span>
-          <button type="button" class="btn small" onClick={() => runBatch("move")}>Move</button>
+          <b>{selected().size}</b>
+          <button type="button" onClick={() => runBatch("move")}>Move</button>
           <Show when={!isInbox()}>
-            <button type="button" class="btn small" onClick={() => runBatch("pin")}>Pin</button>
+            <button type="button" onClick={() => runBatch("pin")}>Pin</button>
           </Show>
-          <button type="button" class="btn small" onClick={() => runBatch("copy")}>Copy</button>
-          <button type="button" class="btn small danger" onClick={() => runBatch("delete")}>Delete</button>
+          <button type="button" onClick={() => runBatch("copy")}>Copy</button>
+          <button type="button" class="bad" onClick={() => runBatch("delete")}>Delete</button>
           <span class="grow" />
-          <button type="button" class="btn small" onClick={clearSelect}>Esc</button>
+          <button type="button" onClick={clearSelect}>Esc</button>
         </footer>
       </Show>
     </section>

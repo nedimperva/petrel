@@ -82,6 +82,15 @@ export function ago(ms: number): string {
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: sameYear ? undefined : "numeric" });
 }
 
+/** The same in a narrow list, where the column itself says it is a time: `3 h`, `Sun`. */
+export function agoShort(ms: number): string {
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 60) return "now";
+  if (s < 86400) return ago(ms).replace(/ ago$/, "");
+  if (s < 7 * 86400) return new Date(ms).toLocaleDateString(undefined, { weekday: "short" });
+  return ago(ms);
+}
+
 /** A collection's display name: the folder's last part, `Notes` for the top of the folder. */
 export function folderName(folder: string): string {
   if (!folder) return "Notes";

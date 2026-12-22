@@ -1,4 +1,4 @@
-// Open tasks: every unticked `- [ ]` in every note, rendered right inside the workspace list pane beside the
+// Open tasks: every unticked `- [ ]` in every note, in the column on the left beside the
 // selected task's live note (no modal trap!). Tasks with a day (`@fri`, `@nov20`) come first under Overdue, Today,
 // This week and Later; the rest are grouped by note. x ticks one in its file with undo; clicking or Enter selects
 // its note right beside the list so you never lose your place.
@@ -6,6 +6,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { api, errText, type OpenTask } from "../api";
 import { dayTitle, dueGroup, dueOf, JOURNAL, listName, today, type DueGroup } from "../journal/days";
+import { RailBack } from "../Rail";
 import { folderName, say, typing } from "../ui";
 
 const GROUPS: Record<DueGroup, string> = { overdue: "Overdue", today: "Today", week: "This week", later: "Later" };
@@ -19,7 +20,8 @@ export default function Tasks(p: {
   /** `text`: the task, so the page can show its line. */
   onSelect(noteId: number, text?: string): void;
   onTicked(noteId: number): void;
-  onClose?: () => void;
+  /** ‹: back to the places. */
+  onBack(): void;
 }) {
   let input!: HTMLInputElement;
   const [tasks, setTasks] = createSignal<OpenTask[] | null>(null);
@@ -124,18 +126,13 @@ export default function Tasks(p: {
 
   return (
     <section class="ws-list tasks-pane" aria-label="Open tasks">
-      <div class="ws-list-head">
-        <h2>Open tasks</h2>
-        <span class="muted small">{tasks() ? shown().length : ""}</span>
-      </div>
-      <label class="lib-filter ws-filter">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
-        <input ref={input} placeholder="Filter tasks…" aria-label="Filter open tasks" value={q()} onInput={(e) => (setQ(e.currentTarget.value), setI(0))} />
-        <kbd>/</kbd>
+      <label class="rail-find">
+        <input ref={input} placeholder="Find in open tasks" aria-label="Find in open tasks" value={q()} onInput={(e) => (setQ(e.currentTarget.value), setI(0))} />
+        <span class="rail-key">/</span>
       </label>
+      <div class="ws-list-head">
+        <RailBack name="Open tasks" onBack={p.onBack} />
+      </div>
       <div class="ws-list-rows">
         <For each={groups()}>
           {(g) => (

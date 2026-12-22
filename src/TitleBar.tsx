@@ -1,10 +1,10 @@
-// Petrel's unified quiet top bar: one chrome strip with zero duplicate New/Settings buttons.
-// Left: sidebar toggle + interactive breadcrumb (clicking the folder pill opens inline Move).
-// Right: search trigger (Ctrl K), in-place Read toggle (Ctrl E), Inspector toggle (Ctrl .), and Windows frame buttons.
+// The line above the page. It says one thing: the place the open note is in, over the text's own left edge (a click
+// moves the note). The title is on the page, so it is not repeated here. On the right: a note beside, what is about
+// the note, and the window buttons on Windows. The sidebar's two buttons come here while it is hidden.
 
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { inTauri } from "./api";
-import { folderName, Kbd } from "./ui";
+import { RailIcon } from "./Rail";
 import { keyLabel } from "./keys";
 
 export const ownFrame = inTauri && !navigator.userAgent.includes("Linux");
@@ -15,48 +15,35 @@ async function win() {
 }
 
 const Icon = {
-  sidebar: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M9 4v16" />
+  beside: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M12 5v14" />
     </svg>
   ),
-  search: (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-    </svg>
-  ),
-  read: (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v18H4.5A2.5 2.5 0 0 1 2 18.5v-13zM22 5.5A2.5 2.5 0 0 0 19.5 3H12v18h7.5a2.5 2.5 0 0 0 2.5-2.5v-13z" />
-    </svg>
-  ),
-  inspector: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M15 4v16" />
+  about: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M15 5v14" />
     </svg>
   ),
 };
 
 export default function TitleBar(p: {
-  title: string;
-  /** Current note's folder, when editing a saved note (clickable for inline Move). */
-  folder?: string | null;
-  /** A list that is not a folder, such as Open tasks: shown in the folder's place, since that is where you are. */
-  place?: string | null;
-  canMove?: boolean;
+  /** Where the open note is: a collection, the inbox, the journal, or Settings. */
+  place: string;
+  /** Moves the open note, from under its place. Left out when there is nothing to move. */
   onMove?(anchor: { x: number; y: number }): void;
+  /** The sidebar is beside the page and has its own buttons for hiding it and a new note. */
   sidebar: boolean;
   onSidebar(): void;
-  onSearch(): void;
-  /** Note-level inline toggles (Read mode & right Inspector). */
-  onNote?: boolean;
-  readMode?: boolean;
-  onToggleRead?(): void;
-  inspectorOpen?: boolean;
-  onToggleInspector?(): void;
+  onNew(): void;
+  /** A saved note is open: it can have a note beside it and things about it. */
+  onNote: boolean;
+  besideOpen: boolean;
+  onBeside(): void;
+  aboutOpen: boolean;
+  onAbout(): void;
 }) {
   const [max, setMax] = createSignal(false);
   onMount(async () => {
@@ -72,77 +59,58 @@ export default function TitleBar(p: {
 
   return (
     <header class="titlebar" data-tauri-drag-region="deep">
-      <div class="titlebar-left">
-        <button
-          type="button"
-          class="icon-btn"
-          classList={{ on: p.sidebar }}
-          onClick={p.onSidebar}
-          title={p.sidebar ? `Hide sidebar (${keyLabel("sidebar")})` : `Show sidebar (${keyLabel("sidebar")})`}
-          aria-label={p.sidebar ? "Hide sidebar" : "Show sidebar"}
-          aria-pressed={p.sidebar}
-        >
-          {Icon.sidebar}
-        </button>
-        <div class="titlebar-crumb" data-tauri-drag-region>
-          <Show when={p.place}>
-            <span class="crumb-folder">{p.place}</span>
-            <span class="crumb-sep" aria-hidden="true">/</span>
-          </Show>
-          <Show when={!p.place && p.folder != null}>
-            <Show
-              when={p.canMove && p.onMove}
-              fallback={<span class="crumb-folder">{folderName(p.folder!)}</span>}
-            >
-              <button
-                type="button"
-                class="crumb-folder clickable"
-                title={`Move note (${keyLabel("move")})`}
-                onClick={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  p.onMove?.({ x: r.left, y: r.bottom + 6 });
-                }}
-              >
-                {folderName(p.folder!)} <span aria-hidden="true">▾</span>
-              </button>
-            </Show>
-            <span class="crumb-sep" aria-hidden="true">/</span>
-          </Show>
-          <span class="titlebar-title" data-tauri-drag-region>
-            {p.title}
-          </span>
+      <Show when={!p.sidebar}>
+        <div class="titlebar-rail">
+          <button type="button" class="icon-btn" title={`Show the sidebar (${keyLabel("sidebar")})`} aria-label="Show the sidebar" onClick={p.onSidebar}>
+            {RailIcon.sidebar()}
+          </button>
+          <button type="button" class="icon-btn" title={`New note (${keyLabel("new")})`} aria-label="New note" onClick={p.onNew}>
+            {RailIcon.plus()}
+          </button>
         </div>
+      </Show>
+      <div class="titlebar-place" data-tauri-drag-region>
+        <Show when={p.onMove} fallback={<span>{p.place}</span>}>
+          <button
+            type="button"
+            title={`Move the note (${keyLabel("move")})`}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              p.onMove?.({ x: r.left, y: r.bottom + 6 });
+            }}
+          >
+            {p.place}
+          </button>
+        </Show>
       </div>
 
       <div class="titlebar-right">
-        <button type="button" class="titlebar-search" onClick={p.onSearch} title={`Find, command, or ask (${keyLabel("find")})`}>
-          {Icon.search}
-          <span class="titlebar-search-label">Find or ask</span>
-          <Kbd keys={keyLabel("find")} />
-        </button>
         <Show when={p.onNote}>
           <button
             type="button"
             class="icon-btn"
-            classList={{ on: !!p.readMode }}
-            onClick={p.onToggleRead}
-            title={p.readMode ? `Back to editing (${keyLabel("read")})` : `Read view (${keyLabel("read")})`}
-            aria-label={p.readMode ? "Back to editing" : "Read view"}
-            aria-pressed={!!p.readMode}
+            classList={{ on: p.besideOpen }}
+            onClick={p.onBeside}
+            title={p.besideOpen ? `Close the note beside (${keyLabel("beside")})` : `A note beside this one (${keyLabel("beside")})`}
+            aria-label="A note beside"
+            aria-pressed={p.besideOpen}
           >
-            {Icon.read}
+            {Icon.beside}
           </button>
-          <button
-            type="button"
-            class="icon-btn"
-            classList={{ on: !!p.inspectorOpen }}
-            onClick={p.onToggleInspector}
-            title={`Inspector: Outline, Links & History (${keyLabel("inspector")})`}
-            aria-label="Toggle Inspector"
-            aria-pressed={!!p.inspectorOpen}
-          >
-            {Icon.inspector}
-          </button>
+          {/* The space it opens in is taken by a note beside. */}
+          <Show when={!p.besideOpen}>
+            <button
+              type="button"
+              class="icon-btn"
+              classList={{ on: p.aboutOpen }}
+              onClick={p.onAbout}
+              title={`About this note: headings, links and history (${keyLabel("inspector")})`}
+              aria-label="About this note"
+              aria-pressed={p.aboutOpen}
+            >
+              {Icon.about}
+            </button>
+          </Show>
         </Show>
         <Show when={ownFrame}>
           <div class="window-buttons">
