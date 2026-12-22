@@ -29,16 +29,29 @@ jobs:
           want="${GITHUB_REF_NAME#v}"
           have=$(node -p "require('./src-tauri/tauri.conf.json').version")
           if [ "$want" != "$have" ]; then echo "tag $GITHUB_REF_NAME but tauri.conf.json says $have"; exit 1; fi
+      # A tag without its section in CHANGELOG.md fails here, before anything is built, and the section becomes
+      # the top of the release notes.
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '/^## / { on = ($2 == v); next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no section for $version (## $version)"
+            exit 1
+          fi
       - id: make
         uses: actions/github-script@v7
         with:
           script: |
+            const notes = require('fs').readFileSync(`${process.env.RUNNER_TEMP}/notes.md`, 'utf8').trim();
             const { data } = await github.rest.repos.createRelease({
               owner: context.repo.owner,
               repo: context.repo.repo,
               tag_name: context.ref.replace('refs/tags/', ''),
               name: `Petrel ${context.ref.replace('refs/tags/', '')}`,
               body: [
+                notes,
+                '',
                 'Windows: the `-setup.exe`. Linux: the `.AppImage` (updates itself) or the `.deb`.',
                 '',
                 'Petrel looks for a new version at start and every six hours and asks before it installs one.',

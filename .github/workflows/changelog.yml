@@ -1,0 +1,49 @@
+name: Changelog
+
+# Every pull request that changes the app also adds a line to its changelog.
+# The check passes when the PR touches a file with "changelog" in its name, or
+# changes only docs, tests, CI and lock files, or says "Changelog: none" on a
+# line of its own in the description (for changes nobody using the app can
+# see). Dependabot's version bumps are skipped.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Look for a changelog line
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if printf '%s\n' "$BODY" | grep -qiE '^[[:space:]]*changelog:[[:space:]]*none'; then
+            echo "The description says \"Changelog: none\", so no line is needed."
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE...$HEAD")
+          if printf '%s\n' "$files" | grep -qiE '(^|/)[^/]*changelog[^/]*$'; then
+            echo "The changelog is updated."
+            exit 0
+          fi
+          app=$(printf '%s\n' "$files" | grep -vE '(^|/)(docs|tests?|e2e|__tests__|\.github|\.claude)/|\.(md|test\.[a-z]+|spec\.[a-z]+)$|(^|/)(package-lock\.json|Cargo\.lock|\.gitignore)$' || true)
+          if [ -z "$app" ]; then
+            echo "Only docs, tests, CI or lock files changed, so no line is needed."
+            exit 0
+          fi
+          echo "::error::This pull request changes the app but not its changelog. Add a line under Unreleased (or the new version), or write \"Changelog: none\" on its own line in the description if nobody using the app will notice."
+          echo "App files changed:"
+          printf '  %s\n' $app
+          exit 1
