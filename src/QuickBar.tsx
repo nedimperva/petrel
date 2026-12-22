@@ -1,11 +1,13 @@
 // The Quick Bar (`petrel --capture` or `petrel --picker`): one frameless window with two tabs.
 //
 // - Copy: only the things to copy (prompts, snippets, any collection marked to copy), grouped under their
-//   collection. A click picks a row; Enter, a double click or Copy copies. `{{blanks}}` are filled in place on
-//   the right, Ctrl Enter pastes into the app in front, Alt ←/→ switches versions, Ctrl J runs a prompt on the
-//   selection, Ctrl O opens the card in Petrel. Pages are not here: they are notes, found with Ctrl K.
-// - Capture: write at once, with the selection as a quote card, `@` routing, the places in the foot, and five
+//   collection. A click picks a row; Enter, a double click or the button pastes it into the app you came from, and
+//   Ctrl Enter only copies (Enter too, when that app is not known). `{{blanks}}` are filled in place on the right,
+//   Alt ←/→ switches versions, Ctrl J runs a prompt on the selection, Ctrl O opens the card in Petrel. Pages are not
+//   here: they are notes, found with Ctrl K.
+// - Capture: write at once, with the selection as a quote above, `@` routing, the place in the bar, and five
 //   scratch pages on Ctrl 1–5.
+// - Tabs, the search and the place share one bar.
 // - Ctrl Tab, or a click on the tab, switches in place; what was typed in Capture stays.
 
 import { autocompletion, startCompletion, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
@@ -33,19 +35,18 @@ import { dayOptions, dayTitle, dayWord, today } from "./journal/days";
 import { keyLabel, matches } from "./keys";
 import { kindOf } from "./library/Card";
 import { toCopy, topOf } from "./library/faces";
-import Mark, { faces, hueClass, loadFaces } from "./library/Mark";
+import Mark, { faces, loadFaces } from "./library/Mark";
 import { blankNames, codePreview, highlightParts, subOf } from "./library/preview";
 import { completionTheme } from "./notes/links";
 import { createNoteSaver, type SaveState } from "./notes/saver";
 import { fold } from "./palette/match";
 import { applyPrefs, parsePrefs } from "./settings/prefs";
-import { ago, folderName, Kbd, KeyHints, say, ToastView } from "./ui";
+import { agoShort, folderName, Kbd, say, ToastView } from "./ui";
 import { rest, whenOpened } from "./warm";
 
 type Mode = "copy" | "capture";
 
 const LAST = "ui.capture.last";
-const PAGE_HUES = ["ochre", "teal", "rose", "green", "plum"];
 
 /** Where the last capture's text ends; drawn faded above new typing. */
 const setEndEffect = StateEffect.define<number>();
@@ -57,6 +58,8 @@ const earlierEnd = StateField.define<number>({
   },
 });
 const quoteLine = Decoration.line({ class: "cap-quote-line" });
+const sourceLine = Decoration.line({ class: "cap-quote-line cap-quote-source" });
+const gapLine = Decoration.line({ class: "cap-quote-line cap-quote-gap" });
 const hidden = Decoration.replace({});
 /** Where the quote card's × reports to; the window sets it once the editor exists. */
 let onDropQuote: () => void = () => {};
@@ -79,16 +82,25 @@ class DropQuoteWidget extends WidgetType {
   }
 }
 const dropX = Decoration.widget({ widget: new DropQuoteWidget(), side: -1 });
-/** The selection at the top reads as a card: its lines on a wash, without the Markdown `>` marks, and an × to drop it. */
+/** The selection at the top reads as a quote with its source under it: the Markdown marks (`>`, the dash, the link's
+ * address) are hidden, not removed, and an × drops it. */
 const quoteCard = EditorView.decorations.compute(["doc"], (s) => {
   const b = new RangeSetBuilder<Decoration>();
-  for (let n = 1; n <= s.doc.lines; n++) {
+  let last = 0;
+  while (last < s.doc.lines && s.doc.line(last + 1).text.startsWith(">")) last++;
+  for (let n = 1; n <= last; n++) {
     const line = s.doc.line(n);
-    if (!line.text.startsWith(">")) break;
-    const mark = line.from + (line.text.startsWith("> ") ? 2 : 1);
-    b.add(line.from, line.from, quoteLine);
+    const source = n === last && n > 1 ? /^>\s*— /.exec(line.text) : null;
+    const mark = line.from + (source ? source[0].length : line.text.startsWith("> ") ? 2 : 1);
+    b.add(line.from, line.from, source ? sourceLine : line.text.trim() === ">" ? gapLine : quoteLine);
     if (n === 1) b.add(line.from, line.from, dropX);
     b.add(line.from, mark, hidden);
+    const link = source && /\[([^\]]*)\]\(<[^>]*>\)/.exec(line.text);
+    if (link) {
+      const at = line.from + link.index;
+      b.add(at, at + 1, hidden);
+      b.add(at + 1 + link[1].length, at + link[0].length, hidden);
+    }
   }
   return b.finish();
 });
@@ -155,6 +167,11 @@ export default function QuickBar() {
   // Shared context from the front app
   const [ctx, setCtx] = createSignal<CaptureContext | null>(null);
   const [selCleared, setSelCleared] = createSignal(false);
+  /** Set once the app in front is known, or known to be unknown. */
+  let ctxKnown: Promise<unknown> = Promise.resolve();
+  const [ctxRead, setCtxRead] = createSignal(false);
+  /** Where Enter pastes. Until the app is read the button says only "Paste". */
+  const pastes = () => !ctxRead() || !!ctx()?.app;
   const selectionText = () => (selCleared() ? "" : (ctx()?.text ?? "").trim());
 
   // =========================================================================
@@ -315,17 +332,40 @@ export default function QuickBar() {
     rest();
   };
 
+  let copying = false;
+  /** Pastes what was just copied. When the keys are not taken the bar comes back and says so: it is copied. */
+  async function pasteOut(shift: boolean) {
+    closing = true;
+    const s = await api();
+    try {
+      await s.pasteIntoFront(shift);
+      rest();
+    } catch (e) {
+      closing = false;
+      await s.showWindow();
+      say(errText(e), { error: true });
+    }
+  }
+
   async function doCopy(n: NoteSummary | undefined, paste: boolean, shift = false, byKey = false) {
-    if (!n || closing) return;
+    if (!n || closing || copying) return;
+    // A second Enter while the first is still on its way would paste twice.
+    copying = true;
+    try {
+      await copyOut(n, paste, shift, byKey);
+    } finally {
+      copying = false;
+    }
+  }
+
+  async function copyOut(n: NoteSummary, paste: boolean, shift: boolean, byKey: boolean) {
+    if (paste) await ctxKnown;
     const out = shownBlanks().length ? blankState.out() : shown();
     if (shownBlanks().length) void blankState.keep();
     if (version()) void keepVersion(n.path, version()!.name);
     if (!(await copyFilled(n, out, ctx()?.app ?? null))) return;
-    if (paste) {
-      closing = true;
-      rest();
-      return void (await api()).pasteIntoFront(shift).catch((e) => console.warn("paste", e));
-    }
+    // Shift asks for the paste by name, so it goes ahead even when the app in front has no name to show.
+    if (paste && (ctx()?.app || shift)) return pasteOut(shift);
     // A key copies and the bar is gone at once. A click leaves it a moment, so "Copied" is seen.
     if (!byKey) {
       closing = true;
@@ -364,11 +404,7 @@ export default function QuickBar() {
     const r = run();
     if (r?.phase !== "done") return;
     if (!(await copyFilled(r.item, r.out, ctx()?.app ?? null))) return;
-    if (paste) {
-      closing = true;
-      rest();
-      return void (await api()).pasteIntoFront(false).catch((e) => console.warn("paste", e));
-    }
+    if (paste && ctx()?.app) return pasteOut(false);
     await closeCopy();
   }
 
@@ -737,13 +773,13 @@ export default function QuickBar() {
     }
 
     if (mode() === "capture") {
-      if (destOpen() || keysOpen()) {
+      if (destOpen()) {
         const n = /^Digit[1-9]$/.test(e.code) && !mod && !e.altKey ? Number(e.code.slice(5)) : 0;
         if (e.key === "Escape" || n) {
           e.preventDefault();
           e.stopPropagation();
-          if (n && destOpen()) pickDest(n - 1);
-          else closeMenus();
+          if (n) pickDest(n - 1);
+          else closeDest();
           return;
         }
       }
@@ -826,7 +862,7 @@ export default function QuickBar() {
       stepGroup(e.shiftKey);
     } else if (!inBlank && e.key === "Enter") {
       e.preventDefault();
-      void doCopy(sel(), mod, e.shiftKey, true);
+      void doCopy(sel(), !mod, e.shiftKey, true);
     } else if (!inBlank && e.key === "Escape") {
       e.preventDefault();
       if (q()) {
@@ -875,8 +911,8 @@ export default function QuickBar() {
     } else {
       searchInput?.focus();
     }
+    ctxKnown = ctxPromise.then((merged) => (setCtx(merged), setCtxRead(true)));
     void ctxPromise.then(async (merged) => {
-      setCtx(merged);
       if (merged?.app) setHere(await s.copyCountsIn(merged.app).catch(() => ({})));
       if (merged && editor) {
         const quote = quoteBlock(merged);
@@ -939,7 +975,6 @@ export default function QuickBar() {
 
   // Where a capture goes: one pill in the top bar, opening a short numbered list. @word in the text still files it.
   const [destOpen, setDestOpen] = createSignal(false);
-  const [keysOpen, setKeysOpen] = createSignal(false);
   const [destLeft, setDestLeft] = createSignal(0);
   const dests = (): { label: string; t: Target | null }[] => {
     const rows: { label: string; t: Target | null }[] = [
@@ -955,9 +990,8 @@ export default function QuickBar() {
     return rows;
   };
   const destLabel = () => dests().find((r) => isDestOn(r.t))?.label ?? activeDestLabel();
-  function closeMenus() {
+  function closeDest() {
     setDestOpen(false);
-    setKeysOpen(false);
     editor?.view.focus();
   }
   function pickDest(k: number) {
@@ -972,24 +1006,6 @@ export default function QuickBar() {
       editor?.view.focus();
     }
   }
-  const captureKeys = (): [string, string][] => [
-    ["Esc", "save and hide"],
-    ["@", "file it while typing, @today for today"],
-    [keyLabel("capToday"), "Inbox or today"],
-    ["Ctrl 1–5", "scratch pages, never filed"],
-    ["Ctrl Enter", earlier() !== null ? "start a fresh capture" : page() ? "move the scratch page into the capture" : "save and hide"],
-    ["Ctrl Tab", "Copy"],
-  ];
-  const hints = () =>
-    (
-      [
-        ["Enter", "copy"],
-        ctx()?.app && ["Ctrl Enter", `paste into ${ctx()!.app}`],
-        shownBlanks().length > 0 && ["Tab", "next blank"],
-        !!selectionText() && !isCodeSel() && ["Ctrl J", "run on selection"],
-      ].filter(Boolean) as [string, string][]
-    ).slice(0, 3);
-
   return (
     <div class="quickbar" classList={{ leaving: leaving() }} data-tauri-drag-region>
       <header class="qb-top" data-tauri-drag-region>
@@ -1001,29 +1017,31 @@ export default function QuickBar() {
             Capture
           </button>
         </div>
+        <span class="qb-bar" aria-hidden="true" />
         <Show when={mode() === "copy"}>
-          <span class="grow" data-tauri-drag-region />
-        </Show>
-        <Show when={mode() === "copy" && selectionText()}>
-          <span class="qb-from" title={`Fills {{selection}}`}>
-            from {ctx()?.app || "the app in front"}: <span class="qb-from-text">“{selectionSnippet()}”</span>
-            <button type="button" class="chip-x" aria-label="Leave the selection out" onClick={() => (setSelCleared(true), searchInput?.focus())}>
-              ×
-            </button>
-          </span>
+          <input
+            ref={searchInput}
+            class="qb-search"
+            aria-label="Find something to copy"
+            placeholder="Find something to copy"
+            value={q()}
+            onInput={(e) => (setQ(e.currentTarget.value), setI(0), setVi(0), setRun(null))}
+          />
         </Show>
         <Show when={mode() === "capture"}>
-          <span class="qb-dot-sep" aria-hidden="true">·</span>
           <Show when={page() === 0} fallback={<span class="qb-from">Scratch page {page()}, never filed</span>}>
             <button
               type="button"
               class="qb-dest"
               aria-haspopup="menu"
               aria-expanded={destOpen()}
-              onClick={(e) => (setKeysOpen(false), setDestLeft(e.currentTarget.offsetLeft), setDestOpen(!destOpen()))}
+              onClick={(e) => (setDestLeft(e.currentTarget.offsetLeft - 18), setDestOpen(!destOpen()))}
               title="Where this capture goes"
             >
-              {destLabel()} <span class="qb-caret">⌄</span>
+              to {destLabel()}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
             </button>
           </Show>
           <span class="grow" data-tauri-drag-region />
@@ -1032,7 +1050,7 @@ export default function QuickBar() {
               {(n) => (
                 <button
                   type="button"
-                  class={`cap-dot hue-${PAGE_HUES[n - 1]}`}
+                  class="cap-dot"
                   classList={{ filled: filled()[n - 1], on: page() === n }}
                   onClick={() => void openScratch(n)}
                   title={`Scratch page ${n} · Ctrl ${n}`}
@@ -1044,62 +1062,41 @@ export default function QuickBar() {
           <Show when={msg()} fallback={<span class={`cap-saved ${save()}`} role="status">{saveLabel()}</span>}>
             <span class="bad cap-msg">{msg()}</span>
           </Show>
-          <button type="button" class="qb-help" aria-expanded={keysOpen()} onClick={() => (setDestOpen(false), setKeysOpen(!keysOpen()))} title="Keys">
-            ?
-          </button>
         </Show>
       </header>
-      <Show when={mode() === "capture" && (destOpen() || keysOpen())}>
-        <div class="qb-menu-scrim" onMouseDown={closeMenus} />
+      <Show when={mode() === "capture" && destOpen()}>
+        <div class="qb-menu-scrim" onMouseDown={closeDest} />
       </Show>
       <Show when={mode() === "capture" && destOpen()}>
-        <div class="qb-menu qb-dest-menu" role="menu" style={{ left: `${destLeft()}px` }}>
+        <div class="menu mini qb-dest-menu" role="menu" style={{ left: `${destLeft()}px` }}>
           <For each={dests()}>
             {(r, k) => (
-              <button type="button" role="menuitem" class="qb-menu-row" classList={{ on: isDestOn(r.t) }} onClick={() => pickDest(k())}>
-                <span class="qb-menu-n">{k() + 1}</span>
-                {r.label}
+              <button type="button" role="menuitem" class="mini-row" classList={{ on: isDestOn(r.t) }} onClick={() => pickDest(k())}>
+                <span class="mini-name">{r.label}</span>
+                <span class="mini-side">{k() + 1}</span>
               </button>
             )}
           </For>
-          <span class="qb-menu-foot">@word in the text files it anywhere</span>
+          <p class="mini-none">Or write @ and a name in the text.</p>
         </div>
       </Show>
-      <Show when={mode() === "capture" && keysOpen()}>
-        <div class="qb-menu qb-keys-menu">
-          <For each={captureKeys()}>
-            {([k, what]) => (
-              <span class="qb-keys-row">
-                <Kbd keys={k} />
-                <span>{what}</span>
-              </span>
-            )}
-          </For>
-        </div>
-      </Show>
-
       {/* COPY */}
       <Show when={mode() === "copy"}>
-        <input
-          ref={searchInput}
-          class="qb-search"
-          placeholder="Find something to copy…"
-          value={q()}
-          onInput={(e) => (setQ(e.currentTarget.value), setI(0), setVi(0), setRun(null))}
-        />
         <div class="picker-body">
           <div class="palette-list" ref={listEl}>
             <For each={rows()}>
               {(n, k) => {
                 const text = () => bodies()?.get(n.id) ?? n.preview;
                 const vs = () => (!hasVersions(n.folder, faces()) ? [] : lastFirst(versionsOf(text()), last()?.[n.path]));
-                const bCount = () => blankNames(vs().length > 1 ? vs()[0].text : text()).length;
+                const hasBlanks = () => blankNames(vs().length > 1 ? vs()[0].text : text()).length > 0;
                 const first = () => k() === 0 || topOf(rows()[k() - 1].folder) !== topOf(n.folder);
-                const second = () => {
+                /** One small word on the right: how often it was used in this app, else where it was used last. */
+                const side = () => {
+                  const h = here()[n.path];
+                  if (h) return `${h}× here`;
                   const u = used()[n.path];
-                  if (u) return `${u[0]} · ${ago(u[1])}`;
-                  const sub = subOf(n.folder, topOf(n.folder));
-                  return [sub, vs().length > 1 ? `${vs().length} versions` : ""].filter(Boolean).join(" · ");
+                  if (u) return `${u[0]}, ${agoShort(u[1])}`;
+                  return vs().length > 1 ? `${vs().length} versions` : subOf(n.folder, topOf(n.folder));
                 };
                 return (
                   <>
@@ -1108,35 +1105,21 @@ export default function QuickBar() {
                     </Show>
                     <button
                       type="button"
-                      class={`palette-row picker-row ${hueClass(n.folder)}`}
+                      class="palette-row picker-row"
                       classList={{ on: k() === i() }}
                       onClick={() => {
                         setI(k());
                         setVi(0);
                         setRun(null);
                         // A click picks; it never copies. With blanks, straight into the first one.
-                        if (bCount()) setTimeout(focusFirstBlank);
+                        if (hasBlanks()) setTimeout(focusFirstBlank);
                         else searchInput?.focus();
                       }}
-                      onDblClick={() => void doCopy(n, false)}
+                      onDblClick={() => void doCopy(n, true)}
                     >
-                      <span class="row-two">
-                        <span class="row-label">{renderHighlighted(n.title)}</span>
-                        <Show when={second()}>
-                          <span class="row-used">{second()}</span>
-                        </Show>
-                      </span>
-                      <Show
-                        when={here()[n.path]}
-                        fallback={
-                          <Show when={bCount()}>
-                            <span class="row-sub picker-blanks">
-                              {bCount()} {bCount() === 1 ? "blank" : "blanks"}
-                            </span>
-                          </Show>
-                        }
-                      >
-                        <span class="row-here">{here()[n.path]}× here</span>
+                      <span class="row-label row-title">{renderHighlighted(n.title)}</span>
+                      <Show when={side()}>
+                        <span class="row-sub">{side()}</span>
                       </Show>
                     </button>
                   </>
@@ -1192,29 +1175,26 @@ export default function QuickBar() {
                   const code = () => isCodeSel();
                   const cp = () => codePreview(shown());
                   return (
-                    <div class={`qb-peek-inner ${hueClass(n().folder)}`}>
-                      <div class="qb-peek-head">
-                        <h2 class="picker-peek-title">{n().title}</h2>
-                        <Show when={versions().length > 1}>
-                          <div class="qb-versions" role="tablist" aria-label="Versions">
-                            <For each={versions()}>
-                              {(v, idx) => (
-                                <button
-                                  type="button"
-                                  role="tab"
-                                  class="qb-ver"
-                                  aria-selected={idx() === vi() % versions().length}
-                                  classList={{ on: idx() === vi() % versions().length }}
-                                  onClick={() => (setVi(idx()), searchInput?.focus())}
-                                >
-                                  {v.name}
-                                </button>
-                              )}
-                            </For>
-                          </div>
-                          <span class="qb-ver-hint">Alt ← →</span>
-                        </Show>
-                      </div>
+                    <div class="qb-peek-inner">
+                      {/* Its name is on the row beside it; here only what the row cannot say. */}
+                      <Show when={versions().length > 1}>
+                        <div class="qb-versions" role="tablist" aria-label="Versions" title="Alt ← →">
+                          <For each={versions()}>
+                            {(v, idx) => (
+                              <button
+                                type="button"
+                                role="tab"
+                                class="qb-ver"
+                                aria-selected={idx() === vi() % versions().length}
+                                classList={{ on: idx() === vi() % versions().length }}
+                                onClick={() => (setVi(idx()), searchInput?.focus())}
+                              >
+                                {v.name}
+                              </button>
+                            )}
+                          </For>
+                        </div>
+                      </Show>
                       <div class="picker-peek-body">
                         <Show when={code() && cp().lang}>
                           <div class="picker-peek-lang">{cp().lang}</div>
@@ -1224,7 +1204,7 @@ export default function QuickBar() {
                           state={blankState}
                           code={code()}
                           renderText={renderHighlighted}
-                          onSubmit={(paste, shift) => void doCopy(n(), paste, shift, true)}
+                          onSubmit={(ctrl, shift) => void doCopy(n(), !ctrl, shift, true)}
                           onEscape={() => searchInput?.focus()}
                         />
                       </div>
@@ -1236,14 +1216,30 @@ export default function QuickBar() {
           </div>
         </div>
         <footer class="picker-foot">
-          <KeyHints hints={hints()} />
+          <Show when={selectionText() && !run()}>
+            {/* The words selected in the app: they fill {{selection}}, and a prompt can run on them. */}
+            <span class="qb-from">
+              <Show when={!isCodeSel()} fallback={<span class="qb-from-text">With “{selectionSnippet()}”</span>}>
+                <button type="button" class="act qb-from-text" title="Ctrl J" onClick={() => void readyRun(sel())}>
+                  Run on “{selectionSnippet()}”
+                </button>
+              </Show>
+              <button type="button" class="chip-x" aria-label="Leave the selection out" title="Leave the selection out" onClick={() => (setSelCleared(true), searchInput?.focus())}>
+                ×
+              </button>
+            </span>
+          </Show>
           <span class="grow" />
-          <Show when={sel()}>
-            <button type="button" class="btn small primary qb-copy" onClick={() => void doCopy(sel(), false)}>
-              Copy
+          <Show when={sel() && !run()}>
+            <Show when={pastes()}>
+              <button type="button" class="act" onClick={() => void doCopy(sel(), false)}>
+                Only copy <span class="act-key">Ctrl ↵</span>
+              </button>
+            </Show>
+            <button type="button" class="btn primary main-act" onClick={() => void doCopy(sel(), true)}>
+              {!pastes() ? "Copy" : ctx()?.app ? `Paste into ${ctx()!.app}` : "Paste"} <span class="main-key">↵</span>
             </button>
           </Show>
-          <KeyHints hints={[["Esc", q() ? "clear" : "close"]]} />
         </footer>
       </Show>
 
@@ -1272,7 +1268,7 @@ export default function QuickBar() {
         </Show>
 
         <div class="capture-text-host" ref={capHost} classList={{ away: page() > 0 }} />
-        <div class={`capture-text-host scratch-host hue-${PAGE_HUES[page() - 1] ?? "slate"}`} ref={scratchHost} classList={{ away: page() === 0 }} />
+        <div class="capture-text-host scratch-host" ref={scratchHost} classList={{ away: page() === 0 }} />
 
       </div>
 

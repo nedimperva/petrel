@@ -8,13 +8,128 @@
   z-index: 45;
   background: transparent;
 }
-.palette.dest-popover {
-  position: fixed;
-  width: min(400px, calc(100vw - 24px));
-  max-height: min(420px, 60vh);
-  border-radius: var(--r-lg);
-}
+/* ---- small menus, and a thing to do as a word ---------------------------------------------------------------- */
 
+.menu,
+.explain {
+  position: fixed;
+  z-index: 30;
+  min-width: 300px;
+  padding: 6px;
+  border-radius: var(--r-lg);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+/* The one small menu: what to do with the text (Ctrl J), where it goes (Ctrl M), how to copy it. Words only, beside
+   what it acts on. */
+.menu.mini {
+  z-index: 46;
+  width: 300px;
+  min-width: 0;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  border: 0;
+  box-shadow: var(--shadow-lg), 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent);
+}
+.mini-ask {
+  width: 100%;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 12px !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: var(--ink);
+  font-size: var(--t-md);
+}
+.mini-ask::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.mini-list {
+  max-height: 324px;
+  overflow: auto;
+}
+.mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: var(--t-md);
+  text-align: left;
+}
+.mini-row.on,
+.mini-row:focus-visible {
+  background: var(--hover);
+  outline: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .copy-ways .mini-row:hover {
+    background: var(--hover);
+  }
+}
+.mini-row + .mini-gap {
+  height: 10px;
+}
+.mini-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mini-side {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+.mini-none {
+  margin: 0;
+  padding: 6px 12px 10px;
+  color: var(--muted);
+}
+/* The one thing Enter does here. */
+.main-act {
+  gap: 10px;
+}
+.main-key {
+  opacity: 0.75;
+  font-size: var(--t-xs);
+}
+.act {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 0;
+  color: var(--ink-2);
+}
+.act-key {
+  color: var(--muted);
+}
+.act-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.act.ai,
+.act.ai .act-key {
+  color: var(--accent-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .act:hover {
+    color: var(--ink);
+  }
+  .act:hover .act-name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
 /* ---- inline editable blanks (Quick Bar + Direct Copy Card) ------------------------------------------------ */
 
 .inline-tpl-wrap {
@@ -35,33 +150,39 @@
   border: 1px solid var(--line);
   font: 400 var(--t-sm) / 1.75 var(--font-mono);
 }
+/* A blank is a word in the text with a line under it: dotted while it waits, plain once filled, heavy where you are. */
 .inline-blank {
   display: inline-block;
   vertical-align: baseline;
-  min-width: 5ch;
   max-width: 100%;
-  padding: 0 6px !important;
-  margin: 0 2px;
-  border: 1px solid transparent !important;
-  border-bottom: 1.5px solid var(--accent) !important;
-  border-radius: var(--r-sm) !important;
-  background: var(--accent-soft) !important;
-  color: var(--accent-ink) !important;
-  font: 500 0.94em / 1.45 var(--font-ui) !important;
+  padding: 0 2px !important;
+  border: 0 !important;
+  border-bottom: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent) !important;
+  border-radius: 0 !important;
+  background: none !important;
+  color: inherit !important;
+  font: inherit !important;
+  line-height: 1.3 !important;
   box-shadow: none !important;
 }
-.inline-tpl.code .inline-blank {
-  font-family: var(--font-mono) !important;
+/* As wide as its words, where the engine can; the width in the element is a close guess for the others. */
+@supports (field-sizing: content) {
+  .inline-blank {
+    field-sizing: content;
+    width: auto !important;
+    min-width: 2ch;
+  }
+}
+.inline-blank::placeholder {
+  color: var(--accent);
+  opacity: 1;
 }
 .inline-blank.state-unfilled {
-  background: var(--sunk) !important;
-  border-bottom-style: dashed !important;
-  color: var(--ink) !important;
+  color: var(--accent) !important;
+  border-bottom: 1.5px dotted var(--accent) !important;
 }
 .inline-blank:focus {
-  background: var(--raised) !important;
-  border-color: var(--accent) !important;
-  box-shadow: 0 0 0 2px var(--accent-soft) !important;
+  border-bottom: 2px solid var(--accent) !important;
 }
 .inline-choice-group {
   display: inline-flex;
@@ -99,11 +220,10 @@
   align-items: center;
   justify-content: center;
   background: var(--scrim);
-  backdrop-filter: blur(2px);
 }
 .scrim.top {
   align-items: flex-start;
-  padding-top: 12vh;
+  padding-top: 13vh;
 }
 .palette {
   width: min(640px, calc(100vw - 32px));
@@ -112,26 +232,21 @@
   flex-direction: column;
   border-radius: var(--r-xl);
   background: var(--raised);
-  border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 .palette.answering {
   width: min(720px, calc(100vw - 32px));
 }
-.palette.dest {
-  max-height: 60vh;
-}
 .palette-field {
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  padding: 0 var(--s-4);
-  border-bottom: 1px solid var(--line);
+  padding: 0 28px;
 }
 .palette-input {
   flex: 1;
-  height: 54px;
+  height: 60px;
   border: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -140,7 +255,7 @@
 }
 .palette-list {
   overflow: auto;
-  padding: 6px;
+  padding: 0 14px 14px;
 }
 .palette-row {
   display: flex;
@@ -148,11 +263,15 @@
   gap: var(--s-3);
   width: 100%;
   min-height: 38px;
-  padding: 6px 10px;
-  border-radius: var(--r-md);
+  padding: 6px 14px;
+  border-radius: 7px;
 }
 .palette-row.on {
-  background: var(--accent-soft);
+  background: var(--hover);
+}
+/* The owner's words are in the writing face, Petrel's in the other. */
+.row-title {
+  font: 400 15px / 1.4 var(--font-write);
 }
 .palette-row.ask .row-label {
   color: var(--accent-ink);
@@ -170,7 +289,7 @@
   white-space: nowrap;
 }
 .row-sub {
-  color: var(--faint);
+  color: var(--muted);
   font-size: var(--t-sm);
   white-space: nowrap;
 }
@@ -479,17 +598,6 @@
   font-size: var(--t-sm);
   cursor: pointer;
 }
-.row-here {
-  margin-left: auto;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-size: var(--t-xs);
-  white-space: nowrap;
-}
-
-
 /* The line at the top: the capture it adds to, or the entry on today's page it goes after. */
 .cap-top {
   display: flex;
@@ -599,101 +707,6 @@
 /* Paragraph focus: the fade is for writing; reading the note (no focus) shows it whole. */
 .cm-editor:not(.cm-focused) .cm-dim {
   opacity: 1;
-}
-
-/* ---- where it goes: Ctrl M, the library's m, the review and the capture window ------------------------------- */
-
-.palette.dest {
-  width: min(520px, calc(100vw - 32px));
-  max-height: min(560px, 70vh);
-}
-.dest-field {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-3) var(--s-4);
-  border-bottom: 1px solid var(--line);
-}
-.dest-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--r-md);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-.dest-label {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.dest-what {
-  font-size: var(--t-xs);
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.dest-label input {
-  width: 100%;
-  border: 0 !important;
-  outline: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-  font-size: var(--t-lg) !important;
-  line-height: 1.4;
-  color: var(--ink);
-}
-.dest-from {
-  flex: none;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--accent-wash);
-  font-size: var(--t-xs);
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-.dest-group {
-  padding: 10px 10px 4px;
-  font-size: var(--t-sm);
-  font-weight: 400;
-  color: var(--muted);
-}
-.dest .palette-row {
-  min-height: 38px;
-}
-.dest .palette-row .row-icon {
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-}
-.dest .palette-row .row-sub {
-  color: var(--muted);
-}
-.dest .palette-row.dest-new {
-  margin-top: 4px;
-  color: var(--accent-ink);
-}
-.dest .palette-row.dest-new .row-icon {
-  color: var(--accent);
-}
-.dest-num {
-  opacity: 0.55;
-}
-.dest-foot {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding: 8px var(--s-4);
-  border-top: 1px solid var(--line);
-  background: var(--paper);
-  font-size: var(--t-xs);
 }
 
 /* The one-line key footer: the same on every screen. */

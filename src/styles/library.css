@@ -1532,55 +1532,8 @@
   flex-direction: column;
   gap: var(--s-4);
 }
-.direct-sheet-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--s-3);
-}
-.direct-sheet-title-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.direct-sheet-head-acts {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-.direct-sheet-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-}
-.direct-copy-card {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--r-lg);
-  background: var(--raised);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-sm);
-  position: relative;
-}
-.direct-copy-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--hue, var(--accent)) 55%, transparent);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--d-slow) var(--ease);
-}
-.direct-copy-card.flash::after {
-  opacity: 1;
-  transition-duration: 0ms;
-}
 .inbox-capture-text {
-  font: 400 19px / 1.7 var(--font-write);
+  font: 400 20px / 1.7 var(--font-write);
   color: var(--ink);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1588,97 +1541,57 @@
 .lsheet.direct-sheet {
   display: flex;
 }
-.inbox-meta,
-.copy-head-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--s-4);
+.stage-when {
+  margin: 0 0 -8px;
   color: var(--muted);
-  font-size: var(--t-xs);
+  font-size: var(--t-sm);
 }
 .copy-head {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.copy-head-line {
-  display: flex;
   align-items: baseline;
-  gap: var(--s-4);
-  min-width: 0;
+  flex-wrap: wrap;
+  gap: 4px var(--s-4);
 }
 .copy-head .lsheet-title {
-  margin: 0;
+  font: 600 30px / 1.25 var(--font-write);
 }
-.copy-card-text {
-  padding: var(--s-5);
+.copy-text .inline-tpl:not(.code) {
+  font-size: var(--editor-size);
+  line-height: var(--editor-leading);
 }
-.copy-card-foot {
-  display: flex;
-  align-items: center;
-  gap: var(--s-4);
-  padding: 10px var(--s-4);
-  border-top: 1px solid var(--line);
-  font-size: var(--t-sm);
-}
-/* The inbox tray, pinned to the foot of the stage: one line, or two in a narrow window, whatever the capture. */
-.inbox-tray {
+/* What can be done with it: one line of words where a page has its word count, or two in a narrow window. */
+.stage-foot {
   flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px var(--s-2);
-  min-width: 0;
-  padding: 10px var(--s-5);
-  border-top: 1px solid var(--line);
-  background: var(--sunk);
+  gap: 4px 18px;
+  box-sizing: border-box;
+  width: min(100% - var(--col-left), var(--editor-max));
+  min-height: 44px;
+  margin-left: var(--col-left);
+  padding: 6px var(--s-5);
+  color: var(--muted);
   font-size: var(--t-sm);
   white-space: nowrap;
 }
-.inbox-tray > .muted {
-  margin-right: 4px;
-}
-.inbox-tray .qb-key {
-  margin-left: var(--s-2);
-}
-.tray-slot {
-  flex: none;
+/* The rest keeps together on the right, and goes down as one when the line is full. */
+.acts-end {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 180px;
-  padding: 4px 9px 4px 5px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-md);
-  background: var(--raised);
-  color: var(--ink-2);
+  align-items: baseline;
+  gap: 18px;
+  margin-left: auto;
 }
-@media (hover: hover) and (pointer: fine) {
-  .tray-slot:hover {
-    color: var(--ink);
-    border-color: var(--accent);
-  }
+.copy-as {
+  position: relative;
 }
-.tray-slot.ai {
-  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-  background: var(--accent-wash);
-  color: var(--accent-ink);
-}
-.tray-num {
-  flex: none;
-  min-width: 16px;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: var(--sunk);
-  color: var(--muted);
-  font-size: var(--t-xs);
-  text-align: center;
-}
-.tray-label {
+.menu.copy-ways {
+  position: absolute;
+  z-index: 46;
+  bottom: calc(100% + 8px);
+  left: -12px;
+  width: 220px;
   min-width: 0;
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .inbox-clear-stage {
   height: 100%;

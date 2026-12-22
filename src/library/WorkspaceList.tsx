@@ -158,7 +158,7 @@ export default function WorkspaceList(p: {
   }
 
   const onKey = (e: KeyboardEvent) => {
-    if (p.busy || e.altKey || document.querySelector(".scrim")) return;
+    if (p.busy || e.altKey || document.querySelector(".scrim, .scrim-clear")) return;
     if (e.key === "Escape" && inSelect() && !typing(e)) {
       e.preventDefault();
       e.stopPropagation();

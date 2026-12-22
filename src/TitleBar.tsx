@@ -76,7 +76,7 @@ export default function TitleBar(p: {
             title={`Move the note (${keyLabel("move")})`}
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
-              p.onMove?.({ x: r.left, y: r.bottom + 6 });
+              p.onMove?.({ x: r.left + 7, y: r.bottom + 4 });
             }}
           >
             {p.place}

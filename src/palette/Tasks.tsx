@@ -86,7 +86,7 @@ export default function Tasks(p: {
   }
 
   const onKey = (e: KeyboardEvent) => {
-    if (document.querySelector(".scrim") || e.altKey) return;
+    if (document.querySelector(".scrim, .scrim-clear") || e.altKey) return;
     if (typing(e)) {
       if (e.target === input && (e.key === "ArrowDown" || e.key === "Enter")) {
         e.preventDefault();

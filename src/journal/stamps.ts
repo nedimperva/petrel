@@ -1,8 +1,7 @@
-// A day's page in the editor (Option B — Quiet Entry Header):
-// Each `HH:MM` entry draws a calm micro-header (`09:14 ─────────`) above flush-left writing, keeping the file
-// 100% plain Markdown on disk (`HH:MM text`, or standalone `HH:MM` above a task). The leading `HH:MM ` prefix is
-// atomic so Home lands at column 0 and Backspace removes an empty bare stamp cleanly. When typing into a bare
-// pending entry after time has passed, its timestamp updates live to the exact minute of writing.
+// A day's page in the editor: each `HH:MM` entry has its time alone on a small line above flush-left writing, and the
+// file stays plain Markdown (`HH:MM text`, or `HH:MM` alone above a task). The leading `HH:MM ` prefix is atomic so
+// Home lands at column 0 and Backspace removes an empty bare stamp cleanly. When typing into a bare pending entry
+// after time has passed, its time follows the clock to the minute of writing.
 
 import { Prec, RangeSetBuilder, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, WidgetType } from "@codemirror/view";
@@ -30,34 +29,17 @@ class EntryHeadWidget extends WidgetType {
     if (this.live) row.classList.add("live");
     if (this.first) row.classList.add("first");
 
-    if (this.live) {
-      const dot = document.createElement("span");
-      dot.className = "cm-entry-dot";
-      dot.setAttribute("aria-hidden", "true");
-      row.appendChild(dot);
-    }
-
     const time = document.createElement("span");
     time.className = "cm-entry-time";
     time.textContent = this.time;
     row.appendChild(time);
 
-    if (this.live) {
-      const note = document.createElement("span");
-      note.className = "cm-entry-live";
-      note.textContent = "now";
-      row.appendChild(note);
-    } else if (this.fromCapture) {
+    if (this.fromCapture) {
       const tag = document.createElement("span");
       tag.className = "cm-entry-tag";
       tag.textContent = "from capture";
       row.appendChild(tag);
     }
-
-    const rule = document.createElement("span");
-    rule.className = "cm-entry-rule";
-    rule.setAttribute("aria-hidden", "true");
-    row.appendChild(rule);
 
     return row;
   }

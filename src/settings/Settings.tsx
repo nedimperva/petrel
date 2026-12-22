@@ -1,12 +1,13 @@
-// Settings (`Ctrl ,`, or the sliders in the title bar): a screen of its own, the categories on the left. General
+// Settings (`Ctrl ,`, or the sliders at the foot of the sidebar): a screen of its own, the categories where the
+// sidebar was. General
 // (the folder, start at login), Writing, Look, Capture, Keys (every shortcut on this computer, changeable), AI and
 // About. Each change is saved at once; Esc goes back.
 
-import { forgetKeys, keysUsed } from "../learned";
 import { createResource, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { api, errText, type AiStatus, type DesktopSettings, type TriggerStatus } from "../api";
 import { comboOf, conflicts, customKeys, hyprBind, keyOf, platform, setCustomKeys, setSystemKeys, SHORTCUTS, typesCharacter, type Shortcut } from "../keys";
 import { keyChips } from "../Shortcuts";
+import { RailBack } from "../Rail";
 import { Kbd, say } from "../ui";
 import { tick } from "../joy/sound";
 import { canUpdate, checkForUpdate } from "../updates";
@@ -18,16 +19,16 @@ export { typesCharacter };
 
 export type Section = "general" | "sync" | "writing" | "look" | "capture" | "keys" | "ai" | "claude" | "about";
 
-const SECTIONS: { id: Section; label: string; icon: string }[] = [
-  { id: "general", label: "General", icon: "M3 7h18M3 12h18M3 17h18" },
-  { id: "sync", label: "Sync", icon: "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4" },
-  { id: "writing", label: "Writing", icon: "M4 20h4L19 9l-4-4L4 16z" },
-  { id: "look", label: "Look", icon: "M12 3a9 9 0 1 0 9 9c0-1-1-2-2-2h-2a2 2 0 0 1-2-2V6c0-1-1-3-3-3z" },
-  { id: "capture", label: "Capture", icon: "M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z" },
-  { id: "keys", label: "Keys", icon: "M3 7h18v10H3zM7 11h1M11 11h1M15 11h2M7 14h10" },
-  { id: "ai", label: "AI", icon: "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" },
-  { id: "claude", label: "Claude apps", icon: "M4 6h16v10H8l-4 4zM8 10h8M8 13h5" },
-  { id: "about", label: "About", icon: "M12 8h.01M11 12h1v5h1M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" },
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: "general", label: "General" },
+  { id: "sync", label: "Sync" },
+  { id: "writing", label: "Writing" },
+  { id: "look", label: "Look" },
+  { id: "capture", label: "Capture" },
+  { id: "keys", label: "Keys" },
+  { id: "ai", label: "AI" },
+  { id: "claude", label: "Claude apps" },
+  { id: "about", label: "About" },
 ];
 
 function Row(p: { label: string; hint?: string; children: JSX.Element }) {
@@ -58,13 +59,13 @@ function Toggle(p: { on: boolean; label: string; hint?: string; onChange(on: boo
   );
 }
 
-/** One line under each paper in Settings › Look. */
+/** What the chosen paper does, under them all. */
 const PAPER_SAY: Record<string, string> = {
-  light: "Cool white, for the day",
-  linen: "Warm, for long writing",
-  dark: "Dark, for the evening",
-  system: "Light or dark, as the system is",
-  clock: "Paper, Linen, then Night",
+  light: "Paper is cool white, for the day.",
+  linen: "Linen is warm, for long writing.",
+  dark: "Night is dark, for the evening.",
+  system: "System is light or dark, as your computer is.",
+  clock: "By the clock is Paper by day, Linen from 19:00, and Night from 23:00 until 7:00.",
 };
 
 export default function Settings(p: { section?: Section | "all"; onClose(): void; onRoot(root: string): void; onAi(s: AiStatus): void; onOpen?(id: number): void }) {
@@ -204,21 +205,14 @@ export default function Settings(p: { section?: Section | "all"; onClose(): void
   return (
     <div class="settings-page" role="dialog" aria-label="Settings">
       <nav class="set-nav" aria-label="Settings sections">
-        <h2>Settings</h2>
+        <RailBack name="Settings" onBack={p.onClose} />
         <For each={SECTIONS}>
           {(s) => (
-            <button type="button" class="side-row" classList={{ on: at() === s.id }} onClick={() => setAt(s.id)}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d={s.icon} />
-              </svg>
+            <button type="button" class="side-row" classList={{ on: at() === s.id }} aria-current={at() === s.id ? "page" : undefined} onClick={() => setAt(s.id)}>
               <span class="side-name">{s.label}</span>
             </button>
           )}
         </For>
-        <span class="grow" />
-        <button type="button" class="btn wide" onClick={p.onClose}>
-          Back to writing <kbd>Esc</kbd>
-        </button>
       </nav>
 
       <div class="set-body">
@@ -314,28 +308,24 @@ export default function Settings(p: { section?: Section | "all"; onClose(): void
 
         <Show when={at() === "look"}>
           <h1>Look</h1>
-          <section class="set-card">
-            <Row label="Paper" hint={prefs().theme === "clock" ? "Paper by day, Linen from 19:00, Night from 23:00 until 7:00." : undefined}>
-              <div class="papers">
-                <For each={THEMES}>
-                  {(t) => (
-                    <button class="paper" classList={{ on: prefs().theme === t.id }} data-paper={t.id} onClick={() => pref("theme", t.id)} aria-pressed={prefs().theme === t.id}>
-                      {/* A small page in that paper: a title, lines of text, a link in the accent. */}
-                      <span class="paper-mini" aria-hidden="true">
-                        <span class="pm-title" />
-                        <span class="pm-line" />
-                        <span class="pm-line" />
-                        <span class="pm-line short" />
-                        <span class="pm-link" />
-                      </span>
-                      <span class="paper-name">{t.label}</span>
-                      <span class="paper-say">{PAPER_SAY[t.id]}</span>
-                    </button>
-                  )}
-                </For>
-              </div>
-            </Row>
-          </section>
+          <div class="papers" role="group" aria-label="Paper">
+            <For each={THEMES}>
+              {(t) => (
+                <button type="button" class="paper" classList={{ on: prefs().theme === t.id }} data-paper={t.id} onClick={() => pref("theme", t.id)} aria-pressed={prefs().theme === t.id}>
+                  {/* A small page in that paper: a title, lines of text, a link in the accent. */}
+                  <span class="paper-mini" aria-hidden="true">
+                    <span class="pm-title" />
+                    <span class="pm-line" />
+                    <span class="pm-line" />
+                    <span class="pm-line short" />
+                    <span class="pm-link" />
+                  </span>
+                  <span class="paper-name">{t.label}</span>
+                </button>
+              )}
+            </For>
+          </div>
+          <p class="muted">{PAPER_SAY[prefs().theme]}</p>
         </Show>
 
         <Show when={at() === "capture"}>
@@ -362,7 +352,7 @@ export default function Settings(p: { section?: Section | "all"; onClose(): void
           <section class="set-card">
             <p class="set-note">
               In the capture window, <kbd>@</kbd> says where it goes: <code>@recipes</code> a collection, <code>@today</code> or <code>@fri</code> a day's page, <code>@Groceries</code> the end of a note. A list
-              offers places as you type after the <kbd>@</kbd>; <kbd>Ctrl K</kbd> there picks one from a list. <kbd>Ctrl D</kbd> sends it to today's page and back.
+              offers places as you type after the <kbd>@</kbd>. <kbd>Ctrl D</kbd> sends it to today's page and back.
             </p>
             <p class="muted small set-note">The keys that open the capture window and the picker are under Keys.</p>
           </section>
@@ -372,14 +362,6 @@ export default function Settings(p: { section?: Section | "all"; onClose(): void
           <h1>Keys</h1>
           <p class="muted">
             The shortcuts on this computer ({platform === "linux" ? "Omarchy" : "Windows"}). Click one and press the new keys; <kbd>Esc</kbd> cancels. All of them, with the fixed ones, are on <kbd>Shift</kbd> <kbd>?</kbd>.
-          </p>
-          <p class="muted small set-note">
-            A key you have pressed ten times leaves the key line at the foot of the screens.{" "}
-            <Show when={Object.keys(keysUsed()).length} fallback={"None is learned yet."}>
-              <button type="button" class="link" onClick={() => void forgetKeys().then(() => say("Every key hint is back."))}>
-                Show every hint again
-              </button>
-            </Show>
           </p>
           <section class="set-card">
             <For each={SHORTCUTS.filter((s) => s.editable)}>
@@ -478,7 +460,7 @@ export default function Settings(p: { section?: Section | "all"; onClose(): void
         </Show>
         <Show when={at() === "ai"}>
           <h1>
-            <span class="spark">✦</span> AI
+            AI
           </h1>
           <section class="set-card">
             <p class="set-note">

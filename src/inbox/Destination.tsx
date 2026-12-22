@@ -1,12 +1,11 @@
-// Where a capture goes: a note to add it to, today's page, or a folder to file it in as its own note. The inbox's
-// `m`, the review's `/` and the capture window's Tab open this. Typing narrows the list; a new folder name is
-// offered as it is typed. With nothing typed, the places used most and lately come first.
+// Where a note goes (Ctrl M, `m` on a capture or a card): a collection to file it in, today's page, or a note to add it
+// to the end of. The one small menu, beside what is being moved. It opens on the collections, the ones used most and
+// lately first; typing finds everything else, and offers a new collection by that name.
 
 import { createResource, createSignal, For, onMount, Show } from "solid-js";
 import { api, type NoteSummary } from "../api";
 import { dayTitle, listName, today } from "../journal/days";
-import Mark from "../library/Mark";
-import { folderName, KeyHints } from "../ui";
+import { folderName } from "../ui";
 import { filedCounts } from "./file";
 import { keyOf, score } from "./learn";
 
@@ -52,19 +51,35 @@ export function placeRows(text: string, folders: string[], notes: NoteSummary[],
   return out;
 }
 
-/** The heading a row sits under. */
-const groupOf = (r: Row) => (r.t.kind === "day" ? "Days" : r.t.kind === "note" ? "Add to the end of a note" : r.folder ? "Collections" : "New");
-const ORDER = ["Days", "Collections", "Add to the end of a note", "New"];
+/** Where the menu opens: under a point, or with `up` over it. */
+export interface Anchor {
+  x: number;
+  y: number;
+  up?: boolean;
+}
+
+/** Under the place in the title bar, for a key press: that is the word the move changes. */
+function placeAnchor(): Anchor {
+  const el = document.querySelector(".titlebar-place > *");
+  const r = el?.getBoundingClientRect();
+  // The button's words start 7 px inside it.
+  return r ? { x: r.left + (el?.tagName === "BUTTON" ? 7 : 0), y: r.bottom + 4 } : { x: innerWidth / 2 - 150, y: 80 };
+}
+
+/** What a row says on its right, when its name alone does not say what happens. */
+const sideOf = (r: Row) => (r.t.kind === "note" ? "add to its end" : "");
+/** Today, the collections, notes, and last a new collection by the typed name. */
+const groupOf = (r: Row) => (r.t.kind === "day" ? 0 : r.t.kind === "note" ? 2 : r.folder ? 1 : 3);
+const HEIGHT = 380;
 
 export default function Destination(p: {
   exclude?: number | number[];
   noDay?: boolean;
-  /** What is being moved, for the heading: a note's title. */
-  what?: string;
-  /** The folder it is in now: shown, and not offered. */
+  /** What is being moved: a note's title, or how many. */
+  what: string;
+  /** The folder it is in now, which is not offered. */
   from?: string;
-  /** When set, renders as a lightweight anchored popover instead of a full-screen dimmed modal. */
-  anchored?: { x: number; y: number };
+  anchor?: Anchor;
   onPick(t: Target): void;
   onClose(): void;
 }) {
@@ -75,14 +90,11 @@ export default function Destination(p: {
   const [folders] = createResource(async () => (await (await api()).noteFolders()).filter((f) => f.path !== "inbox" && !f.path.startsWith(".")));
   const [used] = createResource(filedCounts);
   const excluded = (id: number) => (Array.isArray(p.exclude) ? p.exclude.includes(id) : p.exclude === id);
-  const [notes] = createResource(q, async (text): Promise<NoteSummary[]> => {
-    const s = await api();
-    const found = text.trim() ? await s.findNotes(text, 12) : await s.listNotes({ limit: 12 });
-    return found.filter((n) => n.folder !== "inbox" && !excluded(n.id));
-  });
-  const count = (folder: string) => folders()?.find((f) => f.path === folder)?.count;
+  const [notes] = createResource(q, async (text): Promise<NoteSummary[]> =>
+    text.trim() ? (await (await api()).findNotes(text, 12)).filter((n) => n.folder !== "inbox" && !excluded(n.id)) : [],
+  );
 
-  // Grouped (days, collections, notes, a new one), keeping the learned order inside each group.
+  // The learned order is kept inside each group: the sort is stable.
   const rows = () => {
     const all = placeRows(
       q(),
@@ -91,7 +103,7 @@ export default function Destination(p: {
       used() ?? {},
       q(),
     ).filter((r) => !(p.noDay && r.t.kind === "day") && !(r.t.kind === "folder" && p.from && r.t.folder === p.from));
-    return ORDER.flatMap((g) => all.filter((r) => groupOf(r) === g));
+    return all.sort((a, b) => groupOf(a) - groupOf(b));
   };
 
   const pick = (r: Row | undefined) => r && p.onPick(r.t);
@@ -108,97 +120,46 @@ export default function Destination(p: {
     e.preventDefault();
     e.stopPropagation();
   };
-  const show = () => queueMicrotask(() => document.querySelector(".dest .palette-row.on")?.scrollIntoView({ block: "nearest" }));
+  const show = () => queueMicrotask(() => document.querySelector(".dest .mini-row.on")?.scrollIntoView({ block: "nearest" }));
+
+  // The words of the menu line up with the word it opens at.
+  const spot = () => {
+    const a = p.anchor ?? placeAnchor();
+    const left = `${Math.max(12, Math.min(a.x - 18, innerWidth - 312))}px`;
+    return a.up ? { left, bottom: `${innerHeight - a.y}px` } : { left, top: `${Math.max(12, Math.min(a.y, innerHeight - HEIGHT))}px` };
+  };
 
   return (
-    <div
-      class={p.anchored ? "scrim-clear" : "scrim top"}
-      onMouseDown={(e) => e.target === e.currentTarget && p.onClose()}
-    >
-      <div
-        class="palette dest"
-        classList={{ "dest-popover": !!p.anchored }}
-        style={p.anchored ? { left: `${Math.max(12, Math.min(p.anchored.x, innerWidth - 420))}px`, top: `${Math.min(p.anchored.y, innerHeight - 360)}px` } : undefined}
-        role="dialog"
-        aria-label={p.what ? `Move ${p.what}` : "Where it goes"}
-      >
-        <div class="dest-field">
-          <span class="dest-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-              <path d="M10 13h6M13 10l3 3-3 3" />
-            </svg>
-          </span>
-          <label class="dest-label">
-            <span class="dest-what">{p.what ? `Move “${p.what}” to` : "Where it goes"}</span>
-            <input
-              ref={input}
-              placeholder="A collection, a note or a day…"
-              value={q()}
-              onInput={(e) => {
-                setQ(e.currentTarget.value);
-                setI(0);
-              }}
-              onKeyDown={(e) => (key(e), show())}
-            />
-          </label>
-          <Show when={p.from}>
-            <span class="dest-from">now in {folderName(p.from!)}</span>
-          </Show>
-        </div>
-        <div class="palette-list">
+    <div class="scrim-clear" onMouseDown={(e) => e.target === e.currentTarget && p.onClose()}>
+      <div class="menu mini dest" style={spot()} role="dialog" aria-label={`Move ${p.what}`}>
+        <input
+          ref={input}
+          class="mini-ask"
+          aria-label={`Move ${p.what} to`}
+          placeholder={Array.isArray(p.exclude) ? `Move ${p.what} to` : "Move to a collection, a note or today"}
+          value={q()}
+          onInput={(e) => {
+            setQ(e.currentTarget.value);
+            setI(0);
+          }}
+          onKeyDown={(e) => (key(e), show())}
+        />
+        <div class="mini-list">
           <For each={rows()}>
             {(r, k) => (
-              <>
-                <Show when={k() === 0 || groupOf(rows()[k() - 1]) !== groupOf(r)}>
-                  <Show when={groupOf(r) !== "New"}>
-                    <div class="dest-group">{groupOf(r)}</div>
-                  </Show>
-                </Show>
-                <button class="palette-row" classList={{ on: k() === i(), "dest-new": groupOf(r) === "New" }} onMouseMove={() => setI(k())} onClick={() => p.onPick(r.t)}>
-                  <span class="row-icon">
-                    <Show
-                      when={groupOf(r) !== "New"}
-                      fallback={
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                          <path d="M12 5v14M5 12h14" />
-                        </svg>
-                      }
-                    >
-                      <Show
-                        when={r.t.kind !== "note"}
-                        fallback={
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                            <path d="M6 3h9l4 4v14H6z" />
-                          </svg>
-                        }
-                      >
-                        <Mark folder={r.folder} size={13} />
-                      </Show>
-                    </Show>
-                  </span>
-                  <span class="row-label">{r.label}</span>
-                  <span class="row-sub">
-                    {r.t.kind === "folder" && count(r.folder) !== undefined ? `${count(r.folder)} ${count(r.folder) === 1 ? "note" : "notes"}` : r.t.kind === "note" ? folderName(r.folder) : r.sub}
-                  </span>
-                  <Show when={k() === i()} fallback={<Show when={!q() && k() < 9}><kbd class="dest-num">{k() + 1}</kbd></Show>}>
-                    <kbd>↵</kbd>
-                  </Show>
-                </button>
-              </>
+              <button type="button" class="mini-row" classList={{ on: k() === i() }} onMouseMove={() => setI(k())} onClick={() => p.onPick(r.t)}>
+                <span class="mini-name">{r.t.kind === "day" ? "Today" : r.label}</span>
+                <span class="mini-side">
+                  {sideOf(r)}
+                  {k() === i() ? " ↵" : ""}
+                </span>
+              </button>
             )}
           </For>
-          <Show when={!rows().length}>
-            <p class="muted pad">No notes or folders yet.</p>
+          <Show when={q().trim() && !rows().length}>
+            <p class="mini-none">Nothing by that name.</p>
           </Show>
         </div>
-        <footer class="dest-foot">
-          <KeyHints hints={[["↑ ↓", "choose"], !q() && ["1–9", "pick"], ["Enter", p.what ? "move" : "choose"], ["Esc", "back"]]} />
-          <span class="grow" />
-          <Show when={p.what}>
-            <span class="muted small">Undo is on the toast</span>
-          </Show>
-        </footer>
       </div>
     </div>
   );

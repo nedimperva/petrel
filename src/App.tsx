@@ -18,14 +18,13 @@ import { copyBody } from "./collection/snippetText";
 import { plainText } from "./copy";
 import { forgetSnippets } from "./editor/snippets";
 import { showSteps, startSteps, stepDone, STEPS_KEY } from "./firstSteps";
-import Destination, { type Target } from "./inbox/Destination";
+import Destination, { type Anchor, type Target } from "./inbox/Destination";
 import { fileCapture } from "./inbox/file";
 import { keepUntil, laterOf, parseLater } from "./inbox/later";
 import { addDays, JOURNAL, listName, today } from "./journal/days";
 import Petrel from "./joy/Petrel";
 import { typingSound } from "./joy/sound";
 import { keyLabel, matches, parseKeyMap, setCustomKeys, setSystemKeys } from "./keys";
-import { learnKeys, USED_KEY } from "./learned";
 import { loadLibrary } from "./library/data";
 import FacePicker from "./library/FacePicker";
 import { toCopy } from "./library/faces";
@@ -139,7 +138,7 @@ export default function App() {
   const [noteFolder, setNoteFolder] = createSignal<string | null>(null);
   const [switcher, setSwitcher] = createSignal<{ ids: number[]; i: number; shown: boolean; notes: NoteSummary[] } | null>(null);
   const [settings, setSettings] = createSignal<false | Section | "all">(false);
-  const [moving, setMoving] = createSignal<{ note: Note; anchor?: { x: number; y: number } } | null>(null);
+  const [moving, setMoving] = createSignal<{ note: Note; anchor?: Anchor } | null>(null);
   const [movingMany, setMovingMany] = createSignal<NoteSummary[] | null>(null);
   const [facing, setFacing] = createSignal<string | null>(null);
   const [week, setWeek] = createSignal(false);
@@ -697,7 +696,6 @@ export default function App() {
     setSideOn(sidePref && innerWidth >= SIDEBAR_DOCK_PX);
     setCustomKeys(parseKeyMap(stored["ui.keys"] ?? "{}"));
     setLaterMap(parseLater(stored[LATER_KEY]));
-    learnKeys(stored[USED_KEY], (k, v) => s.setUiSetting(k, v));
     startSteps(stored[STEPS_KEY], (k, v) => s.setUiSetting(k, v));
     try {
       const r = JSON.parse(stored["ui.recent"] ?? "[]");
@@ -759,7 +757,8 @@ export default function App() {
 
   /** The one thing the title bar says: where the open note is. */
   const place = () => {
-    if (settings()) return "Settings";
+    // The rail says "Settings" already.
+    if (settings()) return "";
     const st = stage();
     if (st.kind === "inbox-clear") return "Inbox";
     if (st.kind === "copy") return folderName(st.folder);
@@ -885,7 +884,7 @@ export default function App() {
                   onClose={() => {}}
                   onCopied={() => setRev((r) => r + 1)}
                   onEdit={(id) => void setNoteStage({ id, folder: c.folder, focus: true })}
-                  onMove={(n) => setMoving({ note: n })}
+                  onMove={(n, anchor) => setMoving({ note: n, anchor })}
                   onFileTarget={(n, t) => void fileOne(n, t)}
                   onFile={(n, sg) => void fileSuggested(n, sg)}
                   onLater={c.folder === "inbox" ? keepLater : undefined}
@@ -908,7 +907,6 @@ export default function App() {
                   inspector={inspector()}
                   onInspector={setInspector}
                   onOpen={(id) => void openNote(id, pane() !== null)}
-                  onFolder={(folder) => void openPlace(folder === "inbox" ? "inbox" : `c:${folder.split("/")[0]}`)}
                   onHome={() => void newNote()}
                   onHistory={() => setInspector("history")}
                   onAiSetup={() => setSettings("ai")}
@@ -989,15 +987,14 @@ export default function App() {
         />
       </Show>
 
-      {/* Lightweight Move Popover / Picker */}
       {/* Keyed: Destination reads these while it closes, and an accessor from an unkeyed Show throws by then. */}
       <Show when={moving()} keyed>
         {(m) => (
           <Destination
             exclude={m.note.id}
-            what={m.note.folder === "inbox" ? undefined : m.note.title}
+            what={m.note.folder === "inbox" ? "this capture" : m.note.title}
             from={m.note.folder === "inbox" ? undefined : m.note.folder}
-            anchored={m.anchor}
+            anchor={m.anchor}
             onPick={(t) => void fileOne(m.note, t)}
             onClose={() => setMoving(null)}
           />

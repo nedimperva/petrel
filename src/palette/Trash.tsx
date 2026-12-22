@@ -94,8 +94,7 @@ export default function Trash(p: { onClose(): void; onOpen(id: number): void; on
     <div class="scrim top" onMouseDown={(e) => e.target === e.currentTarget && p.onClose()}>
       <div class="palette trash" classList={{ previewing: items() === null || !!sel() }} role="dialog" aria-label="Trash">
         <div class="palette-field">
-          <span class="spark">⌫</span>
-          <input class="palette-input" ref={input} placeholder="The trash. Type to narrow…" value={q()} onInput={(e) => (setQ(e.currentTarget.value), setI(0))} onKeyDown={key} />
+          <input class="palette-input" ref={input} placeholder="Find in the trash" value={q()} onInput={(e) => (setQ(e.currentTarget.value), setI(0))} onKeyDown={key} />
           <span class="muted small nowrap">{items() ? `${shown().length} in the trash` : ""}</span>
         </div>
         <div class="palette-body">
@@ -103,13 +102,8 @@ export default function Trash(p: { onClose(): void; onOpen(id: number): void; on
             <For each={shown()}>
               {(t, k) => (
                 <button class="palette-row" classList={{ on: k() === i() }} onMouseMove={() => setI(k())} onClick={() => void putBack(t)}>
-                  <span class="row-icon">{t.folder ? "▤" : "¶"}</span>
-                  <span class="row-two">
-                    <span class="row-label">{t.title}</span>
-                    <span class="row-used">
-                      from {where(t)} · {ago(t.at)}
-                    </span>
-                  </span>
+                  <span class="row-label row-title">{t.title}</span>
+                  <span class="row-sub">{where(t)}</span>
                 </button>
               )}
             </For>
@@ -120,10 +114,8 @@ export default function Trash(p: { onClose(): void; onOpen(id: number): void; on
           <Show when={sel()}>
             {(t) => (
               <article class="palette-peek" aria-label={`Preview of ${t().title}`}>
-                <p class="peek-meta">
-                  {t().from} · trashed {ago(t().at)}
-                </p>
                 <h2 class="peek-title">{t().title}</h2>
+                <p class="peek-time">Deleted {ago(t().at)}</p>
                 <For each={peek().split(/\n{2,}/).slice(0, 30)}>{(para) => <p class="peek-text">{para}</p>}</For>
               </article>
             )}
@@ -137,7 +129,6 @@ export default function Trash(p: { onClose(): void; onOpen(id: number): void; on
               {sure() ? `Delete ${old()} for good? Click again` : `Empty ${old()} older than ${OLD_DAYS} days`}
             </button>
           </Show>
-          <KeyHints hints={[["Esc", "back"]]} />
         </footer>
       </div>
     </div>

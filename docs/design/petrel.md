@@ -42,8 +42,7 @@ something closes, the focus goes back where it was; every overlay comes and goes
 No global hotkey is Ctrl Alt with a key: that is AltGr on many keyboards (AltGr V is `@` in Bosnian), so it would
 take a character from every app. The picker is `Ctrl Shift Space`, the note beside `Ctrl Shift Enter`.
 
-Every screen ends with the same one-line footer of its keys (`src/ui.tsx`, `KeyHints`). Every shortcut is listed in
-`src/keys.ts`; Settings › Keys changes the app's own for this computer, `Ctrl /` (or `?` outside text) shows them all.
+Every shortcut is listed in `src/keys.ts`; Settings › Keys changes the app's own for this computer, `Ctrl /` (or `?` outside text) shows them all.
 
 In the capture window `@` says where a capture goes: `@recipes` (a collection), `@today`, `@fri`, `@nov20` (a day),
 `@Groceries` (a note). `#` is only ever a heading and `>` only a quote. Old `#word` and `>Note` routing is gone.
@@ -210,7 +209,7 @@ From the post-0.3.0 list (https://claude.ai/artifact/PJA2vRcgFnSSPGLYob8tVy), it
 
 - **Bugs and the page (1–11, 13–18, 21, 27, 44).** Stock CodeMirror keys that clash are dropped
   (`editor/stockKeys.ts`, with a test). Half-height blank lines, warmer paper, Night, typewriter scrolling, a
-  fade between notes. Learned keys leave the key line (`learned.ts`). First steps (`firstSteps.ts`). Ctrl E is a
+  fade between notes. First steps (`firstSteps.ts`). Ctrl E is a
   reading view (`note/Reading.tsx`, chords over words for songs). Today's page has the week strip, a thread to
   earlier days, the day's tally and Google Calendar events (`src-tauri/src/calendar.rs`, read-only scope added
   to the Google sign-in). The tray shows a sync dot.
@@ -270,7 +269,7 @@ are in `src/styles/tokens.css`.
 |---|---|
 | Main | The writing page, or the library (`Ctrl L`) over it. No home, no sidebar. |
 | Capture | `Ctrl Alt Space`, `petrel --capture`. No frame. One line of footer: where it goes, `Tab` to choose, `Esc` done. |
-| Quick picker | `Ctrl Shift Space`, `petrel --picker`. No frame. Search, a peek pane, blanks filled inline, `Enter` copies and closes. |
+| Quick picker | `Ctrl Shift Space`, `petrel --picker`. No frame. Search, a peek pane, blanks filled inline, `Enter` pastes into the app in front, `Ctrl Enter` only copies. |
 
 On Wayland the compositor binds the keys: `bind = SUPER, N, exec, petrel --capture` and
 `bind = SUPER, V, exec, petrel --picker`.
@@ -308,9 +307,10 @@ one change: the Quick Bar keeps two tabs, and Copy shows only things to copy, ne
 - One control per job: underlined words for tabs and versions, numbered slots for places, at most one filled
   button, at most three keys in a key line plus Esc.
 
-## Calmer screens, rows 1 and 2 (2026-12-22)
+## Calmer screens (2026-12-22)
 
-Canvas: https://claude.ai/artifact/QfMMkq7SP5SRFUZtESZ3Sd. Nine rows; the owner said yes to 1 and 2, the rest wait.
+Canvas: https://claude.ai/artifact/QfMMkq7SP5SRFUZtESZ3Sd. All nine rows, built. The owner's words are in the
+writing face, Petrel's in the other.
 
 - **The page stays still.** The text is 640 px wide and starts at one place (`--col-left` on `.app` in `base.css`):
   the middle of the window, at least 72 px from the sidebar. A list, the margin or the read view never moves it; only
@@ -322,3 +322,18 @@ Canvas: https://claude.ai/artifact/QfMMkq7SP5SRFUZtESZ3Sd. Nine rows; the owner 
   `+` makes a page in the open collection. One word sets the order and changes it. The colour and mark of a
   collection no longer show in the sidebar.
 - A note opened from a list does not take the keys (`load(…, focus)` in `editor.ts` and `saver.ts`).
+- **Today.** The date and `‹ ›` on one line; an entry's time alone above it, no rule or dot. The margin is the schedule,
+  what is still open, and the month folded behind its name. History and related notes are not in a day's margin.
+- **Inbox.** The capture as text, and one line under it: `File to 1 Today 2 Prompts 3 Snippets m More`, then what else
+  can be done. Claude's picks take the first places (✦).
+- **Something to copy** looks like a page. One button, Copy; "Copy as…" has the other ways. A blank is a word with a
+  line under it: dotted while it waits, heavy where you are, plain once filled (`.inline-blank`, every window).
+- **Ctrl K** opens on the last six notes; commands come with typing. No icons and no blur.
+- **The Quick Bar** is one bar over a list. **`Enter` pastes** into the app you came from and `Ctrl Enter` only copies
+  (it was the other way round); `Shift Enter` pastes into a terminal. When the app in front is not known `Enter`
+  copies, and the button says so. The keys are sent before the window is put away for good, so a refused paste brings
+  it back to say it (`paste.rs`). A quote shows no Markdown; the file still has it.
+- **One small menu** (`.menu.mini` in `overlays.css`) for `Ctrl J`, Move, "Copy as…" and the capture's places: 300 px,
+  words only, beside what it acts on. It opens on the few usual things and typing finds the rest.
+- **Settings** has no boxes. The categories are where the sidebar was, the text where a page's is.
+- The key hints that left once learned are gone with the key lines (`learned.ts`); `Ctrl /` lists every key.

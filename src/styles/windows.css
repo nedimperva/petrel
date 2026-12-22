@@ -17,65 +17,17 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-columns: 256px minmax(0, 1fr);
 }
 .picker-body .palette-list {
-  border-right: 1px solid var(--line);
-}
-.picker-row {
-  gap: 10px;
-}
-.picker-row-mark {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  display: grid;
-  place-items: center;
-  background: color-mix(in srgb, var(--hue, var(--accent)) 13%, transparent);
-  color: var(--hue, var(--accent));
-}
-.picker-blanks {
-  flex: none;
-  white-space: nowrap;
+  padding: 0 8px 8px;
 }
 .picker-peek {
-  padding: var(--s-4);
+  padding: 6px 28px var(--s-4) 20px;
   overflow: auto;
-  background: var(--sheet);
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
-}
-.picker-peek-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--s-3);
-  padding-bottom: var(--s-3);
-  border-bottom: 1px solid var(--line);
-}
-.picker-peek-meta {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.picker-peek-sub {
-  color: var(--faint);
-  font-weight: 400;
-}
-.picker-peek-title {
-  margin: 0;
-  font: 600 var(--t-lg) / 1.25 var(--font-ui);
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.picker-peek-title.serif {
-  font-family: var(--font-write);
-  font-weight: 500;
 }
 .picker-peek-body {
   flex: 1;
@@ -113,12 +65,12 @@
 }
 .picker-foot {
   display: flex;
-  gap: var(--s-4);
-  padding: 8px var(--s-4);
-  border-top: 1px solid var(--line);
-  background: var(--paper);
+  gap: 18px;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 8px 20px;
   color: var(--muted);
-  font-size: var(--t-xs);
+  font-size: var(--t-sm);
 }
 
 @keyframes breathe {
@@ -159,14 +111,12 @@
 /* A press answers at once. */
 .btn,
 .icon-btn,
-.qb-dest,
-.qb-help {
+.qb-dest {
   transition: transform var(--d-fast) var(--ease);
 }
 .btn:not(:disabled):active,
 .icon-btn:not(:disabled):active,
-.qb-dest:active,
-.qb-help:active {
+.qb-dest:active {
   transform: scale(0.97);
 }
 
@@ -205,41 +155,24 @@
     color: var(--ink);
   }
 }
+/* The words selected in the app, in italics, and under them where they are from. */
 .qb-capture .cm-line.cap-quote-line {
-  background: var(--sunk);
+  position: relative;
+  padding-right: 36px;
   color: var(--ink-2);
-  font-size: 0.86em;
-  padding-left: 12px;
-  padding-right: 12px;
+  font-size: 16px;
+  font-style: italic;
 }
-.qb-capture .cm-line.cap-quote-line:first-child {
-  border-radius: var(--r-md) var(--r-md) 0 0;
-  padding-top: 6px;
+.qb-capture .cm-line.cap-quote-gap {
+  font-size: 4px;
 }
-.qb-capture .cm-line.cap-quote-line:not(:has(+ .cap-quote-line)) {
-  border-radius: 0 0 var(--r-md) var(--r-md);
-  padding-bottom: 6px;
-}
-
-/* ---- picker: where a card was used last, and filling it in beside its text ------------------------------------ */
-
-.row-two {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.row-two .row-label {
-  flex: none;
-}
-.row-used {
-  font-size: var(--t-xs);
+.qb-capture .cm-line.cap-quote-source {
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font: 400 var(--t-sm) / 1.6 var(--font-ui);
 }
+
+/* ---- filling a card in beside its text ---------------------------------------------------------------------- */
+
 .fill.fill-split {
   display: flex;
   flex-direction: column;
@@ -400,9 +333,9 @@ button.fill-key {
 .capture-text-host.away {
   display: none;
 }
-/* A scratch page is the capture's paper with its colour as a thin edge on the left. */
+/* A scratch page is the capture's paper with a thin edge on the left. */
 .scratch-host {
-  box-shadow: inset 3px 0 0 var(--hue);
+  box-shadow: inset 3px 0 0 var(--line-strong);
 }
 .cap-saved {
   color: var(--faint);
@@ -459,15 +392,6 @@ button.fill-key {
   color: var(--bad);
 }
 
-/* The picker's search mark: the same glass as the title bar's, sized and centred like Ctrl K's spark. */
-.picker-glass {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  color: var(--accent);
-}
-
 /* The heading over the notes that match in the picker. */
 .picker-section {
   padding: 10px 10px 4px;
@@ -484,36 +408,37 @@ button.fill-key {
   height: 100%;
   background: var(--raised);
   border: 1px solid var(--line);
+  font-size: var(--t-md);
   box-sizing: border-box;
   overflow: hidden;
 }
 .quickbar.leaving > * {
   visibility: hidden;
 }
+/* One bar: the tabs, then the search or the place. */
 .qb-top {
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--s-3);
-  padding: 8px var(--s-3);
-  border-bottom: 1px solid var(--line);
-  background: var(--paper);
+  gap: 18px;
+  height: 48px;
+  padding: 0 20px;
 }
-.qb-search-wrap {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
+.qb-bar {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--line);
 }
 .qb-search {
   flex: 1;
   min-width: 0;
+  height: 100%;
+  padding: 0 !important;
   border: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
-  padding: 2px 4px !important;
-  font-size: var(--t-md) !important;
+  font-size: var(--t-rd) !important;
 }
 .qb-peek-inner {
   display: flex;
@@ -532,7 +457,6 @@ button.fill-key {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--paper);
 }
 .qb-capture.away {
   display: none;
@@ -541,17 +465,13 @@ button.fill-key {
   background: transparent;
 }
 
-/* Two tabs as underlined words: where you are, not a control to fiddle with. */
 .qb-tabs {
   display: flex;
-  gap: var(--s-4);
-  align-self: stretch;
+  gap: 18px;
 }
 .qb-tab {
-  padding: 10px 0 8px;
-  border-bottom: 2px solid transparent;
+  padding: 6px 0;
   color: var(--muted);
-  font: 500 var(--t-sm) / 1 var(--font-ui);
 }
 @media (hover: hover) and (pointer: fine) {
   .qb-tab:hover {
@@ -561,12 +481,6 @@ button.fill-key {
 .qb-tab.on {
   color: var(--ink);
   font-weight: 600;
-  border-bottom-color: var(--accent);
-}
-.quickbar .qb-top {
-  padding-top: 0;
-  padding-bottom: 0;
-  padding-left: var(--s-4);
 }
 .qb-from {
   min-width: 0;
@@ -574,24 +488,32 @@ button.fill-key {
   align-items: center;
   gap: 4px;
   color: var(--muted);
-  font-size: var(--t-xs);
+  font-size: var(--t-sm);
 }
 .qb-from-text {
+  display: block;
   min-width: 0;
-  max-width: 200px;
+  max-width: 230px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ink-2);
 }
-.quickbar > .qb-search {
-  flex: none;
-  padding: 10px var(--s-4) !important;
-  border-bottom: 1px solid var(--line) !important;
-  border-radius: 0 !important;
-}
 .quickbar .picker-row {
+  min-height: 32px;
+  padding: 3px 12px;
+  border-radius: 6px;
   cursor: default;
+}
+.quickbar .row-title {
+  font-size: 14.5px;
+}
+.quickbar .picker-row .row-sub {
+  flex: none;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--t-xs);
 }
 @media (hover: hover) and (pointer: fine) {
   .quickbar .picker-row:not(.on):hover {
@@ -599,21 +521,22 @@ button.fill-key {
   }
 }
 .quickbar .picker-section {
-  padding: 12px 10px 4px;
-  font-size: var(--t-xs);
-  color: var(--faint);
+  padding: 12px 12px 4px;
 }
 .quickbar .picker-section:first-child {
   padding-top: 4px;
 }
-.qb-peek-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s-3);
-  min-width: 0;
+.quickbar .inline-tpl:not(.code) {
+  font-size: 16px;
+  line-height: 1.7;
 }
-.qb-peek-head .picker-peek-title {
-  flex: 0 1 auto;
+.quickbar .act {
+  flex: none;
+}
+/* The capture's words start where the bar's do. */
+.quickbar .qb-capture .cm-content {
+  padding-left: 20px;
+  padding-right: 20px;
 }
 .qb-versions {
   display: flex;
@@ -635,63 +558,20 @@ button.fill-key {
   color: var(--accent-ink);
   border-bottom-color: var(--accent);
 }
-.qb-ver-hint {
-  margin-left: auto;
-  flex: none;
-  color: var(--faint);
-  font-size: var(--t-xs);
-}
 .picker-foot {
   align-items: center;
 }
-.qb-copy {
-  padding: 3px 12px;
-}
-.qb-link {
-  color: var(--muted);
-  white-space: nowrap;
-}
-@media (hover: hover) and (pointer: fine) {
-  .qb-link:hover {
-    color: var(--ink);
-    text-decoration: underline;
-  }
-}
-.qb-key {
-  color: var(--muted);
-  white-space: nowrap;
-}
-.qb-key b {
-  color: var(--ink);
-  font-weight: 600;
-}
-@media (hover: hover) and (pointer: fine) {
-  .qb-key:hover {
-    color: var(--ink);
-  }
-}
-
 /* Capture has no foot: where it goes, the scratch pages and the save state sit in the top bar. */
-.qb-dot-sep {
-  color: var(--faint);
-}
 .qb-dest {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  max-width: 220px;
-  padding: 3px 9px;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
-  border-radius: var(--r-sm);
-  background: color-mix(in srgb, var(--accent) 9%, var(--raised));
-  color: var(--accent-ink);
-  font: 500 var(--t-xs) / 1.2 var(--font-ui);
+  gap: 2px;
+  max-width: 240px;
+  padding: 6px 0;
+  color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.qb-caret {
-  color: var(--muted);
 }
 .cap-dots {
   display: inline-flex;
@@ -718,18 +598,18 @@ button.fill-key {
   box-sizing: border-box;
 }
 .cap-dot.filled::before {
-  border-color: var(--hue);
-  background: var(--hue);
+  border-color: var(--ink-2);
+  background: var(--ink-2);
 }
 .cap-dot.on::before {
   width: 9px;
   height: 9px;
-  border: 2px solid var(--hue);
+  border: 2px solid var(--ink-2);
   background: var(--raised);
 }
 .cap-dot.on.filled::before {
-  background: var(--hue);
-  box-shadow: 0 0 0 2px var(--raised), 0 0 0 3px var(--hue);
+  background: var(--ink-2);
+  box-shadow: 0 0 0 2px var(--raised), 0 0 0 3px var(--ink-2);
   border-width: 0;
   width: 7px;
   height: 7px;
@@ -742,82 +622,21 @@ button.fill-key {
   font-size: var(--t-xs);
   white-space: nowrap;
 }
-.qb-help {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  color: var(--muted);
-  font: 500 var(--t-xs) / 1 var(--font-ui);
-}
 .qb-menu-scrim {
   position: absolute;
   inset: 0;
   z-index: 20;
 }
-.qb-menu {
+.menu.qb-dest-menu {
   position: absolute;
-  top: 40px;
-  z-index: 21;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 5px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--raised);
-  box-shadow: var(--shadow-pop, 0 8px 24px rgb(0 0 0 / 0.14));
-  font-size: var(--t-sm);
-}
-.qb-dest-menu {
-  min-width: 200px;
-}
-.qb-keys-menu {
-  right: 10px;
-  gap: 6px;
-  padding: 10px 12px;
-  color: var(--ink-2);
-}
-.qb-menu-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 8px;
-  border-radius: var(--r-sm);
-  text-align: left;
-  color: var(--ink);
-}
-.qb-menu-row.on {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  color: var(--accent-ink);
-}
-.qb-menu-n {
-  width: 10px;
-  color: var(--faint);
-  font-size: var(--t-xs);
-}
-.qb-menu-foot {
-  padding: 5px 8px 2px;
-  border-top: 1px solid var(--line);
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: var(--t-xs);
-}
-.qb-keys-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.qb-keys-row .keys {
-  min-width: 78px;
-}
-.qb-capture .cm-line.cap-quote-line {
-  position: relative;
-  padding-right: 30px;
+  top: 44px;
+  width: 220px;
 }
 .cap-quote-x {
   position: absolute;
-  top: 4px;
-  right: 6px;
+  top: 3px;
+  right: 12px;
+  font-style: normal;
   width: 20px;
   height: 20px;
   border: 0;
@@ -829,12 +648,11 @@ button.fill-key {
 }
 @media (hover: hover) and (pointer: fine) {
   .qb-dest:hover,
-  .qb-help:hover,
   .cap-quote-x:hover {
     color: var(--ink);
   }
-  .qb-menu-row:not(.on):hover {
-    background: var(--sunk);
+  .qb-dest-menu .mini-row:hover {
+    background: var(--hover);
   }
   .cap-dot:hover::before {
     border-color: var(--ink-2);
