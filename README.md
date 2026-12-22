@@ -51,18 +51,18 @@ shorten, continue or explain your text and answer questions from your notes, but
 | Where | Keys |
 |---|---|
 | Anywhere | `Ctrl K` search, commands or ask (`in:travel`, `is:pinned`, `when:today`, `when:week`, `has:link`, `has:picture`, `has:task`; a plain "today" or "pinned" is offered as a filter, Tab takes it) · `Ctrl P` find a note · `Ctrl N` new note · `Ctrl D` today's page · `Ctrl L` library · `Ctrl 0` the sidebar · `Ctrl Tab` the note before (hold `Ctrl` for the last few) · `Ctrl Shift Enter` a note beside · `Ctrl ,` settings |
-| Settings | `Ctrl ,` or the sliders in the title bar: General, Writing, Look, Capture, Keys (click a shortcut, press the new keys; on Omarchy the capture and picker show the `bind` line to copy), AI, About |
+| Settings | `Ctrl ,` or the sliders at the foot of the sidebar: General, Writing, Look, Capture, Keys (click a shortcut, press the new keys; on Omarchy the capture and picker show the `bind` line to copy), AI, About |
 | Shortcuts | `Ctrl /`, or `?` when not typing: every shortcut on this computer |
-| Sidebar | click a collection to open it · `F2` or a double-click renames it · right-click or `⋯`: colour and mark, pages or to copy, a collection inside, show in the folder, the trash · "New collection" makes one |
+| Sidebar | click a collection to open its list in the sidebar's place, `Esc` or `‹` goes back · `F2` or a double-click renames it · right-click or `⋯`: colour and mark, pages or to copy, a collection inside, show in the folder, the trash · `+` beside Collections makes one |
 | Ctrl K | the last row asks your notes · an answer: `Tab` ask again · `Ctrl Enter` save the exchange · "Open tasks in every note": `x` tick · `Enter` open · `Esc` in a panel goes back to Ctrl K |
 | Today's page | opens on a new line with the time · `Alt ←` `Alt →` other days · `Enter` on an empty line stamps the time · the week is in `Ctrl K` |
-| A note | headings, links and related notes in the right margin · `Ctrl J` or `/` on an empty line: the AI menu (`↑` `↓` choose, type to narrow or to ask; your prompts at the end) · `Ctrl Shift C` copy as Markdown · `Ctrl H` history · `Ctrl M` move it · `[[` link · `Alt Enter` follow it · `Shift Enter` open it beside · `Esc` close the note beside |
+| A note | headings, links and related notes in the right margin · `Ctrl J` or `/` on an empty line: the AI menu (`↑` `↓` choose, type to find your prompts or to ask) · `Ctrl Shift C` copy as Markdown · `Ctrl H` history · `Ctrl M` move it · `[[` link · `Alt Enter` follow it · `Shift Enter` open it beside · `Esc` close the note beside |
 | Library | a list beside the item, always open · `↑` `↓` or `j` `k` move · `Enter` copy (in the inbox: file) · `c` copy · `e` edit · `p` pin · `t` look, and pages or things to copy · `/` filter · `m` move, `d` delete, `r` one at a time in the inbox · `z` undo · `Esc` back to writing |
 | Inbox review | `1`–`6` file · `/` somewhere else · `Space` keep for later · `e` edit · `d` delete · `s` suggest a home · `z` undo · `Esc` stop |
 | An opened card | `Enter` copy (fill the blanks first) · `Tab` next blank · `Alt ←` `Alt →` other versions · `↑` earlier answers · `1`–`9` pick a choice · `e` edit · in the inbox: `m` move · `s` suggest a home · `1`–`3` pick one · `d` delete |
 | To settle (a card in the inbox) | `1` keep the note · `2` keep the other text · `3` or `b` keep both · `Esc` later |
-| Capture window | `@topic`, `@today`, `@fri`, `@nov20` or `@Note` says where it goes · `Ctrl K` choose from a list · `Ctrl D` today's page or the inbox · `?` the keys · `Esc` done (an empty capture is dropped) · `Ctrl Enter` done, or a new capture when adding to the last one |
-| Quick picker | type to find (things to copy; matching notes after them) · `Enter` copy and close · `Ctrl Enter` copy and paste into the app (`Ctrl Shift Enter` for a terminal; on Linux it needs `wtype`, or `xdotool` on X11) · `Alt ←` `Alt →` other versions · `Tab` next blank · `Ctrl O` open in Petrel |
+| Capture window | `@topic`, `@today`, `@fri`, `@nov20` or `@Note` says where it goes · `Ctrl D` today's page or the inbox · `Ctrl Tab` to Copy · `Esc` done (an empty capture is dropped) · `Ctrl Enter` done, or a new capture when adding to the last one |
+| Quick picker | type to find (things to copy; matching notes after them) · `Enter` paste into the app you came from (`Shift Enter` into a terminal; on Linux it needs `wtype`, or `xdotool` on X11) · `Ctrl Enter` only copy · with no app known, `Enter` copies · `Alt ←` `Alt →` other versions · `Tab` next blank · `Ctrl O` open in Petrel |
 
 The design: [docs/design/petrel.md](docs/design/petrel.md). Notes rules: [docs/design/notes.md](docs/design/notes.md).
 Command line: [docs/cli.md](docs/cli.md).
@@ -132,8 +132,8 @@ quick bar)$`, and the same for `center` and `pin`). Hyprland 0.53 changed rules 
 effects (`windowrule = match:title ^(Petrel quick bar)$, float on, center on, pin on`); check the Hyprland
 wiki for the version you run.
 
-`Esc` or `Ctrl Enter` saves and closes it; `@recipes`, `@today`, `@fri` or `@Groceries` says where it goes, and
-`Ctrl K` picks a place from a list. The capture window stays on top.
+`Esc` or `Ctrl Enter` saves and closes it; `@recipes`, `@today`, `@fri` or `@Groceries` says where it goes, and so
+does the place in its bar. The capture window stays on top.
 Opened again within two minutes, it adds to the last capture; `Ctrl Enter` makes the new text its own.
 In `npm run dev` the capture window is [http://localhost:1420/?capture](http://localhost:1420/?capture).
 

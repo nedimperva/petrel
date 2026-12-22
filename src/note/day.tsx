@@ -1,6 +1,6 @@
-// A day's page (journal/YYYY-MM-DD.md): the date on one line with the days either side, and in the margin a month
-// to choose from, the day's schedule, the tasks still open, and a line to the inbox. A new entry is Ctrl Enter,
-// named in the key line. Split from NotePage.tsx, which owns the text.
+// A day's page (journal/YYYY-MM-DD.md): the date on one line with the days either side, and in the margin the day's
+// schedule, the tasks still open, and the month folded behind its name. A new entry is Ctrl
+// Enter. Split from NotePage.tsx, which owns the text.
 
 import { createEffect, createMemo, createSignal, For, on, Show, type Accessor } from "solid-js";
 import { api, errText, type CalEvent, type Note, type OpenTask } from "../api";
@@ -61,10 +61,9 @@ export function createDay(o: { dayPage: Accessor<string | null>; note: Accessor<
     v.focus();
   }
 
-  // On today's page: tasks still open on earlier days' pages, tasks due today/overdue, and today's inbox count.
+  // On today's page: tasks still open on earlier days' pages, and tasks due today or overdue.
   const [carried, setCarried] = createSignal<OpenTask[]>([]);
   const [dueNow, setDueNow] = createSignal<{ t: OpenTask; due: string }[]>([]);
-  const [capturedToday, setCapturedToday] = createSignal(0);
 
   createEffect(
     on(
@@ -73,11 +72,10 @@ export function createDay(o: { dayPage: Accessor<string | null>; note: Accessor<
         if (k === null) {
           setCarried([]);
           setDueNow([]);
-          setCapturedToday(0);
           return;
         }
         void api().then(async (s) => {
-          const [tasks, inbox] = await Promise.all([s.openTasks().catch(() => []), s.listNotes({ folder: "inbox", limit: 1000 }).catch(() => [])]);
+          const tasks = await s.openTasks().catch(() => []);
           setCarried(
             tasks
               .filter((t) => t.folder === JOURNAL && t.title < today())
@@ -93,9 +91,6 @@ export function createDay(o: { dayPage: Accessor<string | null>; note: Accessor<
               .sort((a, b) => a.due.localeCompare(b.due))
               .slice(0, 8),
           );
-          const start = new Date();
-          start.setHours(0, 0, 0, 0);
-          setCapturedToday(inbox.filter((n) => n.modifiedAt >= start.getTime()).length);
         });
       },
     ),
@@ -160,33 +155,31 @@ export function createDay(o: { dayPage: Accessor<string | null>; note: Accessor<
     }
   }
 
-  return { journal, events, writeUnder, openList, capturedToday, bringHere, tickTask };
+  return { journal, events, writeUnder, openList, bringHere, tickTask };
 }
 
 export type DayState = ReturnType<typeof createDay>;
 
-export function DayHead(p: { day: string; tally: string; state: DayState; onDay(day: string): void; onNewEntry(): void }) {
+const Chevron = (p: { d: string }) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d={p.d} />
+  </svg>
+);
+const LEFT = "m15 6-6 6 6 6";
+const RIGHT = "m9 6 6 6-6 6";
+
+export function DayHead(p: { day: string; onDay(day: string): void }) {
   return (
     <div class="day-head">
-      <div class="day-heading-row">
-        <h1 class="day-title">{headTitle(p.day)}</h1>
-        <span class="day-nav">
-          <button type="button" class="icon-btn" title="The day before (Alt ←)" aria-label="The day before" onClick={() => p.onDay(addDays(p.day, -1))}>
-            ‹
-          </button>
-          <button type="button" class="icon-btn" title="The day after (Alt →)" aria-label="The day after" onClick={() => p.onDay(addDays(p.day, 1))}>
-            ›
-          </button>
-        </span>
-      </div>
-      <div class="day-sub">
-        <span>{p.tally || (p.day === today() ? "Starts saving when you write" : "No entries")}</span>
-        <Show when={p.day !== today()}>
-          <button type="button" class="link small" onClick={() => p.onDay(today())}>
-            Back to today
-          </button>
-        </Show>
-      </div>
+      <h1 class="day-title">{headTitle(p.day)}</h1>
+      <span class="day-nav">
+        <button type="button" class="icon-btn" title="The day before (Alt ←)" aria-label="The day before" onClick={() => p.onDay(addDays(p.day, -1))}>
+          <Chevron d={LEFT} />
+        </button>
+        <button type="button" class="icon-btn" title="The day after (Alt →)" aria-label="The day after" onClick={() => p.onDay(addDays(p.day, 1))}>
+          <Chevron d={RIGHT} />
+        </button>
+      </span>
     </div>
   );
 }
@@ -202,65 +195,28 @@ function headTitle(day: string): string {
   });
 }
 
-export function DayMargin(p: { day: string; state: DayState; onDay(day: string): void; onOpen(id: number): void; onInbox(): void }) {
+/** Folded until asked for, and then as it was left while Petrel is open: the day changes under it. */
+const [monthOpen, setMonthOpen] = createSignal(false);
+
+export function DayMargin(p: { day: string; state: DayState; onDay(day: string): void; onOpen(id: number): void }) {
   const [viewedMonth, setViewedMonth] = createSignal(p.day);
   createEffect(on(() => p.day, (d) => setViewedMonth(d)));
 
   const monthTitle = () =>
-    new Date(`${viewedMonth()}T12:00`).toLocaleDateString(undefined, {
+    new Date(`${viewedMonth()}T12:00`).toLocaleDateString("en-GB", {
       month: "long",
       year: viewedMonth().slice(0, 4) === today().slice(0, 4) ? undefined : "numeric",
     });
 
   return (
     <>
-      <section class="day-month-box" aria-label="Calendar">
-        <div class="day-month-head">
-          <span class="day-month-name">{monthTitle()}</span>
-          <span class="day-month-nav">
-            <Show when={viewedMonth().slice(0, 7) !== today().slice(0, 7) || p.day !== today()}>
-              <button type="button" class="link small" onClick={() => (setViewedMonth(today()), p.onDay(today()))}>
-                Today
-              </button>
-            </Show>
-            <button type="button" class="day-month-step" aria-label="Previous month" title="Previous month" onClick={() => setViewedMonth(shiftMonth(viewedMonth(), -1))}>
-              ‹
-            </button>
-            <button type="button" class="day-month-step" aria-label="Next month" title="Next month" onClick={() => setViewedMonth(shiftMonth(viewedMonth(), 1))}>
-              ›
-            </button>
-          </span>
-        </div>
-        <div class="day-grid">
-          <For each={["M", "T", "W", "T", "F", "S", "S"]}>{(w) => <span class="day-wd">{w}</span>}</For>
-          <For each={monthGrid(viewedMonth())}>
-            {(x) =>
-              x ? (
-                <button
-                  type="button"
-                  class="day-cell"
-                  classList={{ on: x === p.day, has: p.state.journal().has(x), today: x === today(), future: x > today() }}
-                  aria-label={dayTitle(x)}
-                  aria-current={x === p.day ? "date" : undefined}
-                  onClick={() => p.onDay(x)}
-                >
-                  {Number(x.slice(8))}
-                </button>
-              ) : (
-                <span />
-              )
-            }
-          </For>
-        </div>
-      </section>
-
       <Show when={p.state.events().length}>
         <section class="day-cal" aria-label="Schedule">
           <h4>Schedule</h4>
           <For each={p.state.events()}>
             {(e) => (
               <button type="button" class="cal-row" title="Click to start meeting notes under this time" onMouseDown={(ev) => ev.preventDefault()} onClick={() => p.state.writeUnder(e)}>
-                <span class="cal-time">{e.start || "all day"}</span>
+                <span class="cal-time">{e.start || "All day"}</span>
                 <span class="cal-title">{e.title}</span>
                 <span class="cal-add">+ note</span>
               </button>
@@ -270,10 +226,7 @@ export function DayMargin(p: { day: string; state: DayState; onDay(day: string):
       </Show>
       <Show when={p.day === today() && p.state.openList().length}>
         <section class="day-carried" aria-label="Carry-over and due tasks">
-          <div class="day-sec-head">
-            <h4>Still open</h4>
-            <span class="muted small">{p.state.openList().length}</span>
-          </div>
+          <h4>Still open</h4>
           <For each={p.state.openList()}>
             {(item) => (
               <div class="carried-item">
@@ -282,7 +235,7 @@ export function DayMargin(p: { day: string; state: DayState; onDay(day: string):
                   <span class="carried-text" classList={{ overdue: item.overdue }}>
                     {item.t.text.replace(/^\s*[-*+]\s+\[ \]\s*/, "")}
                   </span>
-                  <span class="carried-sub">
+                  <span class="carried-sub" classList={{ stays: item.overdue }}>
                     <button
                       type="button"
                       class="carried-src"
@@ -293,7 +246,7 @@ export function DayMargin(p: { day: string; state: DayState; onDay(day: string):
                       {item.badge}
                     </button>
                     <button type="button" class="carried-bring" onClick={() => void p.state.bringHere(item.t)} title="Move onto today's page">
-                      ↓ bring to today
+                      Bring to today
                     </button>
                   </span>
                 </div>
@@ -302,15 +255,46 @@ export function DayMargin(p: { day: string; state: DayState; onDay(day: string):
           </For>
         </section>
       </Show>
-      <Show when={p.day === today() && p.state.capturedToday()}>
-        {(k) => (
-          <section aria-label="Captured today">
-            <button type="button" class="day-inbox-line" onClick={p.onInbox}>
-              {k()} {k() === 1 ? "capture" : "captures"} from today in the inbox ›
-            </button>
-          </section>
-        )}
-      </Show>
+      <section class="day-month-box" aria-label="Calendar">
+        <div class="day-month-head">
+          <button type="button" class="day-month-name" aria-expanded={monthOpen()} onClick={() => setMonthOpen(!monthOpen())}>
+            {monthTitle()} <Chevron d={monthOpen() ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
+          </button>
+          <Show when={monthOpen()}>
+            <span class="day-month-nav">
+              <button type="button" class="day-month-step" aria-label="Previous month" title="Previous month" onClick={() => setViewedMonth(shiftMonth(viewedMonth(), -1))}>
+                <Chevron d={LEFT} />
+              </button>
+              <button type="button" class="day-month-step" aria-label="Next month" title="Next month" onClick={() => setViewedMonth(shiftMonth(viewedMonth(), 1))}>
+                <Chevron d={RIGHT} />
+              </button>
+            </span>
+          </Show>
+        </div>
+        <Show when={monthOpen()}>
+          <div class="day-grid">
+            <For each={["M", "T", "W", "T", "F", "S", "S"]}>{(w) => <span class="day-wd">{w}</span>}</For>
+            <For each={monthGrid(viewedMonth())}>
+              {(x) =>
+                x ? (
+                  <button
+                    type="button"
+                    class="day-cell"
+                    classList={{ on: x === p.day, has: p.state.journal().has(x), today: x === today(), future: x > today() }}
+                    aria-label={dayTitle(x)}
+                    aria-current={x === p.day ? "date" : undefined}
+                    onClick={() => p.onDay(x)}
+                  >
+                    {Number(x.slice(8))}
+                  </button>
+                ) : (
+                  <span />
+                )
+              }
+            </For>
+          </div>
+        </Show>
+      </section>
     </>
   );
 }

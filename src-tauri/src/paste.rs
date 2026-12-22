@@ -1,20 +1,27 @@
-//! The picker's Ctrl Enter: after the copy, the picker goes away and Petrel presses Ctrl V in the app that was
+//! The Quick Bar's Enter: after the copy, the bar goes away and Petrel presses Ctrl V in the app that was
 //! in front (Ctrl Shift V with Shift, for a terminal). Windows sends the keys with `SendInput`; Linux asks
 //! `wtype` on Wayland and `xdotool` on X11, since a Wayland app cannot type into another one by itself.
 
 use std::time::Duration;
 
-/// Hides the Quick Bar, waits for the app it came from to have the keyboard again, and pastes there.
+/// Hides the Quick Bar, waits for the app it came from to have the keyboard again, and pastes there. The window is
+/// only put away for good once the keys were sent: without a tray that ends Petrel, and when they were not taken the
+/// page shows itself again to say so.
 #[tauri::command]
 pub async fn paste_into_front(app: tauri::AppHandle, shift: bool) -> Result<(), String> {
-    crate::warm::hide(&app, "quickbar");
+    use tauri::Manager;
+    if let Some(w) = app.get_webview_window("quickbar") {
+        let _ = w.hide();
+    }
     tauri::async_runtime::spawn_blocking(move || {
         // The window manager gives focus back on its own; this is the time it takes, with room to spare.
         std::thread::sleep(Duration::from_millis(180));
         press(shift)
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())??;
+    crate::warm::hide(&app, "quickbar");
+    Ok(())
 }
 
 #[cfg(windows)]

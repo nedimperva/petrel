@@ -59,7 +59,7 @@ export const THEMES: { id: Theme; label: string }[] = [
   { id: "light", label: "Paper" },
   { id: "linen", label: "Linen" },
   { id: "dark", label: "Night" },
-  { id: "clock", label: "Follow the clock" },
+  { id: "clock", label: "By the clock" },
 ];
 export const FONTS: { id: WriteFont; label: string; css: string }[] = [
   { id: "literata", label: "Literata", css: "var(--font-write)" },

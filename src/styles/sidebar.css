@@ -1,25 +1,12 @@
-/* The sidebar. The main window only. */
+/* The one column on the left: the places, or the open list in their place. The main window only. */
 
-/* ---- the sidebar: where you are, on the left (as in Tern) ------------------------------------------------- */
-
-.app-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  position: relative;
-}
-.app-body > .view {
-  flex: 1;
-  min-width: 0;
-}
 .sidebar {
   position: absolute;
   inset: 0 auto 0 0;
   z-index: 35;
-  width: 240px;
+  width: var(--rail);
   display: flex;
   flex-direction: column;
-  padding: var(--s-3) var(--s-2) var(--s-2);
   box-sizing: border-box;
   background: var(--sunk);
   box-shadow: var(--shadow-lg);
@@ -28,7 +15,6 @@
   position: static;
   flex: none;
   box-shadow: none;
-  border-right: 1px solid var(--line);
 }
 .side-scrim {
   position: absolute;
@@ -36,54 +22,103 @@
   z-index: 34;
   background: var(--scrim);
 }
-.side-new {
+.rail-top {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 34px;
-  flex: none;
-  padding: 0 8px 0 10px;
-  margin-bottom: var(--s-3);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--raised);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--t-md);
-  font-weight: 500;
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
+  justify-content: space-between;
+  height: var(--titlebar-h);
+  padding: 0 10px 0 11px;
 }
-.side-new svg {
-  color: var(--accent);
+/* Settings covers the page and the column: the buttons for what is under it wait. */
+.app.in-settings .rail-top .icon-btn,
+.app.in-settings .titlebar-rail {
+  visibility: hidden;
 }
-.side-new .keys {
-  margin-left: auto;
-}
-.side-new .keys kbd {
-  border: 0;
-  background: none;
-  color: var(--muted);
-}
-.side-group {
+.rail-part {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  flex: none;
 }
+.rail-part.away {
+  display: none;
+}
+/* Find: one line, the same for the places (it opens Ctrl K) and for a list (it is the field itself). */
+.rail-find {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  height: 30px;
+  margin: 0 var(--s-2) 14px;
+  padding: 0 12px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: var(--t-md);
+}
+.rail-find input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+}
+.rail-find input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.rail-find:focus-visible,
+.rail-find:focus-within {
+  background: var(--hover);
+  outline: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rail-find:hover {
+    background: var(--hover);
+  }
+}
+.rail-key {
+  flex: none;
+  font-size: var(--t-xs);
+}
+.rail-find:focus-within .rail-key {
+  visibility: hidden;
+}
+button.rail-find:focus-within .rail-key {
+  visibility: visible;
+}
+
+/* ---- the places ------------------------------------------------------------------------------------------- */
+
 .side-scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  padding: 0 var(--s-2) var(--s-3);
+}
+.side-pins {
+  display: flex;
+  flex-direction: column;
+  margin-top: 18px;
+}
+.side-pin {
+  font-family: var(--font-write);
+  font-size: var(--t-rd);
 }
 .side-head {
-  margin: var(--s-4) 0 4px;
-  padding: 0 10px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+  padding: 0 2px 0 12px;
   font-size: var(--t-sm);
-  font-weight: 400;
   color: var(--muted);
 }
 .side-row {
@@ -94,44 +129,25 @@
   min-width: 0;
   height: 30px;
   flex: none;
-  padding: 0 6px 0 10px;
-  border: 0;
-  border-radius: var(--r-md);
-  background: none;
+  padding: 0 12px;
+  border-radius: 6px;
   color: var(--ink-2);
-  font: inherit;
   font-size: var(--t-md);
   text-align: left;
   box-sizing: border-box;
-  cursor: pointer;
 }
-.side-row svg {
-  flex: none;
-  color: var(--muted);
+.side-row.child {
+  padding-left: 26px;
+}
+.side-row.on {
+  background: var(--hover);
+  color: var(--ink);
+  font-weight: 500;
 }
 .side-row:focus-visible {
   outline: none;
   background: var(--hover);
   color: var(--ink);
-}
-@media (hover: hover) and (pointer: fine) {
-  .side-row:hover {
-    outline: none;
-    background: var(--hover);
-    color: var(--ink);
-  }
-}
-.side-row.on {
-  background: var(--accent-soft);
-  color: var(--ink);
-}
-.side-row.child {
-  padding-left: 30px;
-  height: 28px;
-  font-size: var(--t-sm);
-}
-.side-slot {
-  display: none;
 }
 .side-name {
   flex: 1;
@@ -140,29 +156,39 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The inbox and the tasks always say how many wait; a collection's ⋯ shows on the row you point at. */
 .side-count {
+  display: none;
   color: var(--muted);
-  font-size: var(--t-xs);
+  font-size: var(--t-sm);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
+.side-count.keep {
+  display: inline;
+}
 .side-more {
-  display: none;
   width: 20px;
+  margin-right: -6px;
   text-align: center;
   color: var(--muted);
   border-radius: var(--r-sm);
+  opacity: 0;
+}
+.side-row:focus-visible .side-more {
+  opacity: 1;
 }
 @media (hover: hover) and (pointer: fine) {
-  .side-row:hover .side-more {
-    display: inline-block;
+  .side-row:hover {
+    background: var(--hover);
+    color: var(--ink);
   }
-}
-@media (hover: hover) and (pointer: fine) {
   .side-row:hover .side-count {
-    display: none;
+    display: inline;
   }
-}
-@media (hover: hover) and (pointer: fine) {
+  .side-row:hover .side-more {
+    opacity: 1;
+  }
   .side-more:hover {
     background: var(--line);
     color: var(--ink);
@@ -183,12 +209,8 @@
   font: inherit;
   color: var(--ink);
 }
-.side-add {
-  margin-top: 6px;
-  color: var(--muted);
-}
 .side-hint {
-  margin: 4px 10px 0;
+  margin: 4px 12px 8px;
   font-size: var(--t-xs);
   color: var(--muted);
 }
@@ -196,10 +218,11 @@
   flex: none;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
-  padding: 8px 4px 0 10px;
-  border-top: 1px solid var(--line);
-  font-size: var(--t-xs);
+  height: 44px;
+  padding: 0 10px 0 20px;
+  font-size: var(--t-sm);
   color: var(--muted);
 }
 .side-root {
@@ -209,6 +232,240 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---- a list in their place ---------------------------------------------------------------------------------- */
+
+.ws-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ws-list-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  height: 30px;
+  padding: 0 20px 0 10px;
+  margin-bottom: 4px;
+}
+.rail-back {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding-right: 7px;
+  border-radius: 6px;
+}
+.rail-back svg {
+  flex: none;
+}
+.rail-back h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-md);
+}
+.rail-sort {
+  flex: none;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.ws-subs {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  padding: 0 20px 8px;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.ws-subs .on {
+  color: var(--ink);
+  font-weight: 500;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rail-back:hover {
+    background: var(--hover);
+  }
+  .rail-sort:hover,
+  .ws-subs button:hover {
+    color: var(--ink);
+  }
+}
+.ws-list-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--s-2) var(--s-3);
+}
+.ws-list-rows > .pad {
+  padding: 4px 12px;
+}
+.ws-row {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+}
+.ws-row.on {
+  background: var(--hover);
+}
+.ws-row.picked {
+  background: var(--accent-soft);
+}
+.ws-row-top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.ws-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 15px / 1.35 var(--font-write);
+  color: var(--ink);
+}
+.ws-row-title.capture {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ws-row-meta {
+  flex: none;
+  font-size: var(--t-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ws-row-meta.to-settle::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--settle);
+  vertical-align: 1px;
+}
+.ws-row-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.ws-row .sel-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.ws-row.picked .sel-check {
+  opacity: 1;
+}
+.selecting .ws-row-meta {
+  visibility: hidden;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ws-row:hover {
+    background: var(--hover);
+  }
+  .ws-row.picked:hover {
+    background: var(--accent-soft);
+  }
+  .ws-row:hover .sel-check {
+    opacity: 1;
+  }
+  .ws-row:has(.sel-check):hover .ws-row-meta {
+    visibility: hidden;
+  }
+}
+.ws-batch-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 36px;
+  padding: 0 12px 0 20px;
+  font-size: var(--t-sm);
+  color: var(--ink-2);
+}
+.ws-batch-bar b {
+  color: var(--ink);
+}
+
+/* The open tasks: a box to tick, the task, and under it where it is from. */
+.sidebar .task-group {
+  padding: 0 0 12px;
+}
+.sidebar .task-due,
+.sidebar .task-note {
+  margin: 0;
+  padding: 4px 12px;
+  font: 400 var(--t-sm) / 1.4 var(--font-ui);
+  color: var(--muted);
+}
+.sidebar .task-due.overdue {
+  color: var(--bad);
+}
+.sidebar .task-note {
+  justify-content: space-between;
+}
+.ws-task-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ws-task-row .task-box {
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border-width: 1px;
+  border-radius: 3px;
+}
+.ws-task-row.on {
+  background: var(--hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ws-task-row:hover {
+    background: var(--hover);
+  }
+}
+.ws-task-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ws-task-text {
+  font: 400 var(--t-rd) / 1.4 var(--font-write);
+  color: var(--ink);
+}
+.ws-task-sub {
+  font-size: var(--t-xs);
+  color: var(--muted);
+}
+
+/* ---- the menu on a collection ------------------------------------------------------------------------------- */
+
 .side-menu {
   position: fixed;
   z-index: 70;
@@ -239,87 +496,4 @@
 }
 .titlebar .icon-btn.on {
   color: var(--ink);
-}
-
-/* A calmer sidebar: New note is a line like the others, counts show on the row you point at or are on (the inbox
-   keeps its count while something waits there), the group labels step back. */
-.side-new {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-  color: var(--ink-2);
-  font-weight: 500;
-}
-.side-new:focus-visible {
-  background: var(--hover);
-  color: var(--ink);
-  outline: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .side-new:hover {
-    background: var(--hover);
-    color: var(--ink);
-    outline: none;
-  }
-}
-.side-new .keys {
-  opacity: 0;
-  transition: opacity var(--d-fast) var(--ease);
-}
-.side-new:focus-visible .keys {
-  opacity: 1;
-}
-@media (hover: hover) and (pointer: fine) {
-  .side-new:hover .keys {
-    opacity: 1;
-  }
-}
-.side-count {
-  opacity: 0;
-  transition: opacity var(--d-fast) var(--ease);
-}
-.side-row:focus-visible .side-count,
-.side-row.on .side-count,
-.side-count.keep {
-  opacity: 1;
-}
-@media (hover: hover) and (pointer: fine) {
-  .side-row:hover .side-count {
-    opacity: 1;
-  }
-}
-.side-head {
-  color: var(--faint);
-  font-weight: 500;
-}
-
-/* Pinned notes under Today: a quiet list, a small dot where an icon would be. */
-.side-pins {
-  margin-top: var(--s-1, 4px);
-  padding-top: var(--s-1, 4px);
-  border-top: 1px solid var(--line);
-}
-.side-pin .side-name {
-  color: var(--ink-2);
-}
-.side-pin.on .side-name,
-.side-pin.open .side-name {
-  color: var(--ink);
-}
-/* Open on the page while a list is lit: its dot rings, rather than a second highlight. */
-.side-pin.open .pin-mark::before {
-  opacity: 1;
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-.pin-mark {
-  display: inline-grid;
-  place-items: center;
-}
-.pin-mark::before {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-  opacity: 0.7;
 }

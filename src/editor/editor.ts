@@ -27,8 +27,9 @@ import { blocks, quietMarks } from "./marks";
 
 export interface EditorHandle {
   view: EditorView;
-  /** Replaces the whole text without adding to history; used when switching drafts. */
-  load(text: string, cursor: number): void;
+  /** Replaces the whole text without adding to history; used when switching notes. `focus` is false when it opens
+   * beside a list, which has the keys. */
+  load(text: string, cursor: number, focus?: boolean): void;
   text(): string;
   cursor(): number;
   /** The main selection, in UTF-16 offsets. */
@@ -238,7 +239,7 @@ export function createEditor(
   const view = new EditorView({ state, parent });
   return {
     view,
-    load(text, cursor) {
+    load(text, cursor, take = true) {
       const pos = Math.min(Math.max(0, cursor), text.length);
       // A fresh state from the original (empty) one keeps the extensions and empties the undo history, so
       // undo can't walk back into the previous draft.
@@ -252,7 +253,7 @@ export function createEditor(
           extra.reconfigure(extraExt),
         ],
       });
-      view.focus();
+      if (take) view.focus();
     },
     text: () => view.state.doc.toString(),
     cursor: () => view.state.selection.main.head,

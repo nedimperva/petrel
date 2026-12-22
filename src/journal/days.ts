@@ -226,26 +226,3 @@ export function weekOf(day: string): string[] {
   const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
   return Array.from({ length: 7 }, (_, i) => dayOf(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)));
 }
-
-/** What a day's page holds, for the line under its heading: entries written (a time with words after it, or
- * immediately above a content line), tasks ticked, and captures filed onto it. From the text alone. */
-export function dayTally(text: string): { entries: number; done: number; captures: number } {
-  let entries = 0;
-  let done = 0;
-  let captures = 0;
-  const lines = text.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^\d{1,2}:\d{2}\s+\S/.test(line)) entries++;
-    else if (BARE_STAMP.test(line) && lines[i + 1]?.trim() && !ANY_STAMP.test(lines[i + 1])) entries++;
-    if (/^\s*[-*+] \[[xX]\]/.test(line)) done++;
-    if (line.trim() === "_from capture_") captures++;
-  }
-  return { entries, done, captures };
-}
-
-/** `3 entries · 2 tasks done · 1 capture`, leaving out what is none. */
-export function tallyLine(t: { entries: number; done: number; captures: number }): string {
-  const n = (k: number, one: string, many: string) => (k ? `${k} ${k === 1 ? one : many}` : "");
-  return [n(t.entries, "entry", "entries"), n(t.done, "task done", "tasks done"), n(t.captures, "capture", "captures")].filter(Boolean).join(" · ");
-}

@@ -1,9 +1,9 @@
-// The stage beside the workspace list for a thing to copy or an inbox capture. No modals.
-// - To copy: the card holds everything: the text with its `{{blanks}}` filled in place (InlineTemplate), the
-//   versions as words by the title, and Copy in the card's own foot. Tab steps through blanks, Alt ←/→ versions.
-// - Inbox: the capture, and under it one tray pinned to the foot of the stage, always one line in the same
-//   place. Its numbered slots hold the usual places; s asks Claude, whose picks take the first slots (✦)
-//   rather than adding a row. Filing or deleting moves on to the next capture.
+// The stage beside the list for a thing to copy or an inbox capture. It looks like a page: the same column, the same
+// title, and one line of words under the text for what can be done with it.
+// - To copy: the text with its `{{blanks}}` filled in place (InlineTemplate), the versions as words by the title.
+//   Tab steps through blanks, Alt ←/→ versions.
+// - Inbox: the capture, and numbered places to file it; s asks Claude, whose picks take the first places (✦) rather
+//   than adding a row. Filing or deleting moves on to the next capture.
 
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { api, errText, type AiSuggestion, type Note } from "../api";
@@ -16,12 +16,23 @@ import { hasVersions, lastFirst, versionsOf } from "../collection/versions";
 import { placeRows, type Row, type Target } from "../inbox/Destination";
 import { filedCounts } from "../inbox/file";
 import { ago, folderName, say, typing } from "../ui";
+import type { Anchor } from "../inbox/Destination";
 import { kindOf } from "./Card";
-import { faces, hueClass } from "./Mark";
+import { faces } from "./Mark";
 import { codePreview } from "./preview";
 
 const QUICK_PLACES = 6;
 const TRAY_SLOTS = 3;
+
+/** One thing to do, as a word with its key before it. */
+function Act(p: { key: string; name: string; onClick(): void; ref?: (el: HTMLButtonElement) => void }) {
+  return (
+    <button type="button" class="act" ref={(el) => p.ref?.(el)} onClick={() => p.onClick()}>
+      <span class="act-key">{p.key}</span>
+      <span class="act-name">{p.name}</span>
+    </button>
+  );
+}
 
 export default function Sheet(p: {
   id: number;
@@ -29,7 +40,8 @@ export default function Sheet(p: {
   aiReady: boolean;
   onClose(): void;
   onEdit(id: number): void;
-  onMove(note: Note): void;
+  /** `from`: the button pressed, so the list of places opens beside it. */
+  onMove(note: Note, from?: Anchor): void;
   onFileTarget?(note: Note, t: Target): void;
   onFile(note: Note, s: AiSuggestion): void;
   onLater?(note: Note): void;
@@ -46,7 +58,14 @@ export default function Sheet(p: {
   const [places, setPlaces] = createSignal<Row[]>([]);
   const [flashed, setFlashed] = createSignal(false);
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
+  /** "Copy as…" is open. */
+  const [ways, setWays] = createSignal(false);
   let hostEl: HTMLDivElement | undefined;
+  let moveBtn: HTMLButtonElement | undefined;
+  const move = (n: Note) => {
+    const r = moveBtn?.getBoundingClientRect();
+    p.onMove(n, r && { x: r.left, y: r.top - 8, up: true });
+  };
 
   onMount(() => void lastVersions().then(setLast, () => {}));
 
@@ -65,6 +84,7 @@ export default function Sheet(p: {
       (id) => {
         setVi(0);
         setSugg(null);
+        setWays(false);
         void api()
           .then((s) => s.peekNote(id))
           .then((n) => {
@@ -113,7 +133,7 @@ export default function Sheet(p: {
     if (!slot) return false;
     if (slot.ai) p.onFile(n, slot.s);
     else if (p.onFileTarget) p.onFileTarget(n, slot.r.t);
-    else p.onMove(n);
+    else move(n);
     return true;
   }
 
@@ -153,14 +173,28 @@ export default function Sheet(p: {
   const key = (e: KeyboardEvent) => {
     const n = note();
     if (!n || p.disabled) return;
-    if (p.inline && document.querySelector(".scrim")) return;
+    if (ways()) {
+      // The small list has the keys while it is open: its buttons take Enter and Tab themselves.
+      if (e.key === "Escape") setWays(false);
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const all = [...(hostEl?.querySelectorAll<HTMLElement>(".copy-ways button") ?? [])];
+        const at = all.indexOf(document.activeElement as HTMLElement);
+        all[(at + (e.key === "ArrowDown" ? 1 : all.length - 1) + all.length) % all.length]?.focus();
+      } else return;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (p.inline && document.querySelector(".scrim, .scrim-clear")) return;
     if (e.key === "Escape") {
       if (p.inline) return;
       p.onClose();
     } else if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") && versions().length > 1) {
       stepVersion(e.key === "ArrowLeft");
     } else if (e.key === "Enter" && !typing(e) && !e.ctrlKey && !e.metaKey) {
-      if (inbox() && !(slots()[0]?.ai && file(n, slots()[0]))) p.onMove(n);
+      // Enter on a button reached with Tab presses that button.
+      if ((e.target as HTMLElement | null)?.closest(".stage-foot, .qb-versions")) return;
+      if (inbox() && !(slots()[0]?.ai && file(n, slots()[0]))) move(n);
       else void copy("plain");
     } else if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) {
       return;
@@ -172,7 +206,7 @@ export default function Sheet(p: {
       } else return;
     } else if (e.key === "e") p.onEdit(n.id);
     else if (e.key === "c" && !inbox()) void copy("plain");
-    else if (e.key === "m") p.onMove(n);
+    else if (e.key === "m") move(n);
     else if (inbox() && e.key === "s") void suggest();
     else if (inbox() && e.key === "l" && p.onLater) p.onLater(n);
     else if (e.key === "d" || e.key === "Delete") p.onDelete(n);
@@ -194,8 +228,7 @@ export default function Sheet(p: {
         {(n) => (
           <div
             ref={hostEl}
-            class={`lsheet direct-sheet ${hueClass(n().folder)} kind-${kindOf(n().folder)}`}
-            classList={{ flash: flashed() }}
+            class={`lsheet direct-sheet kind-${kindOf(n().folder)}`}
             role={p.inline ? "region" : "dialog"}
             aria-label={n().title}
           >
@@ -204,116 +237,91 @@ export default function Sheet(p: {
               fallback={
                 <>
                   <div class="direct-sheet-body">
-                    <div class="inbox-meta">
-                      <span>Captured {ago(n().modifiedAt)}</span>
-                      <span class="grow" />
-                      <button type="button" class="qb-key" onClick={() => p.onEdit(n().id)}>
-                        <b>e</b> edit
-                      </button>
-                    </div>
+                    <p class="stage-when">{ago(n().modifiedAt)}</p>
                     <div class="inbox-capture-text">{n().body.trim() || "(empty capture)"}</div>
                   </div>
-                  <footer class="inbox-tray" role="group" aria-label="File this capture">
-                    <span class="muted">File to</span>
+                  <footer class="stage-foot" role="group" aria-label="File this capture">
+                    <span>File to</span>
                     <For each={slots()}>
                       {(sl, k) => (
-                        <button type="button" class="tray-slot" classList={{ ai: sl.ai }} onClick={() => file(n(), sl)} title={sl.ai ? sl.s.why : undefined}>
-                          <span class="tray-num">{k() + 1}</span>
+                        <button type="button" class="act" classList={{ ai: sl.ai }} onClick={() => file(n(), sl)} title={sl.ai ? sl.s.why : undefined}>
+                          <span class="act-key">{k() + 1}</span>
                           <Show when={sl.ai}>
                             <span class="spark" aria-label="Claude's pick">
                               ✦
                             </span>
                           </Show>
-                          <span class="tray-label">{sl.label}</span>
+                          <span class="act-name">{sl.label}</span>
                         </button>
                       )}
                     </For>
-                    <button type="button" class="tray-slot" onClick={() => p.onMove(n())}>
-                      <span class="tray-num">m</span>
-                      <span class="tray-label">more…</span>
-                    </button>
-                    <span class="grow" />
-                    <Show
-                      when={sugg() !== "loading"}
-                      fallback={<span class="ai-thinking small">Claude is looking…</span>}
-                    >
-                      <Show when={!Array.isArray(sugg())}>
-                        <button type="button" class="qb-key" onClick={suggest}>
-                          <b>s</b> suggest
-                        </button>
+                    <Act key="m" name="More" ref={(el) => (moveBtn = el)} onClick={() => move(n())} />
+                    <span class="acts-end">
+                      <Show when={sugg() !== "loading"} fallback={<span class="ai-thinking small">Claude is looking…</span>}>
+                        <Show when={!Array.isArray(sugg())}>
+                          <Act key="s" name="Suggest" onClick={suggest} />
+                        </Show>
                       </Show>
-                    </Show>
-                    <Show when={p.onLater}>
-                      <button type="button" class="qb-key" onClick={() => p.onLater?.(n())}>
-                        <b>l</b> later
-                      </button>
-                    </Show>
-                    <button type="button" class="qb-key" onClick={() => p.onDelete(n())}>
-                      <b>d</b> delete
-                    </button>
+                      <Act key="e" name="Edit" onClick={() => p.onEdit(n().id)} />
+                      <Show when={p.onLater}>
+                        <Act key="l" name="Later" onClick={() => p.onLater?.(n())} />
+                      </Show>
+                      <Act key="d" name="Delete" onClick={() => p.onDelete(n())} />
+                    </span>
                   </footer>
                 </>
               }
             >
               <div class="direct-sheet-body">
                 <header class="copy-head">
-                  <div class="copy-head-line">
-                    <h1 class="lsheet-title">{n().title}</h1>
-                    <Show when={versions().length > 1}>
-                      <div class="qb-versions" role="tablist" aria-label="Versions">
-                        <For each={versions()}>
-                          {(v, i) => (
-                            <button type="button" role="tab" class="qb-ver" aria-selected={i() === vi()} classList={{ on: i() === vi() }} onClick={() => setVi(i())}>
-                              {v.name}
-                            </button>
-                          )}
-                        </For>
-                      </div>
-                    </Show>
-                  </div>
-                  <div class="copy-head-meta">
-                    <span>
-                      {p.copies ? `copied ${p.copies}× · ` : ""}edited {ago(n().modifiedAt)}
-                    </span>
-                    <span class="grow" />
-                    <button type="button" class="qb-key" onClick={() => p.onEdit(n().id)}>
-                      <b>e</b> edit
-                    </button>
-                    <button type="button" class="qb-key" onClick={() => p.onMove(n())}>
-                      <b>m</b> move
-                    </button>
-                    <button type="button" class="qb-key" onClick={() => p.onDelete(n())}>
-                      <b>d</b> delete
-                    </button>
-                  </div>
+                  <h1 class="lsheet-title">{n().title}</h1>
+                  <Show when={versions().length > 1}>
+                    <div class="qb-versions" role="tablist" aria-label="Versions" title="Alt ← →">
+                      <For each={versions()}>
+                        {(v, i) => (
+                          <button type="button" role="tab" class="qb-ver" aria-selected={i() === vi()} classList={{ on: i() === vi() }} onClick={() => setVi(i())}>
+                            {v.name}
+                          </button>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
                 </header>
-                <div class="direct-copy-card" classList={{ code: isCode(), flash: flashed() }}>
-                  <div class="copy-card-text">
-                    <Show when={isCode() && cp().lang}>
-                      <div class="picker-peek-lang">{cp().lang}</div>
-                    </Show>
-                    <InlineTemplate text={isCode() ? cp().text : text()} state={state} code={isCode()} onSubmit={() => void copy("plain")} />
-                  </div>
-                  <div class="copy-card-foot">
-                    <button type="button" class="btn small primary" onClick={() => void copy("plain")}>
-                      {flashed() ? "Copied" : "Copy"}
-                    </button>
-                    <button type="button" class="qb-link" onClick={() => void copy("markdown")}>
-                      As Markdown
-                    </button>
-                    <Show when={fields().length}>
-                      <button type="button" class="qb-link" onClick={() => void copy("raw")}>
-                        With the blanks
-                      </button>
-                    </Show>
-                    <span class="grow" />
-                    <span class="muted small">
-                      <Show when={fields().length}>Tab next blank · </Show>
-                      <Show when={versions().length > 1}>Alt ← → version · </Show>Enter copy
-                    </span>
-                  </div>
+                <div class="copy-text">
+                  <Show when={isCode() && cp().lang}>
+                    <div class="picker-peek-lang">{cp().lang}</div>
+                  </Show>
+                  <InlineTemplate text={isCode() ? cp().text : text()} state={state} code={isCode()} onSubmit={() => void copy("plain")} />
                 </div>
               </div>
+              <footer class="stage-foot" role="group" aria-label={`What to do with ${n().title}`}>
+                <button type="button" class="btn primary main-act" onClick={() => void copy("plain")}>
+                  {flashed() ? "Copied" : "Copy"} <span class="main-key">↵</span>
+                </button>
+                <span class="copy-as">
+                  <button type="button" class="act" aria-haspopup="menu" aria-expanded={ways()} onClick={() => (setWays(!ways()), queueMicrotask(() => hostEl?.querySelector<HTMLElement>(".copy-ways button")?.focus()))}>
+                    <span class="act-name">Copy as…</span>
+                  </button>
+                  <Show when={ways()}>
+                    <div class="scrim-clear" onMouseDown={() => setWays(false)} />
+                    <div class="menu mini copy-ways" role="menu">
+                      <button type="button" role="menuitem" class="mini-row" onClick={() => (setWays(false), void copy("markdown"))}>
+                        Markdown, with its title
+                      </button>
+                      <Show when={fields().length}>
+                        <button type="button" role="menuitem" class="mini-row" onClick={() => (setWays(false), void copy("raw"))}>
+                          With the blanks unfilled
+                        </button>
+                      </Show>
+                    </div>
+                  </Show>
+                </span>
+                <span class="acts-end">
+                  <Act key="e" name="Edit" onClick={() => p.onEdit(n().id)} />
+                  <Act key="m" name="Move" ref={(el) => (moveBtn = el)} onClick={() => move(n())} />
+                  <Act key="d" name="Delete" onClick={() => p.onDelete(n())} />
+                </span>
+              </footer>
             </Show>
           </div>
         )}

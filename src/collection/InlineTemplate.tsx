@@ -1,6 +1,6 @@
 // Inline template renderer: shows a prompt or snippet with `{{blanks}}` editable RIGHT INSIDE the text.
 // No popup Sheet modal, no full-screen FillBlanks swap: Tab jumps between blanks, ↑/↓ steps through remembered
-// answers, choices (`{{tone: formal / casual}}`) cycle or pick inline, Enter submits (copy/paste).
+// answers, choices (`{{tone: formal / casual}}`) cycle or pick inline, Enter submits.
 
 import { createSignal, For, Show } from "solid-js";
 import { parts, type Blank } from "../blanks";
@@ -10,8 +10,8 @@ export default function InlineTemplate(p: {
   text: string;
   state: BlankState;
   code?: boolean;
-  /** Called on Enter (plain) or Ctrl+Enter (paste). */
-  onSubmit(paste: boolean, shift: boolean): void;
+  /** Called on Enter, with whether Ctrl and Shift were held. */
+  onSubmit(ctrl: boolean, shift: boolean): void;
   /** Optional Escape handler when focused inside an inline blank. */
   onEscape?(): void;
   /** Render plain non-blank text pieces (e.g. with search highlights). */

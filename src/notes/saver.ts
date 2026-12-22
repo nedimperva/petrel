@@ -13,7 +13,7 @@ const RETRY_MS = 2000;
 export interface NoteSaver {
   changed(): void;
   flush(): Promise<boolean>;
-  load(n: Note | null): void;
+  load(n: Note | null, focus?: boolean): void;
   dirty(): boolean;
   error(): string | null;
 }
@@ -117,7 +117,7 @@ export function createNoteSaver(o: {
       }
       return rev === saved;
     },
-    load(n) {
+    load(n, focus = true) {
       disarm();
       session++;
       rev = saved = 0;
@@ -125,7 +125,7 @@ export function createNoteSaver(o: {
       if (n) o.setNote(n);
       loading = true;
       try {
-        o.editor()?.load(n?.body ?? "", 0);
+        o.editor()?.load(n?.body ?? "", 0, focus);
       } finally {
         loading = false;
       }

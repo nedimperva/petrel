@@ -5,8 +5,8 @@
 // (`journal/YYYY-MM-DD.md`) has the date for a title, the month beside it, and the time at the start of each entry.
 // Pasted pictures are saved next to the note and shown under their line.
 
-import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
-import { aiLive, api, errText, type AiRelated, type AiTask, type Backlinks, type Note, type NoteSummary } from "../api";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { aiLive, api, errText, type AiRelated, type AiTask, type Backlinks, type Note, type NoteSummary, type NoteVersion } from "../api";
 import { blanks, fill, todayText } from "../blanks";
 import FillBlanks from "../collection/FillBlanks";
 import { lastVersions } from "../collection/BlankFields";
@@ -16,8 +16,8 @@ import { toggleTask } from "../editor/commands";
 import { createEditor, type EditorHandle } from "../editor/editor";
 import { cleanPaste } from "../editor/paste";
 import { pictureExtensions } from "../editor/pictures";
-import { clock, dayTally, dayTitle, dropBareStamps, isDayNote, JOURNAL, listName, shouldStartFreshEntry, tallyLine, today } from "../journal/days";
-import { dayExtensions, refreshBareTail, startFreshEntry } from "../journal/stamps";
+import { clock, dayTitle, dropBareStamps, isDayNote, JOURNAL, listName, shouldStartFreshEntry, today } from "../journal/days";
+import { dayExtensions, refreshBareTail } from "../journal/stamps";
 import { faces } from "../library/Mark";
 import { linkExtensions } from "../notes/links";
 import { forgetSnippets, snippetAutoExpand, snippetCompletions, warmSnippets } from "../editor/snippets";
@@ -25,11 +25,10 @@ import { parseLinks } from "../notes/parse";
 import { createNoteSaver, type NoteSaver, type SaveState } from "../notes/saver";
 import { prefs } from "../settings/prefs";
 import { wordCount } from "../copy";
-import { folderName, KeyHints, say } from "../ui";
+import { ago, folderName, say } from "../ui";
 import { rank } from "../palette/match";
-import { keyLabel, matches } from "../keys";
+import { matches } from "../keys";
 
-const chips = keyLabel;
 import { aiPreview, keepPreview, previewOf, setPreview, type Preview } from "./aiPreview";
 import { currentHeading, outline, type Heading } from "./outline";
 import { EditorView } from "@codemirror/view";
@@ -72,13 +71,10 @@ interface Props {
   root: string;
   aiReady: boolean;
   onOpen(id: number): void;
-  onFolder(folder: string): void;
   onHome(): void;
   onHistory(): void;
-  /** The title as it is typed, for the title bar. */
-  onTitle?(title: string): void;
-  /** The note being written on, once it is a file: for Back (Ctrl Tab). */
-  onNoteId?(id: number | null): void;
+  /** The note being written on, once it is a file, and the folder it is in; again when it moves to another. */
+  onNoteId?(id: number | null, folder: string | null): void;
   /** Open a note on the right (Shift Enter on a link). */
   onBeside?(id: number): void;
   /** Opens Ctrl K for questions about this note alone, asking `ask` at once when given. */
@@ -119,7 +115,7 @@ const LABELS: Record<AiTask, string> = {
 };
 
 /** The AI menu's height at most, to open it above the text near the bottom of the window. */
-const MENU_H = 400;
+const MENU_H = 380;
 
 /** Where the cursor and the scroll were in each note this session, so going back never jumps. */
 const places = new Map<number, { anchor: number; head: number; top: number }>();
@@ -202,8 +198,9 @@ export default function NotePage(p: Props) {
     setRelated(null);
     setMenu(null);
     setExplain(null);
+    const focus = p.autoFocus !== false;
     if (id === null) {
-      saver.load(null);
+      saver.load(null, focus);
       setNote(null);
       setTitle("");
       setLinks({ linked: [], mentioned: [] });
@@ -211,8 +208,8 @@ export default function NotePage(p: Props) {
       setHeads([]);
       if (p.day) {
         // Today's empty page starts with the time; it is not a file until something is written after it.
-        if (p.day === today()) editor?.load(`${clock()} `, 6);
-        if (p.autoFocus !== false) editor?.view.focus();
+        if (p.day === today()) editor?.load(`${clock()} `, 6, focus);
+        if (focus) editor?.view.focus();
       } else {
         // A collection with a template: the page starts from it, today and the time filled in. It is not a file
         // until something is written.
@@ -220,19 +217,19 @@ export default function NotePage(p: Props) {
         const t = folder && folder !== "inbox" ? await (await api()).collectionTemplate(folder).catch(() => "") : "";
         if (t && note() === null && editor && !editor.text()) {
           const text = fill(t, { today: todayText(), date: todayText(), time: clock() });
-          editor.load(text, text.length);
+          editor.load(text, text.length, focus);
         }
-        if (p.autoFocus !== false) titleInput?.focus();
+        if (focus) titleInput?.focus();
       }
       return;
     }
     try {
       const n = await (await api()).openNote(id);
-      saver.load(n);
+      saver.load(n, focus);
       setTitle(n.title);
       measure();
       void loadLinks(n.id);
-      if (p.autoFocus !== false) editor?.view.focus();
+      if (focus) editor?.view.focus();
       // Opened from a search: start where the words are.
       const found = takeJump(n.id, editor?.text() ?? "");
       if (found !== null && editor) {
@@ -243,7 +240,7 @@ export default function NotePage(p: Props) {
       if (editor && n.folder === JOURNAL && n.title === today() && n.body.trim()) {
         if (shouldStartFreshEntry(n.body, new Date(), 5)) {
           const t = `${n.body.replace(/\s+$/, "")}\n\n${clock()} `;
-          saver.load({ ...n, body: t });
+          saver.load({ ...n, body: t }, focus);
           editor.select(t.length, t.length);
           requestAnimationFrame(() => editor?.view.dispatch({ effects: EditorView.scrollIntoView(t.length, { y: "center" }) }));
         } else {
@@ -399,7 +396,9 @@ export default function NotePage(p: Props) {
     // Near the bottom of the window the menu opens above the text, so it never runs off.
     const above = (c?.bottom ?? 0) + MENU_H > innerHeight;
     const y = above ? Math.max(56, (c?.top ?? 0) - 6 - MENU_H) : (c?.bottom ?? 0) + 6;
-    setMenu({ x: c?.left ?? 0, y, i: 0, q: "", whole: sel.empty, from: r.from, to: r.to, head: sel.head });
+    // Its words start where the paragraph's do.
+    const x = (v.coordsAtPos(v.state.doc.lineAt(r.from !== r.to ? r.from : sel.head).from)?.left ?? 0) - 18;
+    setMenu({ x, y, i: 0, q: "", whole: sel.empty, from: r.from, to: r.to, head: sel.head });
   }
 
   const closeMenu = () => {
@@ -448,89 +447,55 @@ export default function NotePage(p: Props) {
 
   interface MenuItem {
     label: string;
-    hint: string;
-    /** The heading it sits under. */
-    group?: string;
-    /** A key of MENU_ICONS. */
-    icon: string;
+    /** What it is, when typing brings up more than what Petrel does itself. */
+    side?: string;
+    /** Room above it. */
+    gap?: boolean;
     go(): void;
   }
 
-  // Small line icons for the menu, one per kind of thing it does; drawn on a 24 grid.
-  const MENU_ICONS: Record<string, string> = {
-    tidy: "M4 7h16M4 12h10M4 17h13",
-    shorten: "M4 8h16M4 16h8M16 13l3 3-3 3",
-    list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
-    checklist: "M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9",
-    explain: "M12 17v.01M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
-    continue: "M4 20l4-1 11-11-3-3L5 16l-1 4zM14 6l3 3",
-    summarize: "M5 5h14M5 10h14M5 15h8M15 18l2 2 4-4",
-    title: "M5 6V4h14v2M12 4v16M9 20h6",
-    prompt: "M7 4h10a2 2 0 0 1 2 2v14l-7-4-7 4V6a2 2 0 0 1 2-2z",
-    ask: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z",
-  };
-  const MenuIcon = (x: { name: string }) => (
-    <svg class="ai-menu-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d={MENU_ICONS[x.name] ?? MENU_ICONS.ask} />
-    </svg>
-  );
-
-  /** What the menu offers now, narrowed by what is typed. Typed words that match nothing are an ask. */
+  /** What the menu offers now, narrowed by what is typed. It opens on the things done most; your prompts, a title and
+   * what you asked before come as you type. Typed words that match nothing are an ask. */
   const menuItems = (): MenuItem[] => {
     const m = menu();
     if (!m) return [];
     const has = m.to > m.from;
     const len = view().state.doc.length;
+    const q = m.q.trim();
+    // An empty page has nothing to rewrite or continue: asking your notes is what works.
+    if (!len) return [{ label: q ? `Ask your notes: “${q}”` : "Ask your notes", go: () => p.onAskNotes?.(q || undefined) }];
     const out: MenuItem[] = [];
-    // An empty page has nothing to rewrite or continue: asking your notes is what works, and the rest says it waits.
-    if (!len) {
-      const q = m.q.trim();
-      return [
-        {
-          label: q ? `Ask your notes: “${q}”` : "Ask your notes",
-          hint: "answered from all of them, in Ctrl K",
-          group: q ? undefined : "Ask",
-          icon: "explain",
-          go: () => p.onAskNotes?.(q || undefined),
-        },
-      ];
-    }
     if (has) {
       for (const [task, label] of [
         ["tidy", "Tidy"],
         ["shorten", "Shorten"],
         ["list", "Make a list"],
-        ["checklist", "Turn into a checklist"],
+        ["checklist", "Make a checklist"],
         ["explain", "Explain"],
       ] as const)
-        out.push({ label, hint: m.whole ? "this paragraph" : "the selection", group: "Rewrite", icon: task, go: () => void run(task, m.from, m.to) });
+        out.push({ label, go: () => void run(task, m.from, m.to) });
     } else {
       const above = paragraphAbove(m.head);
-      if (above)
-        out.push({ label: "Turn into a checklist", hint: "the paragraph above", group: "Rewrite", icon: "checklist", go: () => void run("checklist", above.from, above.to) });
+      if (above) out.push({ label: "Make a checklist of the paragraph above", go: () => void run("checklist", above.from, above.to) });
     }
-    out.push({ label: "Continue from here", hint: "from the cursor", group: "Write", icon: "continue", go: () => void run("continue", m.head, m.head) });
-    out.push({ label: "Summarize the note", hint: "the text above the cursor", group: "Write", icon: "summarize", go: () => void run("summarize", m.head, m.head) });
-    out.push({ label: "Suggest a title", hint: "renames it if you keep it", group: "Write", icon: "title", go: () => void run("title", 0, len) });
+    out.push({ label: "Continue from here", gap: true, go: () => void run("continue", m.head, m.head) });
+    out.push({ label: "Summarize the note", go: () => void run("summarize", m.head, m.head) });
     const about = note();
-    if (about) out.push({ label: "Ask about this note", hint: "a question, answered from it", group: "Write", icon: "explain", go: () => askAbout() });
+    if (about) out.push({ label: "Ask about this note", go: () => askAbout() });
+    if (!q) return out;
+    out.push({ label: "Suggest a title", go: () => void run("title", 0, len) });
     const promptRange = m.whole ? { from: 0, to: len } : { from: m.from, to: m.to };
-    for (const n of prompts())
-      out.push({ label: n.title, hint: m.whole ? "the whole note" : "the selection", group: "Your prompts", icon: "prompt", go: () => void runPrompt(n, promptRange) });
+    for (const n of prompts()) out.push({ label: n.title, side: m.whole ? "prompt, whole note" : "prompt", go: () => void runPrompt(n, promptRange) });
     const target = has ? { from: m.from, to: m.to } : { from: 0, to: len };
-    for (const a of asks())
-      out.push({ label: a, hint: has ? "the selection" : "the whole note", group: "Asked before", icon: "ask", go: () => void (rememberAsk(a), run("custom", target.from, target.to, a)) });
-    const q = m.q.trim();
-    if (!q) return out.filter((x) => x.group !== "Asked before" || asks().indexOf(x.label) < 3);
-    const found = rank(q, out, (x) => x.label);
-    const asked = /\?\s*$/.test(q) && note();
-    const rewrite: MenuItem = { label: `Ask: “${q}”`, hint: has ? "rewrite it this way" : "rewrite the note this way", icon: "ask", go: () => void (rememberAsk(q), run("custom", target.from, target.to, q)) };
-    const question: MenuItem = { label: `Ask about this note: “${q}”`, hint: "answered from it", icon: "explain", go: () => askAbout(q) };
+    for (const a of asks()) out.push({ label: a, side: "asked before", go: () => void (rememberAsk(a), run("custom", target.from, target.to, a)) });
+    const found = rank(q, out, (x) => x.label).map((x) => ({ ...x, gap: false }));
+    const asked = /\?\s*$/.test(q) && about;
+    const rewrite: MenuItem = { label: `Rewrite: “${q}”`, go: () => void (rememberAsk(q), run("custom", target.from, target.to, q)) };
+    const question: MenuItem = { label: `Ask about this note: “${q}”`, go: () => askAbout(q) };
     // A question mark means a question, so it comes before the rewrite.
-    const both = !note() ? [rewrite] : asked ? [question, rewrite] : [rewrite, question];
+    const both = !about ? [rewrite] : asked ? [question, rewrite] : [rewrite, question];
     return [...found.filter((x) => x.label !== "Ask about this note"), ...both];
   };
-
   /** "Ask about this note": the question goes to Ctrl K, which answers from this note alone. */
   async function askAbout(q?: string) {
     const n = note();
@@ -546,7 +511,7 @@ export default function NotePage(p: Props) {
     const items = menuItems();
     const n = items.length;
     const digit = Number(e.key);
-    const show = () => queueMicrotask(() => document.querySelector(".ai-menu .menu-item.on")?.scrollIntoView({ block: "nearest" }));
+    const show = () => queueMicrotask(() => document.querySelector(".ai-menu .mini-row.on")?.scrollIntoView({ block: "nearest" }));
     if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) (setMenu({ ...m, i: (m.i + 1) % Math.max(1, n) }), show());
     else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) (setMenu({ ...m, i: (m.i + n - 1) % Math.max(1, n) }), show());
     else if (e.key === "Enter") {
@@ -578,11 +543,9 @@ export default function NotePage(p: Props) {
   const [typingNow, setTypingNow] = createSignal(false);
   let typingTimer: ReturnType<typeof setTimeout> | undefined;
   /** A day's page: what it holds, for its foot ("3 entries · 1 task done"). */
-  const [tally, setTally] = createSignal("");
   const measure = () => {
     const t = editor?.text() ?? "";
     setWords(wordCount(t));
-    setTally(dayPage() ? tallyLine(dayTally(t)) : "");
     setHeads(outline(t));
     setOutLinks([...new Set(parseLinks(t).map((l) => l.inner.split("|")[0].trim()))].slice(0, 30));
     setHere(currentHeading(heads(), editor?.cursor() ?? 0));
@@ -715,7 +678,7 @@ export default function NotePage(p: Props) {
         }
         const at = editor.cursor();
         const top = editor.view.scrollDOM.scrollTop;
-        saver.load(fresh);
+        saver.load(fresh, editor.view.hasFocus);
         editor.select(at, at);
         editor.view.scrollDOM.scrollTop = top;
         measure();
@@ -733,11 +696,8 @@ export default function NotePage(p: Props) {
   createEffect(() => editor?.setTypewriter(prefs().typewriter));
   createEffect(() => editor?.setFocusMode(prefs().focus));
   createEffect(() => editor?.setQuietMarks(prefs().quietMarks));
-  createEffect(on(() => note()?.id ?? null, (id) => p.onNoteId?.(id)));
-  createEffect(() => {
-    const d = dayPage();
-    p.onTitle?.(d ? (d === today() ? "Today" : dayTitle(d)) : title() || (note() ? note()!.title : ""));
-  });
+  const noteIs = createMemo(() => note() && ([note()!.id, note()!.folder] as const), null, { equals: (a, b) => a?.[0] === b?.[0] && a?.[1] === b?.[1] });
+  createEffect(on(noteIs, (n) => p.onNoteId?.(n?.[0] ?? null, n?.[1] ?? null)));
 
   // Another note, or another day whose page has no file yet (the id stays null): load again.
   createEffect(on(() => [p.id, p.day] as const, ([id, day], prev) => {
@@ -834,7 +794,17 @@ export default function NotePage(p: Props) {
       .catch((e) => say(errText(e), { error: true }));
   };
   const showInspector = () => !p.besideOpen && (p.inspector === "about" || p.inspector === "history");
-  const showDayMarginAuto = () => !!dayPage() && !p.besideOpen && p.inspector === undefined;
+  /** For the margin's one line about the history, read when the margin opens. */
+  const [versions, setVersions] = createSignal<NoteVersion[] | null>(null);
+  createEffect(
+    on(
+      () => (p.inspector === "about" ? (note()?.id ?? null) : null),
+      (id) => {
+        setVersions(null);
+        if (id !== null) void api().then((s) => s.noteVersions(id)).then((vs) => note()?.id === id && setVersions(vs), () => {});
+      },
+    ),
+  );
 
   return (
     <div class="page" classList={{ "day-page": !!dayPage(), "beside-open": !!p.besideOpen, "inspector-open": showInspector() }}>
@@ -845,7 +815,6 @@ export default function NotePage(p: Props) {
         <Show when={p.readMode}>
             <article class="reading-inline" classList={{ song: readSong() }} aria-label={`Reading ${title() || note()?.title || ""}`}>
               <div class="reading-inline-head">
-                <span class="reading-meta">{dayPage() ? "Journal" : folderName(note()?.folder ?? p.folder)}</span>
                 <button type="button" class="link small" onClick={() => p.onExitRead?.()}>
                   Back to editing <kbd>Esc</kbd>
                 </button>
@@ -882,13 +851,7 @@ export default function NotePage(p: Props) {
         <div class="sheet" classList={{ away: !!p.readMode }}>
           <Show when={dayPage()}>
             {(d) => (
-              <DayHead
-                day={d()}
-                tally={tally()}
-                state={day}
-                onDay={(x) => p.onDay?.(x)}
-                onNewEntry={() => editor?.view && startFreshEntry(editor.view)}
-              />
+              <DayHead day={d()} onDay={(x) => p.onDay?.(x)} />
             )}
           </Show>
           <input
@@ -916,61 +879,18 @@ export default function NotePage(p: Props) {
             <FirstSteps />
           </Show>
         </div>
-        {/* Quiet right rail on narrow/closed inspector when note has headings */}
-        <Show when={!showInspector() && !showDayMarginAuto() && !p.readMode && heads().length > 0 && !p.besideOpen}>
-          <button
-            type="button"
-            class="margin-rail-btn"
-            title="Open Inspector (Ctrl .)"
-            aria-label="Open Inspector"
-            onClick={() => p.onInspector?.("about")}
-          >
-            <For each={heads().slice(0, 18)}>
-              {(h, i) => <span class="rail-dash" classList={{ on: i() === here() }} style={{ width: `${Math.max(6, 16 - (h.level - minLevel()) * 4)}px` }} />}
-            </For>
-          </button>
-        </Show>
       </div>
 
-      {/* Unified Collapsible Right Inspector Drawer (About: Outline + Links + Calendar | History: Versions diff) */}
-      <Show when={showInspector() || showDayMarginAuto()}>
-        <aside class="inspector-drawer" classList={{ quiet: typingNow() && p.inspector !== "history" }} aria-label="Inspector">
-          <header class="inspector-head">
-            <div class="seg inspector-seg" role="tablist" aria-label="Inspector">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={p.inspector !== "history"}
-                classList={{ on: p.inspector !== "history" }}
-                onClick={() => p.onInspector?.("about")}
-              >
-                About
-              </button>
-              <Show when={note()}>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={p.inspector === "history"}
-                  classList={{ on: p.inspector === "history" }}
-                  onClick={() => p.onInspector?.("history")}
-                >
-                  History
-                </button>
-              </Show>
-            </div>
-            <span class="grow" />
-            <button type="button" class="icon-btn" title="Close Inspector (Ctrl .)" aria-label="Close Inspector" onClick={() => p.onInspector?.(null)}>
-              ×
-            </button>
-          </header>
-
-          <div class="inspector-body">
+      {/* The margin: what is about the note, beside the text when there is room, over the page's edge when there is
+          not. The text never moves for it. */}
+      <Show when={showInspector()}>
+        <aside class="note-about" classList={{ quiet: typingNow() && p.inspector !== "history", past: p.inspector === "history" }} aria-label="About this note">
             <Show
               when={p.inspector === "history" && note()}
               fallback={
-                <div class="inspector-about">
+                <>
                   <Show when={dayPage()}>
-                    {(d) => <DayMargin day={d()} state={day} onDay={(x) => p.onDay?.(x)} onOpen={p.onOpen} onInbox={() => p.onFolder("inbox")} />}
+                    {(d) => <DayMargin day={d()} state={day} onDay={(x) => p.onDay?.(x)} onOpen={p.onOpen} />}
                   </Show>
                   <Show when={!dayPage() && heads().length}>
                     <section aria-label="On this page">
@@ -980,7 +900,7 @@ export default function NotePage(p: Props) {
                           <button
                             class="outline-row"
                             classList={{ on: i() === here() }}
-                            style={{ "padding-left": `${(h.level - minLevel()) * 12 + 10}px` }}
+                            style={{ "padding-left": `${(h.level - minLevel()) * 12}px` }}
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => jump(h.from)}
                           >
@@ -992,7 +912,7 @@ export default function NotePage(p: Props) {
                   </Show>
                   <Show when={outLinks().length}>
                     <section aria-label="Links in this note">
-                      <h4>Links in this note</h4>
+                      <h4>Links</h4>
                       <For each={outLinks()}>
                         {(l) => (
                           <button class="link-row" onClick={() => void followLink(l)}>
@@ -1026,7 +946,7 @@ export default function NotePage(p: Props) {
                           )}
                         </For>
                       </Show>
-                      <Show when={!related() && similar().length}>
+                      <Show when={!dayPage() && !related() && similar().length}>
                         <h4>Shares words with</h4>
                         <For each={similar()}>
                           {(n) => (
@@ -1054,47 +974,47 @@ export default function NotePage(p: Props) {
                       </Show>
                     </section>
                   </Show>
-                  <Show when={!dayPage() && !heads().length && !outLinks().length && !hasLinks()}>
-                    <p class="muted small">Headings, links and backlinks appear here as you write.</p>
+                  {/* A day's margin is the day: its history is on Ctrl H. */}
+                  <Show when={note() && !dayPage()}>
+                    <section aria-label="History">
+                      <h4>History</h4>
+                      <Show when={versions()?.length} fallback={<p class="muted small">No versions yet</p>}>
+                        <button class="link-row" onClick={() => p.onInspector?.("history")}>
+                          <span class="link-title">{versions()!.length === 1 ? "1 version" : `${versions()!.length} versions`}</span>
+                          <span class="link-line">The last one from {ago(versions()![0].createdAt)}</span>
+                        </button>
+                      </Show>
+                    </section>
                   </Show>
-                  <Show when={note() && !related()}>
+                  <Show when={note() && !dayPage() && !related()}>
                     <button class="link small margin-related" onClick={() => p.aiReady ? findRelated() : p.onAiSetup()}>
                       <span class="spark">✦</span> Find related notes
                     </button>
                   </Show>
-                </div>
+                </>
               }
             >
               {(n) => (
-                <Versions
-                  inline
-                  noteId={n().id}
-                  title={n().title}
-                  current={editor?.text() ?? n().body}
-                  onClose={() => p.onInspector?.(null)}
-                  onRestored={() => void load(n().id)}
-                />
+                <>
+                  <button type="button" class="about-back" onClick={() => p.onInspector?.("about")}>
+                    ‹ History
+                  </button>
+                  <Versions
+                    inline
+                    noteId={n().id}
+                    title={n().title}
+                    current={editor?.text() ?? n().body}
+                    onClose={() => p.onInspector?.(null)}
+                    onRestored={() => void load(n().id)}
+                  />
+                </>
               )}
             </Show>
-          </div>
         </aside>
       </Show>
       </div>
       <footer class="page-foot">
-        <span>{dayPage() ? "Journal" : folderName(note()?.folder ?? p.folder)}</span>
-        <Show when={!dayPage() && words()}>
-          <span>{words()} words</span>
-        </Show>
-        <KeyHints
-          hints={[
-            !!dayPage() && ["Alt ← →", "other days"],
-            dayPage() === today() && ["Ctrl Enter", "new entry"],
-            [chips("find"), "find"],
-            [chips("ai"), "AI"],
-            [chips("inspector"), "inspector"],
-            [chips("shortcuts"), "all keys"],
-          ]}
-        />
+        <span>{words()} {words() === 1 ? "word" : "words"}</span>
         <Show when={p.notice}>
           <span class="notice">{p.notice}</span>
         </Show>
@@ -1106,63 +1026,47 @@ export default function NotePage(p: Props) {
 
       <Show when={menu()}>
         {(m) => (
-          <div
-            class="menu ai-menu"
-            style={{ left: `${Math.max(12, Math.min(m().x, innerWidth - 432))}px`, top: `${m().y}px` }}
-            role="dialog"
-            aria-label="Ask Claude"
-          >
-            <div class="ai-menu-field">
-              <span class="ai-menu-spark" aria-hidden="true">✦</span>
-              <input
-                ref={(el) => setTimeout(() => el.focus())}
-                placeholder="Type to find, or say what to do"
-                value={m().q}
-                onInput={(e) => setMenu({ ...m(), q: e.currentTarget.value, i: 0 })}
-                onKeyDown={menuKey}
-                onBlur={() => setMenu(null)}
-              />
-              <span class="ai-menu-scope">{m().to > m().from ? (m().whole ? "this paragraph" : "the selection") : "the whole note"}</span>
-            </div>
-            <div class="ai-menu-list" role="listbox">
+          <div class="menu mini ai-menu" style={{ left: `${Math.max(12, Math.min(m().x, innerWidth - 312))}px`, top: `${m().y}px` }} role="dialog" aria-label="Ask Claude">
+            <input
+              ref={(el) => setTimeout(() => el.focus())}
+              class="mini-ask"
+              aria-label="What Claude should do"
+              placeholder={`What to do with ${m().to > m().from ? (m().whole ? "this paragraph" : "the selection") : "this note"}`}
+              value={m().q}
+              onInput={(e) => setMenu({ ...m(), q: e.currentTarget.value, i: 0 })}
+              onKeyDown={menuKey}
+              onBlur={() => setMenu(null)}
+            />
+            <div class="mini-list" role="listbox">
               <For each={menuItems()}>
                 {(x, i) => (
                   <>
-                  <Show when={x.group && x.group !== menuItems()[i() - 1]?.group}>
-                    <div class="ai-menu-group">{x.group}</div>
-                  </Show>
-                  <button
-                    class="menu-item"
-                    role="option"
-                    aria-selected={i() === m().i}
-                    classList={{ on: i() === m().i, ask: x.icon === "ask" }}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onMouseMove={() => i() !== m().i && setMenu({ ...m(), i: i() })}
-                    onClick={() => {
-                      setMenu(null);
-                      x.go();
-                    }}
-                  >
-                    <MenuIcon name={x.icon} />
-                    <span class="ai-menu-text">
-                      <span class="ai-menu-label">{x.label}</span>
-                      <span class="ai-menu-hint">{x.hint}</span>
-                    </span>
-                    {/* Only the row Enter runs shows its key; 1 to 9 still pick a row, as the foot says. */}
-                    <Show when={i() === m().i}>
-                      <kbd class="ai-menu-enter">↵</kbd>
+                    <Show when={x.gap && i() > 0}>
+                      <div class="mini-gap" />
                     </Show>
-                  </button>
+                    <button
+                      type="button"
+                      class="mini-row"
+                      role="option"
+                      aria-selected={i() === m().i}
+                      classList={{ on: i() === m().i }}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onMouseMove={() => i() !== m().i && setMenu({ ...m(), i: i() })}
+                      onClick={() => {
+                        setMenu(null);
+                        x.go();
+                      }}
+                    >
+                      <span class="mini-name">{x.label}</span>
+                      <span class="mini-side">
+                        {x.side}
+                        {i() === m().i ? " ↵" : ""}
+                      </span>
+                    </button>
                   </>
                 )}
               </For>
-              <Show when={!view().state.doc.length}>
-                <p class="ai-menu-empty">Tidy, shorten, continue and your prompts wait for some text.</p>
-              </Show>
             </div>
-            <footer class="ai-menu-foot">
-              <KeyHints hints={[["↑ ↓", "choose"], ["1–9", "pick"], ["Enter", "run"], ["Esc", "close"]]} />
-            </footer>
           </div>
         )}
       </Show>

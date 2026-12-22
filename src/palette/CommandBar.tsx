@@ -1,4 +1,4 @@
-// Ctrl K: search or ask. Typing finds notes (by title first, then by words) and commands. A question (ending in
+// Ctrl K: search or ask. It opens on the last notes. Typing finds notes (by title first, then by words) and commands. A question (ending in
 // `?`, or the Ask row at the end of the list) asks Claude to answer from the notes, with the notes it used as cards to open.
 // Ctrl P opens the same bar on notes only. A few words narrow the notes found: `in:travel`, `is:pinned`, `when:today`,
 // `when:week`, `has:link`, `has:picture`, `has:task` (palette/filters.ts). After an answer, Tab asks again: the
@@ -6,7 +6,7 @@
 
 import { previewLines, type PreviewLine } from "../notes/plain";
 import { withoutCopies } from "../notes/conflict";
-import { listName } from "../journal/days";
+import { dayTitle, isDayNote, JOURNAL, listName } from "../journal/days";
 import { createEffect, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { aiLive, api, errText, type AiAnswer, type AiSource, type Conflict, type NoteSummary } from "../api";
 import { answerHtml } from "../copy";
@@ -130,8 +130,9 @@ export default function CommandBar(p: {
 
   const commands = () => {
     if (p.notesOnly) return [];
-    const live = p.commands.filter((c) => !c.when || c.when());
-    return q().trim() ? rank(q(), live, (c) => c.label) : live.slice(0, 9);
+    // Commands come with typing: before it, the list is only the notes you are likely to want.
+    if (!q().trim()) return [];
+    return rank(q(), p.commands.filter((c) => !c.when || c.when()), (c) => c.label);
   };
   /** The words asked, without the filters: `in:travel what did I pack?` asks "what did I pack?" of travel. */
   const question = () => (noFilters(filters()) ? q().trim() : filters().words);
@@ -182,13 +183,19 @@ export default function CommandBar(p: {
   };
   // The preview starts at the passage with the words, when they are further down than it shows. Headings, items and
   // tasks keep a line each, so the preview reads like the page.
-  const lines = (): (PreviewLine | "…")[] => {
+  const lines = (): (PreviewLine | { kind: "time"; text: string; depth: number } | "…")[] => {
     const body = peek()?.body ?? "";
     const lower = body.toLowerCase();
     const hits = marked().map((w) => lower.indexOf(w.toLowerCase())).filter((x) => x >= 0);
     const first = hits.length ? Math.min(...hits) : 0;
     const from = first > 600 ? body.lastIndexOf("\n\n", first) + 2 : 0;
-    const out = previewLines(body.slice(from, from + 2400)).slice(0, 14);
+    const out = previewLines(body.slice(from, from + 2400))
+      .slice(0, 14)
+      .flatMap((l) => {
+        // On a day's page a time stands alone above its entry, as it does there.
+        const t = peek()?.folder === JOURNAL && l.kind === "text" ? /^(\d{1,2}:\d{2})\s*(.*)$/.exec(l.text) : null;
+        return t ? [{ kind: "time" as const, text: t[1], depth: 0 }, ...(t[2] ? [{ ...l, text: t[2] }] : [])] : [l];
+      });
     return from > 0 ? ["…", ...out] : out;
   };
 
@@ -360,11 +367,10 @@ export default function CommandBar(p: {
     <div class="scrim top" onMouseDown={(e) => e.target === e.currentTarget && p.onClose()}>
       <div class="palette" classList={{ answering: !!answer(), previewing: !answer() && !!peek() }}>
         <div class="palette-field">
-          <span class="spark">{p.notesOnly ? "¶" : "✦"}</span>
           <input
             class="palette-input"
             ref={input}
-            placeholder={p.placeholder ?? (p.about ? `Ask about ${p.about.title}…` : p.notesOnly ? "Find a note…" : "Search, run a command, or ask your notes a question…")}
+            placeholder={p.placeholder ?? (p.about ? `Ask about ${p.about.title}…` : p.notesOnly ? "Find a note" : "Find a note, run a command, or ask")}
             value={q()}
             onInput={(e) => {
               setQ(e.currentTarget.value);
@@ -413,7 +419,6 @@ export default function CommandBar(p: {
                   <button class="palette-row" classList={{ on: k() === i(), ask: r.kind === "ask" }} onMouseMove={() => setI(k())} onClick={() => choose(r)}>
                     {r.kind === "ask" ? (
                       <>
-                        <span class="row-icon spark">✦</span>
                         <span class="row-label">
                           {p.about ? "Ask about this note" : noFilters(filters()) ? "Ask your notes" : "Ask these notes"}: “{question()}”
                         </span>
@@ -423,24 +428,21 @@ export default function CommandBar(p: {
                       </>
                     ) : r.kind === "new" ? (
                       <>
-                        <span class="row-icon">+</span>
                         <span class="row-label">New note “{r.title}”</span>
                         <span class="row-sub">{r.folder ? `in ${folderName(r.folder)}` : "add @collection to file it"}</span>
                       </>
                     ) : r.kind === "note" ? (
                       <>
-                        <span class="row-icon">¶</span>
-                        <span class="row-label">{r.n.folder === "inbox" ? r.n.preview.split("\n")[0] || r.n.title : listName(r.n)}</span>
+                        <span class="row-label row-title">{r.n.folder === "inbox" ? r.n.preview.split("\n")[0] || r.n.title : listName(r.n)}</span>
                         <Show when={clash(r.n.id)} fallback={<span class="row-sub">{folderName(r.n.folder)}</span>}>
                           <span class="row-sub row-settle">to settle</span>
                         </Show>
                       </>
                     ) : (
                       <>
-                        <span class="row-icon">›</span>
                         <span class="row-label">{r.c.label}</span>
                         <Show when={r.c.keys}>
-                          <Kbd keys={r.c.keys!} />
+                          <span class="row-sub">{r.c.keys}</span>
                         </Show>
                       </>
                     )}
@@ -454,9 +456,6 @@ export default function CommandBar(p: {
             <Show when={peek()}>
               {(n) => (
                 <article class="palette-peek" aria-label={`Preview of ${n().title}`}>
-                  <p class="peek-meta">
-                    {folderName(n().folder)} · edited {ago(n().at)}
-                  </p>
                   <Show when={clash(n().id)}>
                     {(c) => (
                       <p class="peek-clash">
@@ -469,11 +468,13 @@ export default function CommandBar(p: {
                       </p>
                     )}
                   </Show>
-                  <h2 class="peek-title">{n().folder === "inbox" ? "A capture" : listName(n())}</h2>
+                  <h2 class="peek-title">{n().folder === "inbox" ? `Captured ${ago(n().at)}` : isDayNote(n().folder, n().title) ? dayTitle(n().title) : n().title}</h2>
                   <For each={lines()}>
                     {(l) =>
                       l === "…" ? (
                         <p class="peek-text muted">…</p>
+                      ) : l.kind === "time" ? (
+                        <p class="peek-time">{l.text}</p>
                       ) : (
                         <p class={`peek-text peek-${l.kind}`} style={l.depth ? { "padding-left": `${l.depth * 18}px` } : undefined}>
                           <For each={pieces(l.text)}>{(x) => (x.on ? <mark>{x.t}</mark> : x.t)}</For>

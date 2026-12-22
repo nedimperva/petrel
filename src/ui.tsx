@@ -1,6 +1,5 @@
 // Small pieces every screen uses: the toast (with Undo), relative times, key hints.
 
-import { learned } from "./learned";
 import { createSignal, For, type JSX, Show } from "solid-js";
 
 export interface Toast {
@@ -46,13 +45,11 @@ export function ToastView() {
 
 /** The one-line key footer every screen ends with: `[keys, what]` pairs, in the same look everywhere. A false
  * entry is left out, so a screen can list keys that only apply now. */
-/** The key line at the foot of a screen. A modifier key pressed ten times has been learned and leaves it
- * (`learned.ts`); Ctrl / still shows them all. */
 export function KeyHints(p: { hints: ([string, string] | false | null | undefined)[] }) {
   // One line only: on a narrow window the hints at the end wrap out of sight (see .key-hints) instead of crowding.
   return (
     <span class="key-hints">
-      <For each={p.hints.filter((h): h is [string, string] => !!h && !learned(h[0]))}>
+      <For each={p.hints.filter((h): h is [string, string] => !!h)}>
         {([keys, what]) => (
           <span class="key-hint">
             <Kbd keys={keys} /> {what}
@@ -80,6 +77,15 @@ export function ago(ms: number): string {
   if (s < 7 * 86400) return d.toLocaleDateString(undefined, { weekday: "long" });
   const sameYear = d.getFullYear() === new Date().getFullYear();
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: sameYear ? undefined : "numeric" });
+}
+
+/** The same in a narrow list, where the column itself says it is a time: `3 h`, `Sun`. */
+export function agoShort(ms: number): string {
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 60) return "now";
+  if (s < 86400) return ago(ms).replace(/ ago$/, "");
+  if (s < 7 * 86400) return new Date(ms).toLocaleDateString(undefined, { weekday: "short" });
+  return ago(ms);
 }
 
 /** A collection's display name: the folder's last part, `Notes` for the top of the folder. */

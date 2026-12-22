@@ -5,7 +5,16 @@ Markdown files in one folder; a Rust engine (`crates/petrel-core`) indexes them 
 (`src-tauri`) adds windows, tray, hotkeys and AI, and a SolidJS UI (`src`) draws it. The README covers setup and
 keys; `docs/design/petrel.md` is the design; this file covers state and decisions that aren't visible from the code.
 
-## Where things stand (2026-11-28)
+## Where things stand (2026-12-22)
+
+- **Calmer screens (owner said yes to rows 1 and 2, then to the rest, 2026-12-22, canvas
+  https://claude.ai/artifact/QfMMkq7SP5SRFUZtESZ3Sd), branch `calmer-screens`:** all nine rows; summary in
+  `docs/design/petrel.md` › Calmer screens. One column on the left (`src/Rail.tsx`; an open list takes the places'
+  room, `Esc` or `‹` back) and a text column that never moves (`--col-left` in `base.css`). The inspector drawer is
+  the margin, `.note-about`. One small menu, `.menu.mini`, for Ctrl J, Move, "Copy as…" and the capture's places. In
+  the Quick Bar **`Enter` pastes and `Ctrl Enter` copies** (swapped from before). `learned.ts` and the key lines are
+  gone. A `<Show>` whose child reads the value while closing must be `keyed` (Move stayed open without it). Tried in a
+  browser against the fake store; not on Windows, so the paste into a real app is not tried.
 
 - **One workspace and one Quick Bar (owner's own commit 313f004, 2026-11-28) plus polish (board
   https://claude.ai/artifact/T4XL2QdHgvQyuYqTvTQJFL), same branch:** the capture window and the picker are one
