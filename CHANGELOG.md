@@ -15,6 +15,8 @@ section fails. Keep entries short and in the user's language: what changed for t
 - Calmer screens: Today, the inbox, things to copy, Ctrl K, the Quick Bar, the Ctrl J and Move menus and Settings lose
   their boxes, icons and key lines. Ctrl J, Move, "Copy as…" and the capture's places share one small menu. Today's
   margin no longer shows history or related notes (history is still on Ctrl H). Ctrl / still lists every key.
+- Key hints no longer stand at the foot of the screens, and the setting in Settings › Keys that brought them back is
+  gone with them.
 - Fixed: Move closes after a pick or Esc, undoing a move shows the old place again, a note opened from a list no
   longer takes the list's keys, and Esc with notes selected only clears the selection.
 
