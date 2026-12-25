@@ -114,10 +114,6 @@
 .page > .page-foot {
   width: min(100% - var(--col-left), var(--editor-max));
 }
-/* A note beside takes half the window: here the text is in the middle of what is left. */
-.page.beside-open {
-  --col-left: max(0px, (100cqi - var(--editor-max)) / 2);
-}
 
 /* ---- reading (Ctrl E): the same page, with nothing to type on ---------------------------------------------- */
 
@@ -236,22 +232,11 @@
 .change-says.bad {
   color: var(--bad);
 }
-/* What the call cost: quiet, after everything else. */
-.ai-usage {
-  color: var(--faint);
-  font-size: var(--t-xs);
-  font-variant-numeric: tabular-nums;
-}
 .ai-thinking {
   color: var(--muted) !important;
   background: none !important;
   font-style: italic;
   animation: breathe 1.4s ease-in-out infinite;
-}
-.ai-error {
-  color: var(--bad) !important;
-  background: none !important;
-  font: 500 var(--t-md) / 1.5 var(--font-ui) !important;
 }
 
 /* `[[links]]` in the editor. */

@@ -4,12 +4,15 @@
 
 import { createEffect, createMemo, createSignal, For, on, onMount, Show } from "solid-js";
 import { api, errText, type TrashItem } from "../api";
-import { ago, folderName, KeyHints, say } from "../ui";
+import { listName } from "../journal/days";
+import { previewLines } from "../notes/plain";
+import { Act, agoShort, folderName, say } from "../ui";
 
 const OLD_DAYS = 30;
 
 export default function Trash(p: { onClose(): void; onOpen(id: number): void; onChanged(): void }) {
   let input!: HTMLInputElement;
+  let list: HTMLDivElement | undefined;
   const [items, setItems] = createSignal<TrashItem[] | null>(null);
   const [q, setQ] = createSignal("");
   const [i, setI] = createSignal(0);
@@ -33,6 +36,7 @@ export default function Trash(p: { onClose(): void; onOpen(id: number): void; on
     return (items() ?? []).filter((t) => words.every((w) => `${t.title} ${t.from}`.toLowerCase().includes(w)));
   });
   const sel = () => shown()[i()];
+  createEffect(on(i, () => list?.querySelector(".palette-row.on")?.scrollIntoView({ block: "nearest" }), { defer: true }));
   const old = () => (items() ?? []).filter((t) => t.at < Date.now() - OLD_DAYS * 864e5).length;
   // A signal, not a resource: a resource read here would suspend App's <Suspense> and the whole page would
   // flash on every move. The old preview stays until the new one has come.
@@ -47,9 +51,12 @@ export default function Trash(p: { onClose(): void; onOpen(id: number): void; on
       },
     ),
   );
-  const where = (t: TrashItem) => {
-    const dir = t.from.includes("/") ? t.from.slice(0, t.from.lastIndexOf("/")) : "";
-    return t.folder ? "a collection" : dir ? folderName(dir) : "Notes";
+  const folderOf = (t: TrashItem) => (t.from.includes("/") ? t.from.slice(0, t.from.lastIndexOf("/")) : "");
+  /** A day's page has its day for a name, as in every list. */
+  const nameOf = (t: TrashItem) => (t.folder ? folderName(t.title) : listName({ folder: folderOf(t), title: t.title }));
+  const count = () => {
+    const n = shown().length;
+    return !items() || !n ? "" : n === 1 ? `1 ${shown()[0].folder ? "collection" : "note"}` : shown().some((t) => t.folder) ? `${n} things` : `${n} notes`;
   };
 
   async function putBack(t: TrashItem | undefined) {
@@ -57,7 +64,7 @@ export default function Trash(p: { onClose(): void; onOpen(id: number): void; on
     try {
       const id = await (await api()).trashRestore(t.name);
       p.onChanged();
-      say(t.folder ? `Put back ${t.title}` : `Put back “${t.title}”`);
+      say(`Put back ${nameOf(t)}`);
       if (id !== null) (p.onClose(), p.onOpen(id));
       else void load();
     } catch (e) {
@@ -92,44 +99,48 @@ export default function Trash(p: { onClose(): void; onOpen(id: number): void; on
 
   return (
     <div class="scrim top" onMouseDown={(e) => e.target === e.currentTarget && p.onClose()}>
-      <div class="palette trash" classList={{ previewing: items() === null || !!sel() }} role="dialog" aria-label="Trash">
+      <div class="palette finder trash" role="dialog" aria-label="Trash">
         <div class="palette-field">
-          <input class="palette-input" ref={input} placeholder="Find in the trash" value={q()} onInput={(e) => (setQ(e.currentTarget.value), setI(0))} onKeyDown={key} />
-          <span class="muted small nowrap">{items() ? `${shown().length} in the trash` : ""}</span>
+          <input class="palette-input" ref={input} placeholder="Find in the trash" value={q()} onInput={(e) => (setQ(e.currentTarget.value), setI(0), setSure(false))} onKeyDown={key} />
+          <span class="filter-offer">{count()}</span>
         </div>
-        <div class="palette-body">
-          <div class="palette-list">
-            <For each={shown()}>
-              {(t, k) => (
-                <button class="palette-row" classList={{ on: k() === i() }} onMouseMove={() => setI(k())} onClick={() => void putBack(t)}>
-                  <span class="row-label row-title">{t.title}</span>
-                  <span class="row-sub">{where(t)}</span>
-                </button>
+        <Show when={!items() || shown().length} fallback={<p class="palette-none">{q() ? "Nothing in the trash has those words." : "The trash is empty."}</p>}>
+          <div class="palette-body">
+            <div class="palette-list" ref={list}>
+              <For each={shown()}>
+                {(t, k) => (
+                  <button type="button" class="palette-row" classList={{ on: k() === i() }} onMouseMove={() => setI(k())} onClick={() => void putBack(t)}>
+                    <span class="row-label row-title">{nameOf(t)}</span>
+                    <span class="row-sub">{agoShort(t.at)}</span>
+                  </button>
+                )}
+              </For>
+            </div>
+            <Show when={sel()}>
+              {(t) => (
+                <article class="palette-peek" aria-label={`Preview of ${nameOf(t())}`}>
+                  <h2 class="peek-title">{nameOf(t())}</h2>
+                  <For each={previewLines(peek()).slice(0, 30)}>
+                    {(l) => (
+                      <p class={`peek-text peek-${l.kind}`} style={l.depth ? { "padding-left": `${l.depth * 18}px` } : undefined}>
+                        {l.text}
+                      </p>
+                    )}
+                  </For>
+                </article>
               )}
-            </For>
-            <Show when={items() && !shown().length}>
-              <p class="muted pad">{q() ? "Nothing in the trash has those words." : "The trash is empty."}</p>
             </Show>
           </div>
-          <Show when={sel()}>
-            {(t) => (
-              <article class="palette-peek" aria-label={`Preview of ${t().title}`}>
-                <h2 class="peek-title">{t().title}</h2>
-                <p class="peek-time">Deleted {ago(t().at)}</p>
-                <For each={peek().split(/\n{2,}/).slice(0, 30)}>{(para) => <p class="peek-text">{para}</p>}</For>
-              </article>
-            )}
-          </Show>
-        </div>
-        <footer class="picker-foot">
-          <KeyHints hints={[["↑ ↓", "move"], ["Enter", "put back and open"]]} />
-          <span class="grow" />
-          <Show when={old()}>
-            <button class="btn small" classList={{ danger: sure() }} onClick={() => void empty()}>
-              {sure() ? `Delete ${old()} for good? Click again` : `Empty ${old()} older than ${OLD_DAYS} days`}
-            </button>
-          </Show>
-        </footer>
+          <footer class="palette-foot">
+            <Act key="↵" name="Put back and open" onClick={() => void putBack(sel())} />
+            <span class="grow" />
+            <Show when={old()}>
+              <button type="button" class="act" classList={{ danger: sure() }} onMouseDown={(e) => e.preventDefault()} onClick={() => void empty()}>
+                <span class="act-name">{sure() ? `Delete ${old() === 1 ? "it" : `these ${old()}`} for good? Click again` : `Empty ${old()} older than ${OLD_DAYS} days`}</span>
+              </button>
+            </Show>
+          </footer>
+        </Show>
       </div>
     </div>
   );

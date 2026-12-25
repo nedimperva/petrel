@@ -348,23 +348,23 @@ button.rail-find:focus-within .rail-key {
 }
 .ws-row-meta {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--t-xs);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.ws-row-meta.trigger {
+.ws-row-meta .trigger {
   font-size: var(--t-sm);
   color: var(--accent-ink);
 }
 .ws-row-meta.to-settle::before {
   content: "";
-  display: inline-block;
   width: 6px;
   height: 6px;
-  margin-right: 6px;
   border-radius: 50%;
   background: var(--settle);
-  vertical-align: 1px;
 }
 .ws-row-sub {
   overflow: hidden;
@@ -373,16 +373,29 @@ button.rail-find:focus-within .rail-key {
   font-size: var(--t-sm);
   color: var(--muted);
 }
-.ws-row .sel-check {
-  position: absolute;
-  top: 10px;
-  right: 10px;
+/* The circle that picks a row is beside its age, and takes room only while it is shown. */
+.sel-check {
+  display: none;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  /* It never makes the row taller. */
+  margin: -2px 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--accent-fg);
+  font: 700 9px / 1 var(--font-ui);
 }
-.ws-row.picked .sel-check {
-  opacity: 1;
+.sel-check.on {
+  border-color: var(--accent);
+  background: var(--accent);
 }
-.selecting .ws-row-meta {
-  visibility: hidden;
+.selecting .sel-check,
+.sel-check:focus-visible {
+  display: grid;
 }
 @media (hover: hover) and (pointer: fine) {
   .ws-row:hover {
@@ -392,10 +405,7 @@ button.rail-find:focus-within .rail-key {
     background: var(--accent-soft);
   }
   .ws-row:hover .sel-check {
-    opacity: 1;
-  }
-  .ws-row:has(.sel-check):hover .ws-row-meta {
-    visibility: hidden;
+    display: grid;
   }
 }
 .ws-batch-bar {

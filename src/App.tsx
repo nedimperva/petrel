@@ -117,13 +117,25 @@ export default function App() {
   };
   /** Beside the text, where it is part of the page; else it lies over the text, and Esc puts it away. */
   const marginFits = () => innerWidth >= (docked() ? MARGIN_BESIDE_PX : MARGIN_ALONE_PX);
-  const toggleAbout = () => showMargin(inspector() === "about" ? null : "about");
+  /** The margin on or off. A note beside has its place, so asking for the margin puts that note away. */
+  const toggleMargin = async (what: "about" | "history") => {
+    const covered = beside() !== null;
+    if (covered) await closeBeside(false);
+    if (!covered || inspector() !== what) showMargin(inspector() === what ? null : what);
+  };
+  const toggleAbout = () => void toggleMargin("about");
+  const findRelated = async () => {
+    if (beside() !== null) await closeBeside(false);
+    showMargin("about");
+    page?.findRelated();
+  };
   const [bar, setBar] = createSignal<"all" | "notes" | "beside" | "about" | null>(null);
   const [asking, setAsking] = createSignal<{ id: number; title: string; ask?: string } | null>(null);
   const [askAll, setAskAll] = createSignal("");
   /** What Ctrl K opens with, when the Quick Bar sent it on. */
   const [findWith, setFindWith] = createSignal("");
   const [beside, setBeside] = createSignal<number | null>(null);
+  const [besidePlace, setBesidePlace] = createSignal("");
 
   const [sideOn, setSideOn] = createSignal(innerWidth >= SIDEBAR_DOCK_PX);
   const [wide, setWide] = createSignal(innerWidth >= SIDEBAR_DOCK_PX);
@@ -669,7 +681,7 @@ export default function App() {
     { id: "continue", label: "Continue writing", says: "Claude writes the next lines. You see them before anything changes.", also: "ai claude", when: onNote, run: () => page?.ai("continue") },
     { id: "summarize", label: "Summarize", says: "Claude says the note in a few lines.", also: "ai claude short", when: onNote, run: () => page?.ai("summarize") },
     { id: "title", label: "Suggest a title", says: "Claude reads the note and offers a name for it.", also: "ai claude rename", when: onNote, run: () => page?.ai("title") },
-    { id: "related", label: "Related notes", says: "Claude finds the notes that go with this one, in the margin.", also: "ai claude find", when: onNote, run: () => (showMargin("about"), page?.findRelated()) },
+    { id: "related", label: "Related notes", says: "Claude finds the notes that go with this one, in the margin.", also: "ai claude find", when: onNote, run: () => void findRelated() },
     { id: "move", label: "Move", says: "To a collection, onto the end of another note, or to a day.", also: "file", get keys() { return keyLabel("move"); }, when: onNote, run: () => current() && setMoving({ note: current()! }) },
     { id: "task", label: "Make or tick a task", says: "On the line you are on.", also: "todo checkbox", get keys() { return keyLabel("task"); }, when: () => stage().kind === "note", run: () => page?.task() },
     { id: "beside", label: "A note beside", says: "Opens another note next to this one.", also: "split side", get keys() { return keyLabel("beside"); }, run: () => setTimeout(() => setBar("beside")) },
@@ -686,7 +698,7 @@ export default function App() {
     },
     { id: "pin", label: "Pin", says: "Keeps this note in the sidebar, or takes it out again.", also: "unpin", when: onNote, run: () => current() && void pinOne(current()!) },
     { id: "inspector", label: "About this note", says: "Its headings and links, beside the text.", also: "margin outline", get keys() { return keyLabel("inspector"); }, when: () => stage().kind === "note", run: toggleAbout },
-    { id: "history", label: "History", says: "Earlier texts of this note, to look at or bring back.", also: "versions restore", get keys() { return keyLabel("history"); }, when: onNote, run: () => showMargin(inspector() === "history" ? null : "history") },
+    { id: "history", label: "History", says: "Earlier texts of this note, to look at or bring back.", also: "versions restore", get keys() { return keyLabel("history"); }, when: onNote, run: () => void toggleMargin("history") },
     { id: "read", label: "Read", says: "The same page with nothing to type on.", also: "reading view", get keys() { return keyLabel("read"); }, when: onNote, run: () => setReadMode(!readMode()) },
     { id: "delete", label: "Delete", says: "Puts this note in the trash. z puts it back.", also: "remove trash", when: onNote, run: () => current() && void trashNote(current()!) },
     { id: "rescan", label: "Look for changes", says: "Reads the folder again, for files changed outside Petrel.", also: "scan refresh sync", run: () => void rescan(true) },
@@ -754,7 +766,7 @@ export default function App() {
     else if (matches(e, "library")) void (pane()?.kind === "list" ? leaveList() : openPlace(lastPlace()));
     else if (matches(e, "settings")) setSettings("all");
     else if (matches(e, "inspector") && stage().kind === "note") toggleAbout();
-    else if (matches(e, "history") && onNote()) showMargin(inspector() === "history" ? null : "history");
+    else if (matches(e, "history") && onNote()) void toggleMargin("history");
     else if (matches(e, "read") && onNote()) setReadMode(!readMode());
     else if (matches(e, "move") && onNote()) setMoving({ note: current()! });
     else if (e.altKey && !mod && (e.key === "ArrowLeft" || e.key === "ArrowRight") && onDay()) {
@@ -1009,7 +1021,8 @@ export default function App() {
           onSidebar={toggleSide}
           onNew={() => void newNote()}
           onNote={onNote() && !settings()}
-          besideOpen={beside() !== null}
+          besideOpen={beside() !== null && stage().kind === "note"}
+          besidePlace={besidePlace()}
           onBeside={() => (beside() !== null ? void closeBeside() : setBar("beside"))}
           aboutOpen={inspector() !== null && beside() === null}
           onAbout={toggleAbout}
@@ -1129,6 +1142,7 @@ export default function App() {
                   onClose={() => void closeBeside()}
                   onSwap={(i) => void swapBeside(i)}
                   onFollow={(i) => (i === current()?.id ? say("That note is already open here") : setBeside(i))}
+                  onPlace={setBesidePlace}
                   ref={(h) => (besideH = h)}
                 />
               )}

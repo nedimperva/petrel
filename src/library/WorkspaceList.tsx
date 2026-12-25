@@ -13,9 +13,12 @@ import { keyLabel } from "../keys";
 import type { LibraryData } from "./data";
 import { toCopy } from "./faces";
 import { faces, hueClass } from "./Mark";
-import { plain, subOf } from "./preview";
+import { subOf } from "./preview";
 import { pruneSelection, rangeSelection, toggleSelection } from "./selection";
-import { loadTaskCounts, tasksOf } from "./taskCounts";
+import { loadTasks, tasksOf } from "./openTasks";
+import { firstWordsOf } from "./rowLine";
+import { plainLine, plainText } from "../notes/plain";
+import { withoutChords } from "../note/songs";
 
 type Order = "default" | "az" | "tasks";
 
@@ -61,7 +64,7 @@ export default function WorkspaceList(p: {
   const isCopy = () => !isInbox() && toCopy(folder(), faces());
   const title = () => (isInbox() ? "Inbox" : folderName(folder()));
 
-  createEffect(on(() => p.data, () => void loadTaskCounts()));
+  createEffect(on(() => p.data, () => void loadTasks()));
   createEffect(
     on(
       () => p.place,
@@ -113,7 +116,7 @@ export default function WorkspaceList(p: {
       if (activeSub && subOf(n.folder, folder()) !== activeSub) return false;
       return words.every((w) => `${n.title} ${n.folder} ${n.preview} ${n.tags.join(" ")}`.toLowerCase().includes(w));
     });
-    if (order() === "tasks") ns = ns.filter((n) => tasksOf(n.id) > 0);
+    if (order() === "tasks") ns = ns.filter((n) => !!tasksOf(n.id));
     const pin = (a: NoteSummary, b: NoteSummary) => Number(b.pinned) - Number(a.pinned);
     if (order() === "az") return [...ns].sort((a, b) => a.title.localeCompare(b.title));
     if (isCopy()) return [...ns].sort((a, b) => pin(a, b) || uses(b) - uses(a) || b.modifiedAt - a.modifiedAt);
@@ -264,11 +267,6 @@ export default function WorkspaceList(p: {
   onMount(() => document.addEventListener("keydown", onKey));
   onCleanup(() => document.removeEventListener("keydown", onKey));
 
-  const firstLine = (n: NoteSummary) => {
-    // A heading at the top (a version's name, "## Short") is not the text: skip it.
-    return plain(n.preview.replace(/^#{1,6} [^\n]*\n+/, ""));
-  };
-
   return (
     <section class={`ws-list ${hueClass(folder() || "inbox")}`} aria-label={title()}>
       <label class="rail-find">
@@ -304,10 +302,13 @@ export default function WorkspaceList(p: {
             const isSel = () => selected().has(n.id);
             const subName = () => (!isInbox() && folder() ? subOf(n.folder, folder()) : "");
             const vCount = () => p.data?.versions[n.id] ?? 0;
-            const under = () =>
-              [n.pinned ? "pinned" : "", subName() && !sub() ? folderName(subName()) : "", isCopy() ? (vCount() > 1 ? `${vCount()} versions` : "") : firstLine(n)]
-                .filter(Boolean)
-                .join(" · ");
+            // What is most useful to know before opening it: what is still to do, else how it starts.
+            const says = () => {
+              if (isCopy()) return vCount() > 1 ? `${vCount()} versions` : "";
+              const open = tasksOf(n.id);
+              return open ? `${open.count} open: ${plainLine(open.first)}` : firstWordsOf(plainText(withoutChords(n.preview, n.folder)), n.title);
+            };
+            const under = () => [subName() && !sub() ? folderName(subName()) : "", says()].filter(Boolean).join(" · ");
             return (
               <div
                 class="ws-row"
@@ -322,21 +323,30 @@ export default function WorkspaceList(p: {
                 <div class="ws-row-top">
                   {/* A capture is its words: up to two lines of them, ending where a line ends. */}
                   <span class="ws-row-title" classList={{ capture: isInbox() }}>{isInbox() ? n.preview.replace(/\s+/g, " ").trim() || n.title : listName(n)}</span>
-                  <span class="ws-row-meta" classList={{ trigger: isCopy() }}>{isCopy() ? trigger(n) : agoShort(n.modifiedAt)}</span>
+                  <span class="ws-row-meta">
+                    <Show when={n.pinned}>
+                      <svg class="ws-row-pin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Pinned">
+                        <path d="M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7" />
+                      </svg>
+                    </Show>
+                    {/* A thing to copy without a trigger still has a line for the circle to stand on. */}
+                    <span classList={{ trigger: isCopy() }}>{isCopy() ? trigger(n) || "\u200b" : agoShort(n.modifiedAt)}</span>
+                    {/* Beside the age, on the row you point at, so a list you only read has no empty slot for it. */}
+                    <button
+                      type="button"
+                      class="sel-check"
+                      classList={{ on: isSel() }}
+                      aria-label={isSel() ? `Let go of ${listName(n)}` : `Pick ${listName(n)}`}
+                      title={isSel() ? undefined : "Pick it, to move or copy several at once"}
+                      onClick={(e) => (e.stopPropagation(), toggleItem(n.id, e.shiftKey))}
+                    >
+                      {isSel() ? "✓" : ""}
+                    </button>
+                  </span>
                 </div>
                 <Show when={!isInbox() && under()}>
                   <span class="ws-row-sub">{under()}</span>
                 </Show>
-                {/* Over the time, on the row you point at, so a list you only read has no empty slot for it. */}
-                <button
-                  type="button"
-                  class="sel-check"
-                  classList={{ on: isSel() }}
-                  aria-label={isSel() ? `Deselect ${n.title}` : `Select ${n.title}`}
-                  onClick={(e) => (e.stopPropagation(), toggleItem(n.id, e.shiftKey))}
-                >
-                  {isSel() ? "✓" : ""}
-                </button>
               </div>
             );
           }}

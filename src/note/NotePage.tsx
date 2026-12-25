@@ -9,7 +9,7 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 import { aiLive, api, errText, type AiRelated, type AiTask, type Backlinks, type Note, type NoteSummary, type NoteVersion } from "../api";
 import { blanks, fill, todayText } from "../blanks";
 import FillBlanks from "../collection/FillBlanks";
-import { lastVersions } from "../collection/BlankFields";
+import { lastVersions } from "../collection/blankState";
 import { copyBody } from "../collection/snippetText";
 import { lastFirst, versionsOf } from "../collection/versions";
 import { toggleTask } from "../editor/commands";
@@ -1170,9 +1170,8 @@ export default function NotePage(p: Props) {
             title={f().title}
             text={f().text}
             selection={f().selected}
-            action="Run"
             onClose={() => (setFilling(null), view().focus())}
-            onCopy={(t) => {
+            onRun={(t) => {
               const x = f();
               setFilling(null);
               view().focus();

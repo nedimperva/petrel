@@ -16,7 +16,7 @@ import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { aiLive, api, errText, type CaptureContext, type Note, type NoteSummary } from "./api";
 import { fill } from "./blanks";
-import { createBlanks, keepVersion, lastVersions } from "./collection/BlankFields";
+import { createBlanks, keepVersion, lastVersions } from "./collection/blankState";
 import InlineTemplate from "./collection/InlineTemplate";
 import { copyFilled } from "./collection/copyItem";
 import { loadUsed, type Used } from "./collection/lastUsed";
@@ -40,7 +40,7 @@ import { completionTheme, smallMenu } from "./notes/links";
 import { createNoteSaver, type SaveState } from "./notes/saver";
 import { fold } from "./palette/match";
 import { applyPrefs, parsePrefs } from "./settings/prefs";
-import { agoShort, folderName, Kbd, say, ToastView } from "./ui";
+import { Act, agoShort, folderName, say, ToastView } from "./ui";
 import { rest, whenOpened } from "./warm";
 
 type Mode = "copy" | "capture";
@@ -1305,7 +1305,7 @@ export default function QuickBar() {
               {lastLine(earlier() ?? "")}
             </button>
             <span class="grow" />
-            <Kbd keys={keyLabel("capNew")} /> <span>fresh</span>
+            <Act key={keyLabel("capNew").replace("Enter", "↵")} name="New capture" onClick={() => void separate()} />
           </div>
         </Show>
 

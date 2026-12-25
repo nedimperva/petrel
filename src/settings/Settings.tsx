@@ -5,10 +5,9 @@
 
 import { createResource, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { api, errText, type AiStatus, type DesktopSettings, type TriggerStatus } from "../api";
-import { comboOf, conflicts, customKeys, hyprBind, keyOf, platform, setCustomKeys, setSystemKeys, SHORTCUTS, typesCharacter, type Shortcut } from "../keys";
-import { keyChips } from "../Shortcuts";
+import { comboOf, conflicts, customKeys, hyprBind, keyLabel, keyOf, keyWords, platform, setCustomKeys, setSystemKeys, SHORTCUTS, typesCharacter, type Shortcut } from "../keys";
 import { RailBack } from "../Rail";
-import { Kbd, say } from "../ui";
+import { say } from "../ui";
 import { tick } from "../joy/sound";
 import { canUpdate, checkForUpdate } from "../updates";
 import { applyPrefs, FONTS, KEEP_GOING, prefs, setPrefs, SIZES, storedValue, THEMES, type Prefs } from "./prefs";
@@ -333,7 +332,7 @@ export default function Settings(p: { section?: Section | "all"; onClose(): void
           <section class="set-card">
             <Toggle
               label="Bring the selection along"
-              hint="Text selected in the app you were in comes into a capture as a quote, with where it came from. The picker uses it for {{selection}}."
+              hint="Text selected in the app you were in comes into a capture as a quote, with where it came from. A prompt in the Quick Bar uses it for {{selection}}."
               on={prefs().captureSelection}
               onChange={(on) => void pref("captureSelection", on)}
             />
@@ -351,65 +350,60 @@ export default function Settings(p: { section?: Section | "all"; onClose(): void
           </section>
           <section class="set-card">
             <p class="set-note">
-              In the capture window, <kbd>@</kbd> says where it goes: <code>@recipes</code> a collection, <code>@today</code> or <code>@fri</code> a day's page, <code>@Groceries</code> the end of a note. A list
-              offers places as you type after the <kbd>@</kbd>. <kbd>Ctrl D</kbd> sends it to today's page and back.
+              In a capture, @ says where it goes: <code>@recipes</code> a collection, <code>@today</code> or <code>@fri</code> a day's page, <code>@Groceries</code> the end of a note. A list offers
+              places as you type after it. {keyLabel("capToday")} sends it to today's page and back.
             </p>
-            <p class="muted small set-note">The keys that open the capture window and the picker are under Keys.</p>
+            <p class="muted small set-note">The keys that open the Quick Bar are under Keys.</p>
           </section>
         </Show>
 
         <Show when={at() === "keys"}>
           <h1>Keys</h1>
-          <p class="muted">
-            The shortcuts on this computer ({platform === "linux" ? "Omarchy" : "Windows"}). Click one and press the new keys; <kbd>Esc</kbd> cancels. All of them, with the fixed ones, are on <kbd>Shift</kbd> <kbd>?</kbd>.
-          </p>
+          <p class="muted">Click a line and press the new keys. Esc leaves it as it was.</p>
           <section class="set-card">
             <For each={SHORTCUTS.filter((s) => s.editable)}>
-              {(s) => (
-                <div class="set-row key-row">
-                  <div class="set-label">
-                    <span>{s.label}</span>
+              {(s) => {
+                const on = () => listening() === s.id;
+                const usual = () => (s.global && systemBinds() ? s.keys.win : s.keys[platform]);
+                const wrong = () => (systemBinds() ? (s.global === "capture" ? desk()?.hotkeyError : s.global === "picker" ? desk()?.pickerHotkeyError : null) : null);
+                return (
+                  <>
+                    <button type="button" class="key-line" classList={{ listening: on() }} title={s.more} onClick={() => setListening(on() ? null : s.id)}>
+                      <span>{s.label}</span>
+                      <span class="key-line-keys">
+                        <Show when={on()}>
+                          <span class="key-line-press">Press the new keys</span>
+                        </Show>
+                        {keyWords(shown(s))}
+                      </span>
+                    </button>
+                    <Show when={shown(s) !== usual() && (!s.global || systemBinds())}>
+                      <p class="key-more">
+                        <span>It was {keyWords(usual())}.</span>
+                        <button type="button" class="act" onClick={() => void setShortcut(s, s.global ? usual() : null)}>
+                          <span class="act-name">Put it back</span>
+                        </button>
+                      </p>
+                    </Show>
                     <Show when={s.global && !systemBinds()}>
-                      <span class="muted small">Hyprland owns keys on Wayland: add this line to its config.</span>
+                      <p class="key-more">
+                        <span>Hyprland has these keys. Its config needs this line:</span>
+                        <code class="bind-line">{hyprBind(s, keyOf(s.id))}</code>
+                        <button type="button" class="act" onClick={() => void copyBind(hyprBind(s, keyOf(s.id)))}>
+                          <span class="act-name">Copy</span>
+                        </button>
+                      </p>
                     </Show>
                     <Show when={clash()[s.id]}>
-                      <span class="bad small">Same keys as “{SHORTCUTS.find((x) => x.id === clash()[s.id])?.label}”</span>
+                      <p class="key-more bad">The same keys as “{SHORTCUTS.find((x) => x.id === clash()[s.id])?.label}”.</p>
                     </Show>
                     <Show when={platform === "win" && typesCharacter(shown(s))}>
-                      <span class="bad small">Ctrl Alt with a key is AltGr: it would take that character (AltGr V is @ in Bosnian).</span>
+                      <p class="key-more bad">Ctrl Alt with a key is AltGr, so it would take that character (AltGr V is @ in Bosnian).</p>
                     </Show>
-                    <Show when={s.global === "capture" && systemBinds() && desk()?.hotkeyError}>
-                      <span class="bad small">{desk()!.hotkeyError}</span>
-                    </Show>
-                    <Show when={s.global === "picker" && systemBinds() && desk()?.pickerHotkeyError}>
-                      <span class="bad small">{desk()!.pickerHotkeyError}</span>
-                    </Show>
-                  </div>
-                  <div class="set-control">
-                    <Show when={s.global && !systemBinds()}>
-                      <code class="bind-line">{hyprBind(s, keyOf(s.id))}</code>
-                      <button class="btn small" onClick={() => void copyBind(hyprBind(s, keyOf(s.id)))}>
-                        Copy
-                      </button>
-                    </Show>
-                    <button class="key-btn" classList={{ listening: listening() === s.id }} onClick={() => setListening(listening() === s.id ? null : s.id)}>
-                      <Show when={listening() !== s.id} fallback={<span class="muted">Press the keys…</span>}>
-                        <Kbd keys={keyChips(shown(s))} />
-                      </Show>
-                    </button>
-                    <Show when={!s.global && customKeys()[platform]?.[s.id]}>
-                      <button class="link small" onClick={() => void setShortcut(s, null)}>
-                        Reset
-                      </button>
-                    </Show>
-                    <Show when={s.global && systemBinds()}>
-                      <button class="link small" onClick={() => void setShortcut(s, s.keys.win)}>
-                        Reset
-                      </button>
-                    </Show>
-                  </div>
-                </div>
-              )}
+                    <Show when={wrong()}>{(w) => <p class="key-more bad">{w()}</p>}</Show>
+                  </>
+                );
+              }}
             </For>
           </section>
           <section class="set-card">
@@ -464,7 +458,7 @@ export default function Settings(p: { section?: Section | "all"; onClose(): void
           </h1>
           <section class="set-card">
             <p class="set-note">
-              Claude runs only when you ask: <kbd>Ctrl J</kbd> or <kbd>/</kbd> in a note, a question in <kbd>Ctrl K</kbd>, <kbd>s</kbd> on a capture. It uses your own Claude API key, kept in the system keyring.
+              Claude runs only when you ask: {keyLabel("ai")} or / in a note, a question in {keyLabel("find")}, s on a capture. It uses your own Claude API key, kept in the system keyring.
             </p>
             <Show
               when={ai()?.ready}

@@ -197,59 +197,67 @@
 
 /* ---- a note beside ------------------------------------------------------------------------------------- */
 
+/* Two pages of the same size, a thin line between. The first stays exactly where it was: its left edge is the one the
+   whole view has, not its own half's. */
 .view.split {
+  --col-left: max(0px, min(var(--rail) + 48px, (100vw - var(--editor-max)) * 0.55), 50vw - var(--editor-max) / 2);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: calc(var(--col-left) + min(var(--editor-max), (100% - var(--col-left)) / 2)) minmax(0, 1fr);
   overflow: hidden;
+}
+.app.railed .view.split {
+  --col-left: max(clamp(0px, 100vw - var(--rail) - var(--editor-max), 48px), 50vw - var(--editor-max) / 2 - var(--rail));
 }
 .view.split > .page {
   min-width: 0;
   overflow: hidden;
 }
 .beside {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-left: 1px solid var(--line);
-  background: var(--sunk);
 }
-.beside-head,
-.beside-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding: 0 var(--s-4);
-  color: var(--faint);
-  font-size: var(--t-xs);
+.beside::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: var(--s-7);
+  bottom: 44px;
+  width: 1px;
+  background: var(--line);
 }
-.beside-head {
-  height: 40px;
-}
-.beside-foot {
-  height: 36px;
-}
-.beside-title {
-  color: var(--ink-2);
-  font: 600 var(--t-md) / 1.2 var(--font-write);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.beside-text {
+.beside-page {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  --editor-max: 688px;
-  --editor-top: var(--s-2);
+  display: flex;
+  flex-direction: column;
   cursor: text;
 }
-.beside:not(.editing) .beside-text .cm-content {
-  caret-color: transparent;
+.beside-title {
+  max-width: var(--editor-max);
+  margin: 0;
+  padding: var(--s-7) var(--s-5) 0;
+  box-sizing: border-box;
+  font: 600 30px / 1.25 var(--font-write);
+  letter-spacing: -0.015em;
 }
-.beside.editing {
-  background: var(--paper);
+.beside .cm-content {
+  margin-left: 0;
+}
+.beside .page-foot {
+  max-width: var(--editor-max);
+  box-sizing: border-box;
+}
+/* The second page's place is over its own text. */
+.titlebar-beside {
+  position: absolute;
+  left: calc(var(--col-left) + min(var(--editor-max), (100% - var(--col-left)) / 2) + var(--s-5));
+  font-size: var(--t-sm);
+  color: var(--muted);
+  pointer-events: none;
 }
 
 /* ---- Back: the last few notes while Ctrl is held ----------------------------------------------------------- */

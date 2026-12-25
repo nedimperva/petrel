@@ -4,7 +4,7 @@
 
 import { createSignal, For, Show } from "solid-js";
 import { parts, type Blank } from "../blanks";
-import type { BlankState } from "./BlankFields";
+import type { BlankState } from "./blankState";
 
 export default function InlineTemplate(p: {
   text: string;

@@ -1,6 +1,6 @@
 // Small pieces every screen uses: the toast (with Undo), relative times, key hints.
 
-import { createSignal, For, type JSX, Show } from "solid-js";
+import { createSignal, type JSX, Show } from "solid-js";
 import { dateShort, weekday } from "./journal/days";
 
 export interface Toast {
@@ -56,31 +56,6 @@ export function ToastView() {
         </div>
       )}
     </Show>
-  );
-}
-
-/** The one-line key footer every screen ends with: `[keys, what]` pairs, in the same look everywhere. A false
- * entry is left out, so a screen can list keys that only apply now. */
-export function KeyHints(p: { hints: ([string, string] | false | null | undefined)[] }) {
-  // One line only: on a narrow window the hints at the end wrap out of sight (see .key-hints) instead of crowding.
-  return (
-    <span class="key-hints">
-      <For each={p.hints.filter((h): h is [string, string] => !!h)}>
-        {([keys, what]) => (
-          <span class="key-hint">
-            <Kbd keys={keys} /> {what}
-          </span>
-        )}
-      </For>
-    </span>
-  );
-}
-
-export function Kbd(p: { keys: string }) {
-  return (
-    <span class="keys">
-      <For each={p.keys.split(" ")}>{(k) => <kbd>{k}</kbd>}</For>
-    </span>
   );
 }
 

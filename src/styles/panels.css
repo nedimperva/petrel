@@ -128,56 +128,61 @@
   max-height: 78vh;
 }
 
-/* ---- every shortcut on one sheet (Shift ?) ---------------------------------------------------------------- */
+/* ---- every shortcut on one screen (Ctrl /) ------------------------------------------------------------------ */
 
 .panel.shortcuts {
-  width: min(1180px, calc(100vw - 48px));
-  max-height: 86vh;
+  width: min(1120px, calc(100vw - 32px));
+  max-height: 80vh;
+  box-sizing: border-box;
+  padding: 0 28px;
   display: flex;
   flex-direction: column;
   border-radius: var(--r-xl);
   background: var(--raised);
-  border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
-  overflow: hidden;
+  overflow: auto;
+  outline: none;
 }
 .shortcuts-head {
+  flex: none;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--s-3);
-  padding: var(--s-4) var(--s-5);
-  border-bottom: 1px solid var(--line);
+  height: 60px;
+  font-size: var(--t-sm);
 }
 .shortcuts-head h2 {
   margin: 0;
-  font: 600 var(--t-lg) / 1.3 var(--font-ui);
+  font: 400 var(--t-lg) / 1.3 var(--font-ui);
+}
+.shortcuts-head .act-name {
+  max-width: none;
 }
 .shortcuts-grid {
-  overflow: auto;
-  padding: var(--s-4) var(--s-5) var(--s-6);
-  columns: 3 320px;
-  column-gap: var(--s-6);
-  /* The last rows fade out while there is more below; at the end only the empty padding fades. */
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--s-6)), transparent);
-}
-.shortcuts-grid section {
-  break-inside: avoid;
-  margin-bottom: var(--s-5);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 24px 40px;
+  padding-bottom: 28px;
 }
 .shortcuts-grid h3 {
-  margin: 0 0 var(--s-2);
-  font-size: var(--t-sm);
-  font-weight: 400;
+  margin: 0 0 8px;
+  font: 400 var(--t-sm) / 18px var(--font-ui);
   color: var(--muted);
 }
 .shortcut-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s-3);
-  padding: var(--s-1) 0;
-  border-bottom: 1px solid var(--line);
+  gap: 8px;
+  min-height: 26px;
+  font-size: var(--t-md);
+}
+.shortcut-key {
+  flex: none;
+  color: var(--muted);
   font-size: var(--t-sm);
+  white-space: nowrap;
 }
 .margin-empty {
   margin: 0;
@@ -278,6 +283,15 @@
 }
 .palette-foot .act-name {
   max-width: 240px;
+}
+/* "Empty" is red once it asks again: it is the one place a note is deleted for good. */
+.palette-foot .act.danger {
+  color: var(--bad);
+}
+.palette-none {
+  margin: 0;
+  padding: 0 28px 24px;
+  color: var(--muted);
 }
 
 /* The answer, then the notes it came from as the rows you know. */

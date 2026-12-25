@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { comboOf, conflicts, hyprBind, keyOf, parseKeyMap, SHORTCUTS, typesCharacter } from "../src/keys.ts";
+import { comboOf, conflicts, hyprBind, keyOf, keyWords, parseKeyMap, SHORTCUTS, typesCharacter } from "../src/keys.ts";
 
 const ev = (key: string, o: Partial<KeyboardEvent> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...o });
 
@@ -49,4 +49,13 @@ test("no stock editor key shares a press with a Petrel key", async () => {
   const clash = stockKeys.filter((b) => b.key && /Mod|Ctrl|Alt/.test(b.key) && ours.has(asCombo(b.key).toLowerCase())).map((b) => `${b.key} = ${ours.get(asCombo(b.key!).toLowerCase())}`);
   assert.deepEqual(clash, []);
   assert.ok(!stockKeys.some((b) => b.key === "Mod-/"), "Ctrl / never comments a line out");
+});
+
+test("a key is written in words, and two that start the same share the start", () => {
+  assert.equal(keyWords("Ctrl+Shift+Enter"), "Ctrl Shift Enter");
+  assert.equal(keyWords("Alt+← / Alt+→"), "Alt ← →");
+  assert.equal(keyWords("Ctrl++ / Ctrl+−"), "Ctrl + −");
+  assert.equal(keyWords("↑ / ↓"), "↑ ↓");
+  assert.equal(keyWords("/"), "/");
+  assert.equal(keyWords("[["), "[[");
 });

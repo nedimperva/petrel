@@ -13,7 +13,7 @@ import { createEffect, createMemo, createResource, createSignal, For, on, onClea
 import { aiLive, api, errText, type AiAnswer, type AiSource, type Conflict, type Note, type NoteSummary } from "../api";
 import { answerHtml, firstWords } from "../copy";
 import { parts } from "../blanks";
-import { createBlanks, keepVersion, lastVersions } from "../collection/BlankFields";
+import { createBlanks, keepVersion, lastVersions } from "../collection/blankState";
 import { copyFilled } from "../collection/copyItem";
 import { copyBody } from "../collection/snippetText";
 import { hasVersions, lastFirst, versionsOf } from "../collection/versions";

@@ -8,7 +8,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { api, errText, type AiSuggestion, type Note } from "../api";
 import { withoutCopies } from "../notes/conflict";
-import { createBlanks, keepVersion, lastVersions } from "../collection/BlankFields";
+import { createBlanks, keepVersion, lastVersions } from "../collection/blankState";
 import InlineTemplate from "../collection/InlineTemplate";
 import { copyFilled } from "../collection/copyItem";
 import { copyBody, snippetsOf, writtenTrigger } from "../collection/snippetText";

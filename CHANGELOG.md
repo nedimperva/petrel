@@ -46,6 +46,16 @@ section fails. Keep entries short and in the user's language: what changed for t
 - A `;trigger` is shown beside its snippet in the list, on its card and in the Quick Bar, so you learn it while using it.
   The popup for a trigger with several texts looks like a small Quick Bar.
 - Snippets that are words, like a sign-off, look like words. Only code is set as code.
+- `Ctrl /` shows every shortcut on one screen, in four columns with short names.
+- In Settings › Keys you click a line and press the new keys. A changed one says what it was and can be put back.
+- The trash looks like Ctrl K: the note on the right as you would read it, when each one was deleted, and one line of
+  things to do. `Enter` puts it back and opens it.
+- Two notes side by side are two pages of the same size with a thin line between. The one you were in does not move.
+  The other is read until you click in it, and `Ctrl .` or `Ctrl H` puts it away to show the margin.
+- A note's line in a list says its open tasks, or its first words without marks and chords. A pin is a small mark, and
+  the circle that picks a row is beside its age.
+- Find and replace is a line of the page with buttons for Next, Replace and Replace all. A prompt with blanks run on a
+  note is filled in in its own text, as on its card.
 
 ## 0.6.0
 

@@ -41,6 +41,8 @@ export default function TitleBar(p: {
   /** A saved note is open: it can have a note beside it and things about it. */
   onNote: boolean;
   besideOpen: boolean;
+  /** Where the note beside is, over its own text. */
+  besidePlace: string;
   onBeside(): void;
   aboutOpen: boolean;
   onAbout(): void;
@@ -84,18 +86,22 @@ export default function TitleBar(p: {
         </Show>
       </div>
 
+      <Show when={p.besideOpen}>
+        <span class="titlebar-beside">{p.besidePlace}</span>
+      </Show>
+
       <div class="titlebar-right">
         <Show when={p.onNote}>
           <button
             type="button"
             class="icon-btn"
-            classList={{ on: p.besideOpen }}
+            classList={{ on: p.besideOpen && ownFrame }}
             onClick={p.onBeside}
             title={p.besideOpen ? `Close the note beside (${keyLabel("beside")})` : `A note beside this one (${keyLabel("beside")})`}
-            aria-label="A note beside"
-            aria-pressed={p.besideOpen}
+            aria-label={p.besideOpen ? "Close the note beside" : "A note beside"}
           >
-            {Icon.beside}
+            {/* The window's own × is next to it on Windows: there the button that opened the note puts it away. */}
+            {p.besideOpen && !ownFrame ? RailIcon.x() : Icon.beside}
           </button>
           {/* The space it opens in is taken by a note beside. */}
           <Show when={!p.besideOpen}>

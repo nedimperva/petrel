@@ -10,7 +10,7 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { api, type TriggerPopupItem, type TriggerPopupPayload } from "./api";
 import { blanks, fill, todayText, type Blank } from "./blanks";
-import { createBlanks, keepVersion, lastVersions } from "./collection/BlankFields";
+import { createBlanks, keepVersion, lastVersions } from "./collection/blankState";
 import InlineTemplate from "./collection/InlineTemplate";
 import { applyPrefs, parsePrefs } from "./settings/prefs";
 

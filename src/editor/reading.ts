@@ -12,7 +12,7 @@ export const isReading = (state: EditorState) => !state.facet(EditorView.editabl
 export const readingChanged = (u: ViewUpdate) => isReading(u.startState) !== isReading(u.state);
 
 /** What scrolls the page: the editor grows with its text, and the page around it moves. */
-const scroller = (view: EditorView): HTMLElement => view.dom.closest<HTMLElement>(".page-main, .beside-text") ?? view.scrollDOM;
+const scroller = (view: EditorView): HTMLElement => view.dom.closest<HTMLElement>(".page-main, .beside-page") ?? view.scrollDOM;
 
 function scrollBy(view: EditorView, e: KeyboardEvent): boolean {
   if (e.ctrlKey || e.metaKey || e.altKey) return false;

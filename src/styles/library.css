@@ -511,19 +511,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
-.scard-text .blank-chip,
-.ccard-text .blank-chip,
-.scard-code .blank-chip,
-.ccard-code .blank-chip {
-  font-size: 0.9em;
-  font-weight: 500;
-  line-height: 1.35;
-  padding: 0 5px;
-  vertical-align: 0;
-  background: var(--accent-wash);
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
-  color: var(--accent-ink);
-}
 .scard-text {
   flex: 0 0 auto;
   font-size: var(--t-sm);
@@ -755,43 +742,6 @@
   font: 500 var(--t-xs) / 1.55 var(--font-ui);
 }
 
-/* Multi-selection controls: quiet hover check circle + calm bottom action bar. */
-.sel-check {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1.5px solid var(--line-strong);
-  background: var(--raised);
-  color: var(--accent-fg);
-  font: 700 10px / 1 var(--font-ui);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity var(--d-fast) var(--ease), transform var(--d-fast) var(--ease);
-}
-.sel-check.on {
-  opacity: 1;
-  background: var(--accent);
-  border-color: var(--accent);
-}
-.selecting .sel-check,
-.ccard.on .sel-check,
-.ccard.picked .sel-check,
-.reader-row.picked .sel-check,
-.coll-split-row.picked .sel-check,
-.lib-row-selectable.picked .sel-check {
-  opacity: 1;
-}
-@media (hover: hover) and (pointer: fine) {
-  .ccard:hover .sel-check,
-  .reader-row:hover .sel-check,
-  .coll-split-row:hover .sel-check,
-  .lib-row-selectable:hover .sel-check {
-    opacity: 1;
-  }
-}
 .card-check {
   position: absolute;
   top: 12px;
@@ -833,9 +783,6 @@
   flex-direction: row;
   align-items: flex-start;
   gap: 10px;
-}
-.lib-row-selectable .sel-check {
-  margin-top: 2px;
 }
 .lib-row-body {
   flex: 1;
@@ -916,9 +863,6 @@
   border-radius: var(--r-md);
   text-align: left;
   cursor: pointer;
-}
-.reader-row .sel-check {
-  margin-top: 2px;
 }
 .reader-row-main {
   flex: 1;
@@ -1307,9 +1251,6 @@
   border-radius: var(--r-md);
   cursor: pointer;
 }
-.coll-split-row .sel-check {
-  margin-top: 2px;
-}
 @media (hover: hover) and (pointer: fine) {
   .coll-split-row:hover {
     background: var(--hover);
@@ -1488,4 +1429,3 @@
   font: 400 20px / 1.7 var(--font-write);
   color: var(--ink);
 }
-
