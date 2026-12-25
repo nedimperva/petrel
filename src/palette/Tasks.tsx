@@ -5,7 +5,7 @@
 
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { api, errText, type OpenTask } from "../api";
-import { dayTitle, dueGroup, dueOf, JOURNAL, listName, today, type DueGroup } from "../journal/days";
+import { dayShort, dueGroup, dueOf, JOURNAL, listName, today, type DueGroup } from "../journal/days";
 import { RailBack } from "../Rail";
 import { folderName, say, typing } from "../ui";
 
@@ -17,8 +17,8 @@ export default function Tasks(p: {
   rev?: number;
   /** Currently open note id, highlighted in the task list. */
   activeNoteId?: number | null;
-  /** `text`: the task, so the page can show its line. */
-  onSelect(noteId: number, text?: string): void;
+  /** `text`: the task, so the page can show its line. `how`: only shown, picked with a click, or to write on. */
+  onSelect(noteId: number, text?: string, how?: "click" | "enter"): void;
   onTicked(noteId: number): void;
   /** ‹: back to the places. */
   onBack(): void;
@@ -113,6 +113,10 @@ export default function Tasks(p: {
       const next = (i() + n - 1) % n;
       setI(next);
       p.onSelect(shown()[next].noteId, shown()[next].text);
+    } else if (e.key === "Enter" && !(e.target as HTMLElement | null)?.closest("button")) {
+      const t = shown()[i()];
+      if (!t) return;
+      p.onSelect(t.noteId, t.text, "enter");
     } else if (e.key === "x") {
       void tick(shown()[i()]);
     } else if (e.key === "/") {
@@ -145,7 +149,7 @@ export default function Tasks(p: {
                   </h4>
                 }
               >
-                <button type="button" class="task-note" onClick={() => p.onSelect(g.noteId!)}>
+                <button type="button" class="task-note" onClick={() => p.onSelect(g.noteId!, undefined, "click")}>
                   <span>{g.folder === "inbox" ? "A capture" : listName(g)}</span>
                   <span class="row-sub">{folderName(g.folder)}</span>
                 </button>
@@ -155,7 +159,7 @@ export default function Tasks(p: {
                   <div
                     class="ws-task-row"
                     classList={{ on: r.k === i() }}
-                    onClick={() => (setI(r.k), p.onSelect(r.t.noteId, r.t.text))}
+                    onClick={() => (setI(r.k), p.onSelect(r.t.noteId, r.t.text, "click"))}
                   >
                     <button
                       type="button"
@@ -168,7 +172,7 @@ export default function Tasks(p: {
                       <span class="ws-task-text">{r.t.text}</span>
                       <Show when={g.noteId === null}>
                         <span class="ws-task-sub">
-                          {dayTitle(due(r.t)!)} · {r.t.folder === "inbox" ? "capture" : listName(r.t)}
+                          {dayShort(due(r.t)!)} · {r.t.folder === "inbox" ? "capture" : listName(r.t)}
                         </span>
                       </Show>
                     </div>

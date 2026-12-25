@@ -1,48 +1,57 @@
-// How the reading view reads a note: a song (chords in brackets, `[Am]`) keeps its lines and puts each chord over
-// the syllable it stands before; anything else is read as Markdown by ReadNote. Pure, for `npm test`.
+// Songs: which lines of a note are chords, and which word each chord stands over. Chords are written in brackets
+// before their syllable (`[Am]Kad ja`) or on a line of their own above the words (`Am      Dm`). Pure, for `npm test`.
 
-const CHORD = /\[([A-H](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d{0,2}(?:\/[A-H](?:#|b)?)?)\]/g;
+const NAME = "[A-H](?:#|b)?(?:maj|min|dim|aug|sus|add|m)?\\d{0,2}(?:(?:sus|add|maj)\\d{1,2})?(?:/[A-H](?:#|b)?)?";
+const CHORD = new RegExp(`^${NAME}$`);
+const BRACKET = new RegExp(`\\[(${NAME})\\]`, "g");
 
-/** A note with at least two chords in brackets is read as a song. */
-export function isSong(body: string, folder = ""): boolean {
-  const n = (body.match(CHORD) ?? []).length;
-  return n >= 2 || (/(^|\/)songs?$/i.test(folder) && n >= 1);
+export interface Chord {
+  /** Where it is on its line, in characters. */
+  at: number;
+  chord: string;
 }
 
-export type SongLine =
-  | { kind: "blank" }
-  | { kind: "label"; text: string }
-  | { kind: "line"; parts: { chord: string; text: string }[] };
-
-/** A song's lines: `## Chorus` (or `Chorus:`) is a label, a blank line ends a verse, and each line is cut where
- * a chord starts. */
-export function songLines(body: string): SongLine[] {
-  const out: SongLine[] = [];
-  for (const raw of body.replace(/\r/g, "").split("\n")) {
-    const line = raw.trimEnd();
-    if (!line.trim()) {
-      if (out.length && out[out.length - 1].kind !== "blank") out.push({ kind: "blank" });
-      continue;
-    }
-    const label = /^#{1,6}\s+(.*)$/.exec(line) ?? /^\s*\[?((?:verse|chorus|bridge|intro|outro|refren|strofa)[^\]:]*)\]?:?\s*$/i.exec(line);
-    if (label && !CHORD.test(line)) {
-      CHORD.lastIndex = 0;
-      out.push({ kind: "label", text: label[1].trim() });
-      continue;
-    }
-    CHORD.lastIndex = 0;
-    const parts: { chord: string; text: string }[] = [];
-    let at = 0;
-    let chord = "";
-    for (const m of line.matchAll(CHORD)) {
-      const text = line.slice(at, m.index);
-      if (text || chord) parts.push({ chord, text });
-      chord = m[1];
-      at = m.index! + m[0].length;
-    }
-    parts.push({ chord, text: line.slice(at) });
-    out.push({ kind: "line", parts: parts.filter((p, i) => p.chord || p.text || i === 0) });
+/** The chords of a line that holds nothing but chords (bars and `x2` may stand between them), or null. */
+export function chordLine(line: string): Chord[] | null {
+  const out: Chord[] = [];
+  for (const m of line.matchAll(/\S+/g)) {
+    if (CHORD.test(m[0])) out.push({ at: m.index!, chord: m[0] });
+    else if (!/^(\|+:?|:?\|+|x\d|-)$/i.test(m[0])) return null;
   }
-  while (out.length && out[out.length - 1].kind === "blank") out.pop();
-  return out;
+  return out.length ? out : null;
+}
+
+/** The chords in brackets on a line, each with where its `[` is. */
+export function bracketChords(line: string): (Chord & { to: number })[] {
+  return [...line.matchAll(BRACKET)].map((m) => ({ at: m.index!, to: m.index! + m[0].length, chord: m[1] }));
+}
+
+const songFolder = (folder: string) => /(^|\/)songs?$/i.test(folder.split("/")[0]);
+
+/** Whether a note is read as a song: chords in brackets twice, or two lines of chords that cannot be plain letters.
+ * In a Songs collection one chord is enough. */
+export function isSong(body: string, folder = ""): boolean {
+  const brackets = (body.match(BRACKET) ?? []).length;
+  if (brackets >= 2) return true;
+  const rows = body.split("\n").map(chordLine).filter((r) => r !== null);
+  if (songFolder(folder)) return brackets + rows.length > 0;
+  return rows.length >= 2 && rows.flat().some((c) => c.chord.length > 1);
+}
+
+/** Moves each chord of a line to the start of the word it stands over. They were lined up in letters of one width,
+ * and the words are drawn in letters of many. */
+export function overWords(chords: Chord[], words: string): Chord[] {
+  let last = -1;
+  return chords.map((c) => {
+    let at = c.at;
+    if (at < words.length) {
+      while (at < words.length && /\s/.test(words[at])) at++;
+      if (at === words.length) at = c.at;
+      else while (at > 0 && /\S/.test(words[at - 1])) at--;
+    }
+    // Two chords over one word: the second stays where it was written.
+    if (at <= last) at = Math.max(c.at, last + 1);
+    last = at;
+    return { at, chord: c.chord };
+  });
 }

@@ -17,6 +17,7 @@ import {
 } from "@codemirror/view";
 import type { LinkTarget, Resolved } from "../api";
 
+import { isReading } from "../editor/reading";
 import { type ParsedLink, parseLinks } from "./parse";
 
 export { type ParsedLink, parseInner, parseLinks } from "./parse";
@@ -144,7 +145,7 @@ export function linkExtensions(o: LinkOptions): Extension {
             dom.append(span("link-card-text", what));
           } else if (card) {
             dom.append(span("link-card-where", card.where), span("link-card-title", card.title), span("link-card-text", card.text));
-            dom.append(span("link-card-hint", "Ctrl Click or Alt Enter opens it."));
+            if (!isReading(view.state)) dom.append(span("link-card-hint", "Ctrl Click or Alt Enter opens it."));
           }
           return { dom };
         },
@@ -212,7 +213,8 @@ export function linkExtensions(o: LinkOptions): Extension {
     ]),
     EditorView.domEventHandlers({
       mousedown(e, view) {
-        if (!(e.ctrlKey || e.metaKey) || e.button !== 0) return false;
+        // While reading, a plain click follows it.
+        if (!(e.ctrlKey || e.metaKey || isReading(view.state)) || e.button !== 0) return false;
         const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
         if (pos === null) return false;
         const l = linkAt(view, pos);

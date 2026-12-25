@@ -1,4 +1,4 @@
-/* What is about the note, a note beside, and the read view. The main window only. */
+/* What is about the note, and a note beside. The main window only. */
 
 /* ---- the margin: headings, links and history of the note (Ctrl .) ------------------------------------------- */
 
@@ -266,28 +266,3 @@
   color: var(--accent);
 }
 
-/* In-place Read view (replaces full-screen Reading.tsx overlay) */
-.reading-inline {
-  max-width: var(--editor-max);
-  padding: var(--s-7) var(--s-5) 72px;
-  font: calc(var(--editor-size) + 1px) / 1.75 var(--editor-font);
-  color: var(--ink);
-}
-.page .reading-inline.song {
-  width: min(100% - var(--col-left), 980px);
-  max-width: none;
-}
-/* Above the title, in the space already there, so the title stays where it was while you wrote. */
-.reading-inline-head {
-  position: relative;
-  top: -30px;
-  height: 0;
-  display: flex;
-  justify-content: flex-end;
-  font: 400 var(--t-sm) / 1.5 var(--font-ui);
-}
-.reading-inline .reading-title {
-  margin: 0 0 var(--s-5);
-  font: 600 30px / 1.25 var(--font-write);
-  letter-spacing: -0.015em;
-}

@@ -4,7 +4,8 @@
 //   `~~`, inline backticks, a link's `[ ](address)`, a picture's `![ ](address)`, `<` `>` around an address, a note
 //   link's `[[ ]]`, a quote's `>` (drawn as a bar instead), a code fence's backticks and the `\` before an escaped
 //   character are hidden; a list's `-` is a bullet and `---` a rule. Bold reads as bold and a link as its words.
-//   Move onto the line and the marks are back to edit. Tasks are drawn by tasks.ts.
+//   Move onto the line and the marks are back to edit. While reading they are hidden on every line. Tasks are drawn by
+//   tasks.ts.
 // - Code blocks sit on a soft panel with a Copy button on their first line (useful in Snippets).
 // - Table columns line up: each cell is padded to its column's width, in a fixed-width font.
 //
@@ -13,6 +14,7 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState, Range } from "@codemirror/state";
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
+import { isReading, readingChanged } from "./reading";
 
 const hide = Decoration.replace({});
 
@@ -48,6 +50,7 @@ const TASK = /^\s*[-*+] \[( |x|X)\]/;
 /** Line numbers the selection touches: their marks stay. */
 function activeLines(state: EditorState): Set<number> {
   const out = new Set<number>();
+  if (isReading(state)) return out;
   for (const r of state.selection.ranges) {
     const a = state.doc.lineAt(r.from).number;
     const b = state.doc.lineAt(r.to).number;
@@ -270,7 +273,7 @@ function plugin(build: (view: EditorView) => Range<Decoration>[], onSelection: b
       }
       update(u: ViewUpdate) {
         const tree = syntaxTree(u.startState) !== syntaxTree(u.state);
-        if (u.docChanged || u.viewportChanged || tree || (onSelection && u.selectionSet)) {
+        if (u.docChanged || u.viewportChanged || tree || (onSelection && (u.selectionSet || readingChanged(u)))) {
           this.decorations = Decoration.set(build(u.view), true);
         }
       }

@@ -1593,19 +1593,14 @@
   width: 220px;
   min-width: 0;
 }
-.inbox-clear-stage {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s-3);
-  padding: var(--s-6);
-  text-align: center;
+.petrel {
+  display: block;
+  max-width: 100%;
+  margin-left: -2px;
 }
 .review-clear-title {
   margin: 0;
-  font: 500 24px / 1.25 var(--font-write);
+  font: 400 20px / 1.7 var(--font-write);
   color: var(--ink);
 }
 

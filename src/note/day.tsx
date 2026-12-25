@@ -5,7 +5,7 @@
 import { createEffect, createMemo, createSignal, For, on, Show, type Accessor } from "solid-js";
 import { api, errText, type CalEvent, type Note, type OpenTask } from "../api";
 import type { EditorHandle } from "../editor/editor";
-import { addDays, clock, dayOf, dayTitle, dueOf, JOURNAL, monthGrid, parseDay, today } from "../journal/days";
+import { addDays, clock, dayOf, dayShort, dayTitle, dueOf, JOURNAL, monthGrid, monthTitle, parseDay, today, weekday } from "../journal/days";
 import { say } from "../ui";
 
 export interface MarginTask {
@@ -106,11 +106,11 @@ export function createDay(o: { dayPage: Accessor<string | null>; note: Accessor<
       if (seen.has(k)) continue;
       seen.add(k);
       const overdue = x.due < td;
-      const where = x.t.folder === JOURNAL ? new Date(`${x.t.title}T12:00`).toLocaleDateString(undefined, { weekday: "short" }) : x.t.title.slice(0, 18);
+      const where = x.t.folder === JOURNAL ? weekday(parseDay(x.t.title) ?? new Date(), true) : x.t.title.slice(0, 18);
       out.push({
         t: x.t,
         overdue,
-        badge: overdue ? `Overdue · ${new Date(`${x.due}T12:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : `Due today · ${where}`,
+        badge: overdue ? `Overdue · ${dayShort(x.due)}` : `Due today · ${where}`,
         isJournal: x.t.folder === JOURNAL,
       });
     }
@@ -121,7 +121,7 @@ export function createDay(o: { dayPage: Accessor<string | null>; note: Accessor<
       out.push({
         t,
         overdue: false,
-        badge: new Date(`${t.title}T12:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }),
+        badge: dayShort(t.title),
         isJournal: true,
       });
     }
@@ -171,7 +171,7 @@ const RIGHT = "m9 6 6 6-6 6";
 export function DayHead(p: { day: string; onDay(day: string): void }) {
   return (
     <div class="day-head">
-      <h1 class="day-title">{headTitle(p.day)}</h1>
+      <h1 class="day-title">{dayTitle(p.day)}</h1>
       <span class="day-nav">
         <button type="button" class="icon-btn" title="The day before (Alt ←)" aria-label="The day before" onClick={() => p.onDay(addDays(p.day, -1))}>
           <Chevron d={LEFT} />
@@ -184,17 +184,6 @@ export function DayHead(p: { day: string; onDay(day: string): void }) {
   );
 }
 
-/** "Saturday 28 November", with the year when it is not this one: one line, read like a date in a diary. */
-function headTitle(day: string): string {
-  const d = new Date(`${day}T12:00`);
-  return d.toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: day.slice(0, 4) === today().slice(0, 4) ? undefined : "numeric",
-  });
-}
-
 /** Folded until asked for, and then as it was left while Petrel is open: the day changes under it. */
 const [monthOpen, setMonthOpen] = createSignal(false);
 
@@ -202,11 +191,7 @@ export function DayMargin(p: { day: string; state: DayState; onDay(day: string):
   const [viewedMonth, setViewedMonth] = createSignal(p.day);
   createEffect(on(() => p.day, (d) => setViewedMonth(d)));
 
-  const monthTitle = () =>
-    new Date(`${viewedMonth()}T12:00`).toLocaleDateString("en-GB", {
-      month: "long",
-      year: viewedMonth().slice(0, 4) === today().slice(0, 4) ? undefined : "numeric",
-    });
+  const month = () => monthTitle(parseDay(viewedMonth()) ?? new Date());
 
   return (
     <>
@@ -258,7 +243,7 @@ export function DayMargin(p: { day: string; state: DayState; onDay(day: string):
       <section class="day-month-box" aria-label="Calendar">
         <div class="day-month-head">
           <button type="button" class="day-month-name" aria-expanded={monthOpen()} onClick={() => setMonthOpen(!monthOpen())}>
-            {monthTitle()} <Chevron d={monthOpen() ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
+            {month()} <Chevron d={monthOpen() ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
           </button>
           <Show when={monthOpen()}>
             <span class="day-month-nav">

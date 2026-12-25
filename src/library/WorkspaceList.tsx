@@ -27,7 +27,10 @@ export default function WorkspaceList(p: {
   activeId: number | null;
   /** Paths snoozed until tomorrow in Inbox. */
   snoozed?: Set<string>;
-  onSelect(n: NoteSummary): void;
+  /** Shows it beside the list. `chosen`: with a click, not only passed on the way with the arrows. */
+  onSelect(n: NoteSummary, chosen?: boolean): void;
+  /** Enter on a page: write on it. */
+  onEnter(n: NoteSummary): void;
   onNew(folder: string): void;
   /** The folder + makes a note in: the collection, or the one inside it that the list is narrowed to. */
   onFolder(folder: string): void;
@@ -197,6 +200,11 @@ export default function WorkspaceList(p: {
       case "k":
         step(-1, e.shiftKey);
         break;
+      case "Enter":
+        // A card and a capture take Enter themselves (Sheet.tsx); a button reached with Tab too.
+        if (isInbox() || isCopy() || !cur || (e.target as HTMLElement | null)?.closest("button, a")) return;
+        p.onEnter(cur);
+        break;
       case "x":
         if (cur) toggleItem(cur.id, e.shiftKey);
         else return;
@@ -294,7 +302,7 @@ export default function WorkspaceList(p: {
                 data-row={n.id}
                 onClick={(e) => {
                   if (inSelect() || e.shiftKey) toggleItem(n.id, e.shiftKey);
-                  else p.onSelect(n);
+                  else p.onSelect(n, true);
                 }}
               >
                 <div class="ws-row-top">

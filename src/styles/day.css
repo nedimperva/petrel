@@ -28,6 +28,10 @@
   margin-right: -6px;
 }
 
+.page.reading .day-nav {
+  visibility: hidden;
+}
+
 /* ---- the month, folded behind its name ---------------------------------------------------------------------- */
 
 .day-month-box {

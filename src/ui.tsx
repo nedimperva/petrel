@@ -1,9 +1,12 @@
 // Small pieces every screen uses: the toast (with Undo), relative times, key hints.
 
 import { createSignal, For, type JSX, Show } from "solid-js";
+import { dateShort, weekday } from "./journal/days";
 
 export interface Toast {
   text: string;
+  /** Where something went, after the text: a click goes there. */
+  to?: { name: string; go(): unknown };
   undo?: () => unknown;
   error?: boolean;
 }
@@ -11,7 +14,7 @@ export interface Toast {
 const [toast, setToast] = createSignal<Toast | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-export function say(text: string, o: { undo?: Toast["undo"]; error?: boolean } = {}) {
+export function say(text: string, o: Pick<Toast, "to" | "undo" | "error"> = {}) {
   clearTimeout(timer);
   setToast({ text, ...o });
   timer = setTimeout(() => setToast(null), o.undo ? 6000 : o.error ? 6000 : 2400);
@@ -31,10 +34,23 @@ export function ToastView() {
     <Show when={toast()}>
       {(t) => (
         <div class="toast" classList={{ error: !!t().error }} role="status">
-          <span>{t().text}</span>
+          <span class="toast-text">
+            {t().text}
+            <Show when={t().to}>
+              {(to) => (
+                <>
+                  {" "}
+                  <button type="button" class="toast-to" onClick={() => (setToast(null), void to().go())}>
+                    {to().name}
+                  </button>
+                </>
+              )}
+            </Show>
+          </span>
           <Show when={t().undo}>
-            <button class="link" onClick={() => undoLast()}>
-              Undo <kbd>Z</kbd>
+            <button type="button" class="act" onClick={() => undoLast()}>
+              <span class="act-key">z</span>
+              <span class="act-name">Undo</span>
             </button>
           </Show>
         </div>
@@ -74,9 +90,7 @@ export function ago(ms: number): string {
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   const d = new Date(ms);
-  if (s < 7 * 86400) return d.toLocaleDateString(undefined, { weekday: "long" });
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: sameYear ? undefined : "numeric" });
+  return s < 7 * 86400 ? weekday(d) : dateShort(d);
 }
 
 /** The same in a narrow list, where the column itself says it is a time: `3 h`, `Sun`. */
@@ -84,7 +98,7 @@ export function agoShort(ms: number): string {
   const s = Math.max(0, (Date.now() - ms) / 1000);
   if (s < 60) return "now";
   if (s < 86400) return ago(ms).replace(/ ago$/, "");
-  if (s < 7 * 86400) return new Date(ms).toLocaleDateString(undefined, { weekday: "short" });
+  if (s < 7 * 86400) return weekday(new Date(ms), true);
   return ago(ms);
 }
 

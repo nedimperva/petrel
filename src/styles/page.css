@@ -27,10 +27,6 @@
   display: flex;
   flex-direction: column;
 }
-/* Hidden, not gone, while the note is read: the editor stays where it was made. */
-.sheet.away {
-  display: none;
-}
 .title-input {
   width: 100%;
   max-width: var(--editor-max);
@@ -66,7 +62,7 @@
   white-space: nowrap;
 }
 @media (hover: hover) and (pointer: fine) {
-  .page:has(.cm-focused) .page-foot:not(:hover) {
+  .page:not(.reading):has(.cm-focused) .page-foot:not(:hover) {
     opacity: 0.45;
   }
 }
@@ -103,7 +99,6 @@
 .page .title-input,
 .page .day-head,
 .page .first-steps,
-.page .reading-inline,
 .page .writer .cm-content,
 .page > .page-foot {
   margin-left: var(--col-left);
@@ -116,13 +111,74 @@
 .page .title-input,
 .page .day-head,
 .page .first-steps,
-.page .reading-inline,
 .page > .page-foot {
   width: min(100% - var(--col-left), var(--editor-max));
 }
 /* A note beside takes half the window: here the text is in the middle of what is left. */
 .page.beside-open {
   --col-left: max(0px, (100cqi - var(--editor-max)) / 2);
+}
+
+/* ---- reading (Ctrl E): the same page, with nothing to type on ---------------------------------------------- */
+
+.cm-reading .cm-content {
+  outline: none;
+}
+.cm-reading .cm-cursorLayer {
+  display: none;
+}
+.cm-reading .cm-wikilink {
+  cursor: pointer;
+}
+
+/* ---- songs: chords over the word they belong to (src/editor/chords.ts) -------------------------------------- */
+
+.cm-chord {
+  color: var(--accent-ink);
+  font: 600 var(--t-md) / 22px var(--font-ui);
+  white-space: pre;
+}
+.cm-line.cm-chords {
+  line-height: 22px;
+  white-space: nowrap;
+}
+.cm-line.cm-chords-typed {
+  color: var(--accent-ink);
+  font: 600 var(--t-md) / 22px var(--font-ui);
+}
+.cm-chord-row {
+  display: inline-flex;
+  height: 22px;
+  vertical-align: top;
+}
+/* The words below, unseen, are as wide here as they are there, so each chord starts where its word does. */
+.cm-chord-cell {
+  display: inline-grid;
+  height: 22px;
+}
+.cm-chord-cell > * {
+  grid-area: 1 / 1;
+}
+.cm-chord-under {
+  height: 22px;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+}
+.cm-chord-cell .cm-chord {
+  padding-right: 6px;
+}
+.cm-line.cm-chorded {
+  padding-top: 20px;
+}
+.cm-chord-above {
+  position: relative;
+}
+.cm-chord-above .cm-chord {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  line-height: 16px;
 }
 
 /* AI in the text: the bar, the slash menu, the suggestion in place. */

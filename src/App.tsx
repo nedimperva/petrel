@@ -19,7 +19,7 @@ import { plainText } from "./copy";
 import { forgetSnippets } from "./editor/snippets";
 import { showSteps, startSteps, stepDone, STEPS_KEY } from "./firstSteps";
 import Destination, { type Anchor, type Target } from "./inbox/Destination";
-import { fileCapture } from "./inbox/file";
+import { calledBy, fileCapture } from "./inbox/file";
 import { keepUntil, laterOf, parseLater } from "./inbox/later";
 import { addDays, JOURNAL, listName, today } from "./journal/days";
 import Petrel from "./joy/Petrel";
@@ -33,7 +33,7 @@ import Sheet from "./library/Sheet";
 import WorkspaceList from "./library/WorkspaceList";
 import Beside, { type BesideHandle } from "./note/Beside";
 import NotePage, { type NotePageHandle } from "./note/NotePage";
-import { watchQuiet } from "./note/quiet";
+import { reveal, watchQuiet } from "./note/quiet";
 import CommandBar, { type Command } from "./palette/CommandBar";
 import { pushRecent } from "./palette/match";
 import Tasks from "./palette/Tasks";
@@ -58,6 +58,15 @@ type Stage =
   | { kind: "note"; id: number | null; folder: string; day?: string; focus?: boolean }
   | { kind: "copy"; id: number; folder: string }
   | { kind: "inbox-clear" };
+
+/** A page to come back to. */
+interface Spot {
+  id: number | null;
+  folder: string;
+  day?: string;
+  /** What it is called, for "Back to …". */
+  name: string;
+}
 
 const NEW_FOLDER = "inbox";
 const RESUME_MS = 10 * 60 * 1000;
@@ -110,6 +119,8 @@ export default function App() {
       setSideOn(true);
     }
     setPane(next);
+    // Asked for while the rest is faded by typing: it comes up whole.
+    reveal("side");
   };
   createEffect(
     on(
@@ -124,6 +135,7 @@ export default function App() {
   );
   const toggleSide = () => {
     const on = !sideOn();
+    if (on) reveal("side");
     lent = false;
     setSideOn(on);
     if (wide()) {
@@ -131,6 +143,11 @@ export default function App() {
       void api().then((s) => s.setUiSetting("ui.sidebar", on ? "1" : "0")).catch(() => {});
     }
   };
+
+  /** The page you were on when you opened the list beside it: Esc puts it back. */
+  const [cameFrom, setCameFrom] = createSignal<Spot | null>(null);
+  /** The page beside the list was picked with a click or Enter. One the list only showed gives way on Esc. */
+  let picked = false;
 
   let besideH: BesideHandle | undefined;
   let page: NotePageHandle | undefined;
@@ -200,6 +217,39 @@ export default function App() {
     setRev((r) => r + 1);
   }
 
+  /** Called before a list opens: what is on the page now is what Esc comes back to. From one list to another it stays
+   * the page the first one was opened from. */
+  const markPage = async () => {
+    const st = stage();
+    if (st.kind === "note") await page?.flush();
+    picked = false;
+    if (pane() !== null) return;
+    const n = current();
+    const day = onDay() ?? undefined;
+    if (st.kind === "note") setCameFrom({ id: n?.id ?? null, folder: n?.folder ?? st.folder, day, name: day ? listName({ folder: JOURNAL, title: day }) : (n && listName(n)) || "the new page" });
+  };
+
+  /** Back to the page the list was opened from, the cursor where it was. */
+  const goBack = async () => {
+    const to = cameFrom();
+    setCameFrom(null);
+    if (to && stage().kind === "note" && (current()?.id ?? null) === to.id && (onDay() ?? undefined) === to.day) return page?.focus();
+    if (to?.day) return openDay(to.day);
+    if (to && to.id === null) return newNote(to.folder);
+    return openBefore(to?.id ?? null);
+  };
+
+  /** The note given, or the one open before it, whichever is still there. A new page only when there is none. */
+  const openBefore = async (first: number | null, but?: number) => {
+    const s = await api();
+    for (const id of [first, ...recent()]) {
+      if (id === null || id === but) continue;
+      const n = await s.peekNote(id).catch(() => null);
+      if (n && (id === first || n.folder !== "inbox")) return setNoteStage({ id, folder: n.folder, focus: true });
+    }
+    return newNote();
+  };
+
   const openNote = (id: number, keepPane = false) => {
     if (!keepPane) setPane(null);
     return setNoteStage({ id, folder: "", focus: true });
@@ -217,7 +267,7 @@ export default function App() {
   };
 
   const openPlace = async (place: string) => {
-    if (stage().kind === "note") await page?.flush();
+    await markPage();
     setLastPlace(place);
     showList({ kind: "list", place });
     setReadMode(false);
@@ -225,18 +275,20 @@ export default function App() {
   };
 
   const openTasksPane = async () => {
-    if (stage().kind === "note") await page?.flush();
+    await markPage();
     showList({ kind: "tasks" });
     setReadMode(false);
     setRev((r) => r + 1);
   };
 
-  /** From the open list back to the places. The page stays as it is; a card gives way to a new page. */
+  /** From the open list back to the places, and to the page it was opened from. A page you picked in the list, or are
+   * writing on, stays. */
   const leaveList = (keepSide = false) => {
     stayOpen = keepSide;
+    const stays = stage().kind === "note" && picked;
     setPane(null);
-    if (stage().kind !== "note") void newNote();
-    else page?.focus();
+    if (stays) (setCameFrom(null), page?.focus());
+    else void goBack();
   };
 
   // Auto-select the first relevant item in a newly opened list (or after filing/deleting the active item).
@@ -284,8 +336,9 @@ export default function App() {
     else setStage({ kind: "note", id: null, folder, focus: false });
   });
 
-  const selectFromList = (n: NoteSummary) => {
+  const selectFromList = (n: NoteSummary, chosen = false) => {
     const pn = pane();
+    picked = chosen;
     if (pn?.kind !== "list") return void openNote(n.id);
     const isInbox = pn.place === "inbox";
     const isCopy = !isInbox && toCopy(pn.place.slice(2), faces());
@@ -321,7 +374,7 @@ export default function App() {
       else setPane(null);
     } else if (stage().kind === "note" && inside(noteFolder() ?? "")) {
       if (to) await page?.reload();
-      else await newNote();
+      else await openBefore(null);
     }
     setRev((r) => r + 1);
   }
@@ -394,9 +447,17 @@ export default function App() {
     setMoving(null);
     if (current()?.id === n.id) await page?.flush();
     try {
-      const { change, text } = await fileCapture(n, t);
+      const { change, text, to } = await fileCapture(n, t);
       const s = await api();
       say(text, {
+        to: {
+          name: to.name,
+          go: () => {
+            if (to.day) return openDay(to.day);
+            if (to.folder !== undefined) return openFiled(to.folder, to.note!);
+            return openNote(to.note!);
+          },
+        },
         undo: () =>
           s.undo(change.token.token).then(() => {
             setRev((r) => r + 1);
@@ -413,6 +474,13 @@ export default function App() {
     } catch (e) {
       say(errText(e), { error: true });
     }
+  }
+
+  /** A note just filed, open in its collection's list. */
+  async function openFiled(folder: string, id: number) {
+    await openPlace(`c:${folder}`);
+    if (toCopy(folder, faces())) setStage({ kind: "copy", id, folder });
+    else await setNoteStage({ id, folder, focus: false });
   }
 
   async function fileMany(ns: NoteSummary[], t: Target) {
@@ -446,7 +514,7 @@ export default function App() {
     const next = keepUntil(laterMap(), n.path);
     setLaterMap(next);
     void api().then((s) => s.setUiSetting(LATER_KEY, JSON.stringify(next)).catch(() => {}));
-    say("Kept for tomorrow", {
+    say(`${calledBy(n)} waits until tomorrow`, {
       undo: () => {
         const undoMap = { ...laterMap() };
         delete undoMap[n.path];
@@ -456,19 +524,19 @@ export default function App() {
     });
   }
 
-  async function trashNote(n: Pick<Note, "id" | "title">) {
+  async function trashNote(n: Note) {
     if (current()?.id === n.id) await page?.flush();
     const s = await api();
     try {
       const t = await s.trashNote(n.id);
-      say(`Deleted “${n.title}”`, {
+      say(`${calledBy(n)} is in the trash`, {
         undo: () =>
           s.undo(t.token).then(() => {
             setRev((r) => r + 1);
             if (pane() === null) void openNote(n.id);
           }),
       });
-      if (pane() === null) void newNote();
+      if (pane() === null) void openBefore(null, n.id);
       else setRev((r) => r + 1);
     } catch (e) {
       say(errText(e), { error: true });
@@ -814,6 +882,11 @@ export default function App() {
               snoozed={snoozed()}
               busy={overlay()}
               onSelect={selectFromList}
+              onEnter={(n) => {
+                picked = true;
+                if (current()?.id === n.id) page?.focus();
+                else void setNoteStage({ id: n.id, folder: n.folder, focus: true });
+              }}
               onNew={(folder) => void setNoteStage({ id: null, folder, focus: true })}
               onFolder={setListFolder}
               onBack={() => leaveList(true)}
@@ -831,10 +904,12 @@ export default function App() {
               rev={rev()}
               activeNoteId={stage().kind === "note" ? (current()?.id ?? null) : null}
               onBack={() => leaveList(true)}
-              onSelect={(id, text) => {
+              onSelect={(id, text, how) => {
+                picked = !!how;
                 taskLine = text ?? null;
-                if (current()?.id === id && taskLine) page?.showTask(taskLine);
-                else void setNoteStage({ id, folder: "", focus: false });
+                if (current()?.id !== id) return void setNoteStage({ id, folder: "", focus: how === "enter" });
+                if (taskLine) (page?.showTask(taskLine), (taskLine = null));
+                if (how === "enter") page?.focus();
               }}
               onTicked={(id) => {
                 setRev((r) => r + 1);
@@ -861,16 +936,27 @@ export default function App() {
         />
 
         {/* Main Direct Stage */}
-        <main class="view" classList={{ split: beside() !== null && stage().kind === "note" }}>
+        {/* Writing on the page beside a list makes it yours, as picking it does. */}
+        <main
+          class="view"
+          classList={{ split: beside() !== null && stage().kind === "note" }}
+          onFocusIn={(e) => pane() !== null && e.target.closest(".cm-content, .title-input") && (picked = true)}
+        >
           <Suspense>
             <Show when={stage().kind === "inbox-clear"}>
-              <div class="inbox-clear-stage">
-                <Petrel />
-                <p class="review-clear-title">Inbox clear.</p>
-                <p class="muted small">Captures from {keyLabel("capture")} land here for 1-click filing.</p>
-                <button type="button" class="btn" onClick={() => void newNote()}>
-                  Start writing <kbd>Ctrl N</kbd>
-                </button>
+              <div class="sheet-inline">
+                <div class="lsheet direct-sheet">
+                  <div class="direct-sheet-body">
+                    <Petrel />
+                    <p class="review-clear-title">Nothing left to file.</p>
+                  </div>
+                  <footer class="stage-foot">
+                    <button type="button" class="act" onClick={() => leaveList()}>
+                      <span class="act-key">Esc</span>
+                      <span class="act-name back-to">Back to {cameFrom()?.name ?? "the page"}</span>
+                    </button>
+                  </footer>
+                </div>
               </div>
             </Show>
 
@@ -943,6 +1029,12 @@ export default function App() {
             </Show>
           </Suspense>
         </main>
+        {/* Over the line at the foot of the page, never on it: that line is where the keys are said. */}
+        <div class="toast-spot">
+          <div class="toast-col">
+            <ToastView />
+          </div>
+        </div>
       </div>
 
       {/* Ctrl Tab Recent Switcher */}
@@ -1053,7 +1145,6 @@ export default function App() {
         </Show>
       </Suspense>
       <UpdateNotice />
-      <ToastView />
     </div>
   );
 }

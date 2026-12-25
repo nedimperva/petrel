@@ -107,6 +107,9 @@
     opacity: 0;
     transform: translateX(-50%) scale(0.95);
   }
+  .toast-spot .toast {
+    transform: scale(0.95);
+  }
 }
 /* A press answers at once. */
 .btn,
@@ -390,6 +393,14 @@ button.fill-key {
 }
 .run-out.bad {
   color: var(--bad);
+}
+
+/* What was searched for, in the text it was found in. No padding: a mark inside a word must not split it. */
+.read-mark {
+  background: var(--mark);
+  color: var(--ink);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--mark);
 }
 
 /* The heading over the notes that match in the picker. */

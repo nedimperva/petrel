@@ -3,29 +3,42 @@
 // counted, so the review and the capture window offer the usual places first.
 
 import { api, type Note, type NoteChange } from "../api";
-import { dayTitle, today } from "../journal/days";
+import { dayShort, listName, today } from "../journal/days";
 import { folderName } from "../ui";
 import type { Target } from "./Destination";
 import { bump, parseCounts, type Counts } from "./learn";
-import { titleFrom } from "../copy";
+import { firstWords, titleFrom } from "../copy";
 import { titleLine } from "./quote";
 
-export async function fileCapture(n: Note, t: Target): Promise<{ change: NoteChange; text: string }> {
+export interface Filed {
+  change: NoteChange;
+  /** What happened, up to the name of the place: `“Ask Amra if the Tern…” is now in`. */
+  text: string;
+  /** The place, to go to. */
+  to: { name: string; note?: number; folder?: string; day?: string };
+}
+
+/** What a note is called in a message: its title, or a capture's first words (its title is only a time). */
+export const calledBy = (n: { folder: string; title: string; body?: string; preview?: string }) =>
+  `“${n.folder === "inbox" ? firstWords(titleLine(n.body ?? n.preview ?? "")) || "An empty capture" : listName(n)}”`;
+
+export async function fileCapture(n: Note, t: Target): Promise<Filed> {
   const s = await api();
   void remember(t);
+  const what = calledBy(n);
   if (t.kind === "note") {
     const change = await s.mergeNote(n.id, t.id);
-    return { change, text: `Added to ${t.title}` };
+    return { change, text: `${what} is now in`, to: { name: t.title, note: t.id } };
   }
   if (t.kind === "day") {
     const date = t.date ?? today();
     const change = await s.fileIntoDay(n.id, date);
-    return { change, text: date === today() ? "Added to today's page" : `Added to ${dayTitle(date)}` };
+    return { change, text: `${what} is now ${date === today() ? "in" : "on"}`, to: { name: date === today() ? "Today" : dayShort(date), day: date } };
   }
   // A capture is named by its first line when it is filed; a note that already has a home keeps its name.
   const capture = n.folder === "inbox";
   const change = await s.moveNote(n.id, t.folder, capture ? titleFrom(titleLine(n.body)) : n.title);
-  return { change, text: capture ? `Filed in ${folderName(t.folder)} as “${change.note.title}”` : `Moved to ${folderName(t.folder)}` };
+  return { change, text: `${what} is now in`, to: { name: folderName(t.folder), folder: t.folder, note: change.note.id } };
 }
 
 export async function filedCounts(): Promise<Counts> {

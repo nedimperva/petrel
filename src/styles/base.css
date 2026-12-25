@@ -283,6 +283,7 @@ kbd {
   --col-left: max(clamp(0px, 100cqi - var(--editor-max), 48px), 50vw - var(--editor-max) / 2 - var(--rail));
 }
 .app-main {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;

@@ -5,6 +5,7 @@
 
 import { Prec, RangeSetBuilder, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, WidgetType } from "@codemirror/view";
+import { isReading } from "../editor/reading";
 import { clock, stampMinutes } from "./days";
 
 const INLINE_STAMP = /^(\d{1,2}:\d{2})([ \t]+)(.+)$/;
@@ -68,7 +69,8 @@ function buildDecorations(state: EditorState, isToday: () => boolean): { decos: 
   const ab = new RangeSetBuilder<Decoration>();
   const total = state.doc.lines;
   const todayOn = isToday();
-  const cursorLine = state.doc.lineAt(state.selection.main.head).number;
+  const reading = isReading(state);
+  const cursorLine = reading ? 0 : state.doc.lineAt(state.selection.main.head).number;
   let fence = false;
 
   for (let n = 1; n <= total; n++) {
@@ -105,6 +107,9 @@ function buildDecorations(state: EditorState, isToday: () => boolean): { decos: 
         const cap = entryHasCapture(state, n);
         db.add(line.from, line.to, Decoration.replace({ widget: new EntryHeadWidget(bare[1], false, cap, n === 1) }));
         ab.add(line.from, line.to, hiddenPrefix);
+      } else if (reading) {
+        // The time waiting for the next entry is for writing: there is nothing to read under it.
+        db.add(line.from, line.to, hiddenPrefix);
       } else {
         // Pending empty entry slot at the end of Today's page: live header above + flush-left caret.
         db.add(line.from, line.from, Decoration.widget({ widget: new EntryHeadWidget(bare[1], todayOn, false, n === 1), block: true, side: -1 }));
@@ -178,7 +183,7 @@ export function dayExtensions(today: () => boolean): Extension {
   const field = StateField.define<{ decos: DecorationSet; atomic: DecorationSet }>({
     create: (s) => buildDecorations(s, today),
     update(val, tr) {
-      if (tr.docChanged || tr.selection) return buildDecorations(tr.state, today);
+      if (tr.docChanged || tr.selection || isReading(tr.startState) !== isReading(tr.state)) return buildDecorations(tr.state, today);
       return val;
     },
     provide: (f) => [
@@ -210,7 +215,7 @@ export function dayExtensions(today: () => boolean): Extension {
       {
         key: "Mod-Enter",
         run(view) {
-          if (!today()) return false;
+          if (!today() || view.state.readOnly) return false;
           startFreshEntry(view);
           return true;
         },
@@ -219,7 +224,7 @@ export function dayExtensions(today: () => boolean): Extension {
         key: "Backspace",
         run(view) {
           const sel = view.state.selection.main;
-          if (!sel.empty) return false;
+          if (!sel.empty || view.state.readOnly) return false;
           const line = view.state.doc.lineAt(sel.head);
           // On a bare stamp line, Backspace removes the entire stamp cleanly instead of leaving `14:1`.
           if (BARE_STAMP.test(line.text)) {
@@ -257,7 +262,7 @@ export function dayExtensions(today: () => boolean): Extension {
       {
         key: "Enter",
         run(view) {
-          if (!today()) return false;
+          if (!today() || view.state.readOnly) return false;
           const sel = view.state.selection.main;
           if (!sel.empty) return false;
           const line = view.state.doc.lineAt(sel.head);

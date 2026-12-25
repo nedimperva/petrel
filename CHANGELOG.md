@@ -19,6 +19,12 @@ section fails. Keep entries short and in the user's language: what changed for t
   gone with them.
 - Fixed: Move closes after a pick or Esc, undoing a move shows the old place again, a note opened from a list no
   longer takes the list's keys, and Esc with notes selected only clears the selection.
+- Esc from a list, the inbox or the open tasks puts back the page you came from, with the cursor where you left it. A
+  page you picked in a list with a click or Enter stays. An empty page only comes from Ctrl N.
+- What you open while writing comes up at full strength: History, the margin and a list are no longer faded with the rest.
+- Reading (Ctrl E) is the same page in the same place: every line break stays, Today keeps its times, and the foot says
+  Reading. In a song the chords sit over their words, while you write too.
+- Filing a capture says where it went, in the capture's own words, above the filing line; the place is a link.
 
 ## 0.6.0
 

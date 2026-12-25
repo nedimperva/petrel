@@ -16,7 +16,7 @@ import { toggleTask } from "../editor/commands";
 import { createEditor, type EditorHandle } from "../editor/editor";
 import { cleanPaste } from "../editor/paste";
 import { pictureExtensions } from "../editor/pictures";
-import { clock, dayTitle, dropBareStamps, isDayNote, JOURNAL, listName, shouldStartFreshEntry, today } from "../journal/days";
+import { clock, dropBareStamps, isDayNote, JOURNAL, listName, shouldStartFreshEntry, today } from "../journal/days";
 import { dayExtensions, refreshBareTail } from "../journal/stamps";
 import { faces } from "../library/Mark";
 import { linkExtensions } from "../notes/links";
@@ -32,14 +32,12 @@ import { matches } from "../keys";
 import { aiPreview, keepPreview, previewOf, setPreview, type Preview } from "./aiPreview";
 import { currentHeading, outline, type Heading } from "./outline";
 import { EditorView } from "@codemirror/view";
-import { hush } from "./quiet";
+import { hush, reveal, wake } from "./quiet";
 import { takeJump } from "./jump";
 import FirstSteps from "./FirstSteps";
 import { createDay, DayHead, DayMargin } from "./day";
-import ReadNote from "../library/ReadNote";
-import { isSong, songLines } from "./songs";
+import { chordExtensions } from "../editor/chords";
 import Versions from "../versions/Versions";
-import { Match, Switch } from "solid-js";
 import { usageLine } from "../ai/usage";
 import { addAsk, ASKS_KEY, parseAsks } from "../ai/asks";
 import { stepDone } from "../firstSteps";
@@ -83,7 +81,7 @@ interface Props {
   onAskNotes?(q?: string): void;
   /** A note is open beside: the margin is taken. */
   besideOpen?: boolean;
-  /** In-place book / song-chord reading view (Ctrl E) — replaces the full-screen overlay. */
+  /** Reading (Ctrl E): the page as it is, with nothing to type on and no marks. */
   readMode?: boolean;
   onExitRead?(): void;
   /** Unified right Inspector drawer: `"about"` (outline, links, related, calendar) or `"history"` (versions diff). */
@@ -244,7 +242,9 @@ export default function NotePage(p: Props) {
           editor.select(t.length, t.length);
           requestAnimationFrame(() => editor?.view.dispatch({ effects: EditorView.scrollIntoView(t.length, { y: "center" }) }));
         } else {
-          const end = n.body.replace(/\s+$/, "").length;
+          // Back within a few minutes: where you were, or the end of the last entry.
+          const was = places.get(n.id);
+          const end = Math.min(was?.head ?? Infinity, n.body.replace(/\s+$/, "").length);
           editor.select(end, end);
           requestAnimationFrame(() => editor?.view.dispatch({ effects: EditorView.scrollIntoView(end, { y: "center" }) }));
         }
@@ -599,6 +599,7 @@ export default function NotePage(p: Props) {
       cleanPaste(() => say("Pasted as Markdown. Ctrl Z for plain text.")),
       pictureExtensions(() => note()?.folder ?? p.folder),
       dayExtensions(() => dayPage() === today()),
+      chordExtensions(() => note()?.folder ?? p.folder),
       snippetAutoExpand,
       linkExtensions({
         more: [snippetCompletions],
@@ -627,6 +628,7 @@ export default function NotePage(p: Props) {
     editor.view.contentDOM.addEventListener("keydown", (e) => {
       // Typing, not shortcuts, quiets the chrome. AltGr letters arrive as Ctrl Alt on Windows and are typing too.
       const writes = (e.key.length === 1 && (!(e.ctrlKey || e.metaKey) || e.altKey)) || (!e.ctrlKey && /^(Enter|Backspace|Delete)$/.test(e.key));
+      if (p.readMode) return;
       if (writes) hush();
       if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const s = view().state;
@@ -689,10 +691,19 @@ export default function NotePage(p: Props) {
     void load(p.id);
   });
 
-  // Back from the read view: the editor was hidden, so it measures again.
-  createEffect(on(() => !!p.readMode, (reading) => {
-    if (!reading) editor?.view.requestMeasure();
-  }, { defer: true }));
+  createEffect(
+    on(
+      () => !!p.readMode,
+      (reading) => {
+        editor?.setReading(reading);
+        if (!reading) return;
+        // Read at full strength, foot and all, and the arrows move the page.
+        wake();
+        editor?.view.contentDOM.focus({ preventScroll: true });
+      },
+      { defer: true },
+    ),
+  );
   createEffect(() => editor?.setTypewriter(prefs().typewriter));
   createEffect(() => editor?.setFocusMode(prefs().focus));
   createEffect(() => editor?.setQuietMarks(prefs().quietMarks));
@@ -749,8 +760,10 @@ export default function NotePage(p: Props) {
     }
     if (matches(e, "ai")) {
       e.preventDefault();
-      if (menu()) closeMenu();
-      else openMenu();
+      if (menu()) return closeMenu();
+      // Claude writes on the page, so asking ends the reading.
+      if (p.readMode) p.onExitRead?.();
+      openMenu();
     }
   };
   document.addEventListener("keydown", onKey, true);
@@ -782,18 +795,19 @@ export default function NotePage(p: Props) {
   const saveLabel = () =>
     ({ saved: "Saved", dirty: "Editing", saving: "Saving…", error: "Not saved" })[save()];
   const synced = () => /google drive|googledrive|my drive|onedrive|dropbox|syncthing/i.test(p.root);
-  const readBody = () => editor?.text() ?? note()?.body ?? "";
-  const readSong = () => isSong(readBody(), note()?.folder ?? p.folder);
-  const tickRead = (line: number) => {
-    const n = note();
-    if (!n) return;
-    const lines = readBody().split("\n");
-    void api()
-      .then((s) => s.tickTask(n.id, line, lines[line] ?? ""))
-      .then(() => load(n.id))
-      .catch((e) => say(errText(e), { error: true }));
-  };
   const showInspector = () => !p.besideOpen && (p.inspector === "about" || p.inspector === "history");
+  // Opened with a key while the rest is faded: it is what you asked for, so it is not.
+  createEffect(
+    on(
+      () => p.inspector,
+      (what) => {
+        if (!what) return;
+        setTypingNow(false);
+        reveal("about");
+      },
+      { defer: true },
+    ),
+  );
   /** For the margin's one line about the history, read when the margin opens. */
   const [versions, setVersions] = createSignal<NoteVersion[] | null>(null);
   createEffect(
@@ -807,48 +821,10 @@ export default function NotePage(p: Props) {
   );
 
   return (
-    <div class="page" classList={{ "day-page": !!dayPage(), "beside-open": !!p.besideOpen, "inspector-open": showInspector() }}>
+    <div class="page" classList={{ reading: !!p.readMode, "day-page": !!dayPage(), "beside-open": !!p.besideOpen, "inspector-open": showInspector() }}>
       <div class="page-split">
       <div class="page-main">
-        {/* The read view sits over the sheet instead of replacing it: the editor lives in the sheet's host and is
-            made once, so unmounting the sheet would leave it writing into a box no longer on the page. */}
-        <Show when={p.readMode}>
-            <article class="reading-inline" classList={{ song: readSong() }} aria-label={`Reading ${title() || note()?.title || ""}`}>
-              <div class="reading-inline-head">
-                <button type="button" class="link small" onClick={() => p.onExitRead?.()}>
-                  Back to editing <kbd>Esc</kbd>
-                </button>
-              </div>
-              <h1 class="reading-title">{dayPage() ? dayTitle(dayPage()!) : title() || note()?.title}</h1>
-              <Show when={readSong()} fallback={<ReadNote body={readBody()} folder={note()?.folder ?? p.folder} onLink={(inner) => void followLink(inner)} onTick={(line) => tickRead(line)} />}>
-                <div class="song">
-                  <For each={songLines(readBody())}>
-                    {(l) => (
-                      <Switch>
-                        <Match when={l.kind === "blank"}><div class="song-gap" /></Match>
-                        <Match when={l.kind === "label" && l}>{(x) => <div class="song-label">{(x() as { text: string }).text}</div>}</Match>
-                        <Match when={l.kind === "line" && l}>
-                          {(x) => (
-                            <div class="song-line">
-                              <For each={(x() as { parts: { chord: string; text: string }[] }).parts}>
-                                {(part) => (
-                                  <span class="song-part" classList={{ chorded: !!part.chord }}>
-                                    <span class="song-chord">{part.chord}</span>
-                                    <span class="song-words">{part.text || " "}</span>
-                                  </span>
-                                )}
-                              </For>
-                            </div>
-                          )}
-                        </Match>
-                      </Switch>
-                    )}
-                  </For>
-                </div>
-              </Show>
-            </article>
-        </Show>
-        <div class="sheet" classList={{ away: !!p.readMode }}>
+        <div class="sheet">
           <Show when={dayPage()}>
             {(d) => (
               <DayHead day={d()} onDay={(x) => p.onDay?.(x)} />
@@ -859,6 +835,7 @@ export default function NotePage(p: Props) {
             hidden={!!dayPage()}
             class="title-input"
             placeholder="Title"
+            readOnly={!!p.readMode}
             value={title()}
             onInput={(e) => setTitle(e.currentTarget.value)}
             onBlur={rename}
@@ -1019,9 +996,22 @@ export default function NotePage(p: Props) {
           <span class="notice">{p.notice}</span>
         </Show>
         <span class="grow" />
-        <span class="state" classList={{ bad: save() === "error", saved: save() === "saved" && !!note() }} title={synced() ? p.root : undefined}>
-          {saveLabel()}
-        </span>
+        <Show
+          when={!p.readMode}
+          fallback={
+            <>
+              <span>Reading</span>
+              <button type="button" class="act" onClick={() => p.onExitRead?.()}>
+                <span class="act-key">Esc</span>
+                <span class="act-name">Write</span>
+              </button>
+            </>
+          }
+        >
+          <span class="state" classList={{ bad: save() === "error", saved: save() === "saved" && !!note() }} title={synced() ? p.root : undefined}>
+            {saveLabel()}
+          </span>
+        </Show>
       </footer>
 
       <Show when={menu()}>
