@@ -1,7 +1,7 @@
 // What the library shows, loaded apart from the library itself so the app can count it before Ctrl L is pressed
 // without loading the library's screens.
 import { api, type Conflict, type NoteSummary, type TopicFace } from "../api";
-import { copyBody } from "../collection/snippetText";
+import { copyBody, snippetsOf, writtenTrigger } from "../collection/snippetText";
 import { hasVersions, versionsOf } from "../collection/versions";
 import { blankNames } from "./preview";
 
@@ -14,6 +14,8 @@ export interface LibraryData {
   firstVersion: Record<number, string>;
   /** Unique blank names found anywhere in a copyable card's text (even past the 200-char summary). */
   blanks: Record<number, string[]>;
+  /** The `;trigger` written in a card, by id, without its `;`. */
+  triggers: Record<number, string>;
   /** Notes with a conflict copy beside them; the copies are not cards of their own. */
   conflicts: Conflict[];
 }
@@ -32,6 +34,7 @@ export async function loadLibrary(): Promise<LibraryData> {
   const versions: Record<number, number> = {};
   const firstVersion: Record<number, string> = {};
   const blanks: Record<number, string[]> = {};
+  const triggers: Record<number, string> = {};
   const ids = notes.filter((n) => hasVersions(n.folder, faces)).slice(0, 400).map((n) => n.id);
   const whole = ids.length ? await s.peekNotes(ids).catch(() => []) : [];
   for (const n of whole) {
@@ -44,6 +47,8 @@ export async function loadLibrary(): Promise<LibraryData> {
     }
     const bs = blankNames(source);
     if (bs.length) blanks[n.id] = bs;
+    const t = writtenTrigger(snippetsOf(n.title, n.body));
+    if (t) triggers[n.id] = t;
   }
-  return { notes, copies, versions, firstVersion, blanks, conflicts };
+  return { notes, copies, versions, firstVersion, blanks, triggers, conflicts };
 }

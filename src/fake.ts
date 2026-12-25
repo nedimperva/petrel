@@ -125,7 +125,7 @@ export function fakeApi(): Api {
   add("Prompts", "Release notes", "Write release notes for {{product}} {{version}} from these commits. Group them as New, Fixed and Changed. Plain words, no marketing.\n\n{{commits}}\n", ["ai"], 12 * DAY);
   add("Prompts", "Translate to Bosnian", "Translate this into natural Bosnian, keeping the tone:\n\n{{text}}\n", ["ai"], 20 * DAY);
   add("Snippets", "Email sign-off", ";sig\nThanks, and talk soon,\nNedim\n", [], 30 * DAY);
-  add("Snippets", "Meeting link", "Here is the link for {{day}}: https://meet.example.com/{{room}}\n", [], 14 * DAY);
+  add("Snippets", "Meeting link", ";meet\nHere is the link for {{day}}: https://meet.example.com/{{room}}\n", [], 14 * DAY);
   add("Snippets", "git undo last commit", "git reset --soft HEAD~1\n", ["git"], 40 * DAY);
   add("Songs", "Kad ja pođoh", "Capo 2\n\nAm        Dm\nKad ja pođoh na Bembašu\nE7            Am\nna Bembašu na vodu\n", [], 60 * DAY);
   add("Songs", "Wish you were here", "Intro: Em G Em G Em A Em A G\n\nC         D/F#\nSo, so you think you can tell\n", [], 90 * DAY);
@@ -248,6 +248,7 @@ export function fakeApi(): Api {
     onOpenWindow: () => wait(undefined),
     onQuickBarMode: () => wait(undefined),
     showNoteInMain: () => wait(undefined),
+    findInMain: async (query) => console.info(`Ctrl K in the main window: ${query}`),
     copyText: async (text, html) => {
       try {
         await navigator.clipboard.writeText(text);

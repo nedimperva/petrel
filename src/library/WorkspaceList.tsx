@@ -104,6 +104,7 @@ export default function WorkspaceList(p: {
   });
 
   const uses = (n: NoteSummary) => p.data?.copies[n.path] ?? 0;
+  const trigger = (n: NoteSummary) => (p.data?.triggers[n.id] ? `;${p.data.triggers[n.id]}` : "");
 
   const items = createMemo(() => {
     const words = q().toLowerCase().split(/\s+/).filter(Boolean);
@@ -312,6 +313,7 @@ export default function WorkspaceList(p: {
                 class="ws-row"
                 classList={{ on: p.activeId === n.id, picked: isSel() }}
                 data-row={n.id}
+                title={isCopy() && uses(n) ? `Copied ${uses(n)} ${uses(n) === 1 ? "time" : "times"}` : undefined}
                 onClick={(e) => {
                   if (inSelect() || e.shiftKey) toggleItem(n.id, e.shiftKey);
                   else p.onSelect(n, true);
@@ -320,9 +322,7 @@ export default function WorkspaceList(p: {
                 <div class="ws-row-top">
                   {/* A capture is its words: up to two lines of them, ending where a line ends. */}
                   <span class="ws-row-title" classList={{ capture: isInbox() }}>{isInbox() ? n.preview.replace(/\s+/g, " ").trim() || n.title : listName(n)}</span>
-                  <span class="ws-row-meta" title={isCopy() && uses(n) ? `Copied ${uses(n)} times` : undefined}>
-                    {isCopy() ? (uses(n) ? `${uses(n)}×` : "") : agoShort(n.modifiedAt)}
-                  </span>
+                  <span class="ws-row-meta" classList={{ trigger: isCopy() }}>{isCopy() ? trigger(n) : agoShort(n.modifiedAt)}</span>
                 </div>
                 <Show when={!isInbox() && under()}>
                   <span class="ws-row-sub">{under()}</span>

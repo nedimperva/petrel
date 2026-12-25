@@ -3,7 +3,7 @@
 //
 // Stays permanently mounted (never reloads on hide) so repeated triggers open immediately without a reload gap,
 // and measures its rendered height before showing so it hugs its content with no scrollbar.
-// - Choice list: 1–9, ↑/↓ + Enter, or click pastes immediately; E (or ✎) opens quick inline edit.
+// - Choice list: 1–9, ↑/↓ + Enter, or click pastes immediately; E (or Edit) opens quick inline edit.
 // - Blanks / choices: auto-focuses the first field; Tab steps fields; Alt ←/→ switches versions; Enter pastes.
 // - Esc or clicking outside dismisses without touching the clipboard.
 
@@ -75,9 +75,8 @@ export default function TriggerPopup() {
   });
 
   const labelOf = (it: TriggerPopupItem) =>
-    sameNote() ? (it.version ?? it.title) : it.version ? `${it.title} · ${it.version}` : it.title;
+    sameNote() ? (it.version ?? it.title) : it.version ? `${it.title}, ${it.version}` : it.title;
 
-  const targetWidth = () => (editing() || anyBlanks() ? 356 : 300);
 
   /** Sums natural heights of direct children so shrinking AND growing fit tightly without a scrollbar. */
   const measureHeight = (): number => {
@@ -93,7 +92,7 @@ export default function TriggerPopup() {
   async function fitWindow(force = false) {
     await nextFrame();
     if (closing || !rootEl) return;
-    const w = targetWidth();
+    const w = 356;
     const h = measureHeight();
     const key = `${w}x${h}`;
     if (!force && key === lastSize) return;
@@ -389,10 +388,8 @@ export default function TriggerPopup() {
   return (
     <div class="trigger-pop" ref={rootEl} tabindex="-1" role="dialog" aria-label="Expand trigger">
       <header class="tp-head" data-tauri-drag-region>
-        <code class="tp-code">;{payload()?.trigger ?? ""}</code>
-        <span class="tp-title">
-          {sameNote() ? (selected()?.title ?? "") : `${items().length} matches`}
-        </span>
+        <span class="tp-title">{sameNote() ? (selected()?.title ?? "") : `${items().length} with this trigger`}</span>
+        <span class="trigger">;{payload()?.trigger ?? ""}</span>
         <Show when={showSubmitAction()}>
           <button
             type="button"
@@ -444,9 +441,6 @@ export default function TriggerPopup() {
                     onMouseEnter={() => setIdx(k())}
                     onClick={() => void pasteItem(it, false)}
                   >
-                    <Show when={k() < 9}>
-                      <span class="tp-num">{k() + 1}</span>
-                    </Show>
                     <span class="tp-row-main">
                       <span class="tp-row-label">{labelOf(it)}</span>
                       <span class="tp-row-preview">{oneLine(it.body)}</span>
@@ -463,8 +457,11 @@ export default function TriggerPopup() {
                         void enterEdit(it);
                       }}
                     >
-                      ✎
+                      Edit
                     </button>
+                    <Show when={k() < 9}>
+                      <span class="tp-num">{k() + 1}</span>
+                    </Show>
                   </div>
                 )}
               </For>

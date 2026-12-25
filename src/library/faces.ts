@@ -75,3 +75,13 @@ export function markOf(folder: string, faces?: Record<string, TopicFace>): strin
   if (!id || id === "dot") return null;
   return MARKS.find((m) => m.id === id)?.d ?? null;
 }
+
+export type CardKind = "code" | "song" | "text";
+
+/** What a collection's cards usually are, by its name. A snippet that is words is still words (`looksLikeCode`). */
+export function kindOf(folder: string): CardKind {
+  const top = topOf(folder).toLowerCase();
+  if (/snippet|code|command|shell/.test(top)) return "code";
+  if (/song|lyric|poem/.test(top)) return "song";
+  return "text";
+}

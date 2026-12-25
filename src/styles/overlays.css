@@ -681,7 +681,6 @@ button.blank-chip {
     box-shadow: 0 0 0 2px var(--accent-soft);
   }
 }
-.lcard.kind-code .blank-chip,
 .lsheet.kind-code .blank-chip,
 .fill-text.code .blank-chip,
 .picker-peek-code .blank-chip {

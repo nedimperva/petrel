@@ -151,6 +151,16 @@ export function snippetsOf(title: string, body: string): Snippet[] {
   return out;
 }
 
+/** The `;trigger` written for a note, or for one of its versions. "" when none was: the one made from the title is a
+ * help while typing, not something to learn. */
+export function writtenTrigger(list: Snippet[], version?: string): string {
+  const one = version ? list.find((s) => s.version === version) : list.length === 1 ? list[0] : undefined;
+  if (one) return one.explicit ? one.trigger : "";
+  const shared = list.find((s) => s.groupTrigger)?.groupTrigger;
+  if (shared) return shared;
+  return list.length && list.every((s) => s.explicit && s.trigger === list[0].trigger) ? list[0].trigger : "";
+}
+
 /** Exact trigger matches for auto-expansion. Explicit `;trigger` lines take precedence over title fallbacks. */
 export function exactSnippets(list: Snippet[], typed: string): Snippet[] {
   const q = typed.toLowerCase();

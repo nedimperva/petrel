@@ -121,6 +121,8 @@ export default function App() {
   const [bar, setBar] = createSignal<"all" | "notes" | "beside" | "about" | null>(null);
   const [asking, setAsking] = createSignal<{ id: number; title: string; ask?: string } | null>(null);
   const [askAll, setAskAll] = createSignal("");
+  /** What Ctrl K opens with, when the Quick Bar sent it on. */
+  const [findWith, setFindWith] = createSignal("");
   const [beside, setBeside] = createSignal<number | null>(null);
 
   const [sideOn, setSideOn] = createSignal(innerWidth >= SIDEBAR_DOCK_PX);
@@ -847,6 +849,13 @@ export default function App() {
         await s.closeWindow();
       },
       openNote: (id) => void open(id),
+      find: (query) => {
+        // Closed first, so an open Ctrl K starts again with these words.
+        setBar(null);
+        setSettings(false);
+        setFindWith(query);
+        setBar("all");
+      },
       lastSync: () => {
         void page?.flush();
         say("Sending the last changes to Drive before closing…");
@@ -1164,6 +1173,7 @@ export default function App() {
           aiReady={ai().ready}
           about={bar() === "about" ? (asking() ?? undefined) : undefined}
           ask={bar() === "about" ? asking()?.ask : bar() === "all" ? askAll() || undefined : undefined}
+          start={findWith()}
           copies={bar() !== "beside"}
           onOpen={bar() === "beside" ? (id) => void openBeside(id) : (id, fresh) => void (fresh ? openNote(id) : open(id))}
           onAiSetup={() => setSettings("ai")}
@@ -1171,6 +1181,7 @@ export default function App() {
           onClose={() => {
             barClosedAt = Date.now();
             setAskAll("");
+            setFindWith("");
             setBar(null);
             page?.focus();
           }}

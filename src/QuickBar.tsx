@@ -13,14 +13,14 @@
 import { autocompletion, startCompletion, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
 import { EditorState, RangeSetBuilder, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
-import { createEffect, createMemo, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { aiLive, api, errText, type CaptureContext, type Note, type NoteSummary } from "./api";
 import { fill } from "./blanks";
 import { createBlanks, keepVersion, lastVersions } from "./collection/BlankFields";
 import InlineTemplate from "./collection/InlineTemplate";
 import { copyFilled } from "./collection/copyItem";
 import { loadUsed, type Used } from "./collection/lastUsed";
-import { copyBody, snippetsOf, type Snippet } from "./collection/snippetText";
+import { copyBody, snippetsOf, writtenTrigger, type Snippet } from "./collection/snippetText";
 import { hasVersions, lastFirst, versionsOf, type Version } from "./collection/versions";
 import { titleFrom } from "./copy";
 import { createEditor, type EditorHandle } from "./editor/editor";
@@ -33,10 +33,9 @@ import { lastLine, quoteBlock, titleLine } from "./inbox/quote";
 import { pickRoute, strip, tokens, typingToken } from "./inbox/route";
 import { dayOptions, dayShort, dayWord, dayWords, listName, today } from "./journal/days";
 import { keyLabel, matches } from "./keys";
-import { kindOf } from "./library/Card";
-import { toCopy, topOf } from "./library/faces";
+import { kindOf, toCopy, topOf } from "./library/faces";
 import Mark, { faces, loadFaces } from "./library/Mark";
-import { blankNames, codePreview, highlightParts, subOf } from "./library/preview";
+import { blankNames, codePreview, highlightParts, looksLikeCode, subOf } from "./library/preview";
 import { completionTheme, smallMenu } from "./notes/links";
 import { createNoteSaver, type SaveState } from "./notes/saver";
 import { fold } from "./palette/match";
@@ -271,6 +270,27 @@ export default function QuickBar() {
     if (len > 0 && i() >= len) setI(len - 1);
   });
 
+  /** Nothing to copy has the words typed. They are not lost: they go on to the notes, or become a capture. */
+  const none = () => !!q().trim() && !!data() && !rows().length && !inText.loading;
+  const [noneAt, setNoneAt] = createSignal(0);
+  createEffect(on(q, () => setNoneAt(0), { defer: true }));
+  async function lookInNotes() {
+    const text = q().trim().replace(/^;/, "");
+    await (await api()).findInMain(text);
+    await closeCopy();
+  }
+  async function keepAsCapture() {
+    const text = q().trim();
+    setQ("");
+    await switchMode("capture");
+    editor?.insert(text, false);
+    editor?.view.focus();
+  }
+  const nowhere = [
+    { label: "Look for it in your notes", run: lookInNotes },
+    { label: "Keep it as a capture", run: keepAsCapture },
+  ];
+
   const sel = () => rows()[i()];
   const [body] = createResource(
     () => sel()?.id,
@@ -296,7 +316,7 @@ export default function QuickBar() {
   const shown = () => version()?.text ?? body() ?? sel()?.preview ?? "";
   const isCodeSel = () => {
     const n = sel();
-    return !!n && kindOf(n.folder) === "code";
+    return !!n && kindOf(n.folder) === "code" && looksLikeCode(shown());
   };
 
   // Live inline blanks for the currently highlighted item (resets per item/version)
@@ -835,6 +855,13 @@ export default function QuickBar() {
     }
 
     const inBlank = (e.target as HTMLElement | null)?.hasAttribute("data-inline-blank");
+    if (none() && ["ArrowDown", "ArrowUp", "Tab", "Enter"].includes(e.key)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Enter") void nowhere[noneAt()].run();
+      else setNoneAt(1 - noneAt());
+      return;
+    }
     if (mod && e.key.toLowerCase() === "j") {
       e.preventDefault();
       e.stopPropagation();
@@ -1082,7 +1109,7 @@ export default function QuickBar() {
       </Show>
       {/* COPY */}
       <Show when={mode() === "copy"}>
-        <div class="picker-body">
+        <div class="picker-body" classList={{ nowhere: none() }}>
           <div class="palette-list" ref={listEl}>
             <For each={rows()}>
               {(n, k) => {
@@ -1090,8 +1117,10 @@ export default function QuickBar() {
                 const vs = () => (!hasVersions(n.folder, faces()) ? [] : lastFirst(versionsOf(text()), last()?.[n.path]));
                 const hasBlanks = () => blankNames(vs().length > 1 ? vs()[0].text : text()).length > 0;
                 const first = () => k() === 0 || topOf(rows()[k() - 1].folder) !== topOf(n.folder);
-                /** One small word on the right: how often it was used in this app, else where it was used last. */
+                const trigger = () => writtenTrigger(triggerMap()?.get(n.id) ?? []);
+                /** One small word on the right: its trigger, else how often it was used in this app or where it was used last. */
                 const side = () => {
+                  if (trigger()) return `;${trigger()}`;
                   const h = here()[n.path];
                   if (h) return `${h}× here`;
                   const u = used()[n.path];
@@ -1119,15 +1148,28 @@ export default function QuickBar() {
                     >
                       <span class="row-label row-title">{renderHighlighted(n.title)}</span>
                       <Show when={side()}>
-                        <span class="row-sub">{side()}</span>
+                        <span class="row-sub" classList={{ trigger: !!trigger() }}>{side()}</span>
                       </Show>
                     </button>
                   </>
                 );
               }}
             </For>
-            <Show when={data() && !rows().length}>
-              <p class="muted pad">{q() ? "Nothing to copy matches." : "Nothing to copy yet. Mark a collection “to copy” in Petrel."}</p>
+            <Show when={data() && !rows().length && !q().trim()}>
+              <p class="muted pad">Nothing to copy yet. Mark a collection “to copy” in Petrel.</p>
+            </Show>
+            <Show when={none()}>
+              <div class="picker-section">Nothing to copy with “{q().trim()}”</div>
+              <For each={nowhere}>
+                {(x, k) => (
+                  <button type="button" class="nowhere-row" classList={{ on: noneAt() === k() }} onClick={() => void x.run()}>
+                    <span>{x.label}</span>
+                    <Show when={noneAt() === k()}>
+                      <span class="nowhere-key">↵</span>
+                    </Show>
+                  </button>
+                )}
+              </For>
             </Show>
           </div>
 
@@ -1215,7 +1257,7 @@ export default function QuickBar() {
             </Show>
           </div>
         </div>
-        <footer class="picker-foot">
+        <footer class="picker-foot" classList={{ away: none() }}>
           <Show when={selectionText() && !run()}>
             {/* The words selected in the app: they fill {{selection}}, and a prompt can run on them. */}
             <span class="qb-from">
@@ -1233,7 +1275,7 @@ export default function QuickBar() {
           <Show when={sel() && !run()}>
             <Show when={pastes()}>
               <button type="button" class="act" onClick={() => void doCopy(sel(), false)}>
-                Only copy <span class="act-key">Ctrl ↵</span>
+                <span class="act-key">Ctrl ↵</span> <span class="act-name">Only copy</span>
               </button>
             </Show>
             <button type="button" class="btn primary main-act" onClick={() => void doCopy(sel(), true)}>

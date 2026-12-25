@@ -5,7 +5,8 @@
 
 import { createSignal, For, Show } from "solid-js";
 import { parts } from "../blanks";
-import { kindOf } from "../library/Card";
+import { kindOf } from "../library/faces";
+import { looksLikeCode } from "../library/preview";
 import { hueClass } from "../library/Mark";
 import { folderName } from "../ui";
 import BlankFields, { createBlanks, type BlankKind } from "./BlankFields";
@@ -52,7 +53,7 @@ export default function FillBlanks(p: {
     const b = blankOf(name);
     return b ? state.kind(b) : "unfilled";
   };
-  const isCode = () => (p.folder ? kindOf(p.folder) === "code" : false);
+  const isCode = () => !!p.folder && kindOf(p.folder) === "code" && looksLikeCode(p.text);
 
   const focusBlank = (name: string) => {
     setActiveBlank(name);

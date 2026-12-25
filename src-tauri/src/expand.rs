@@ -465,9 +465,9 @@ fn popup_dimensions(count: usize, any_blanks: bool) -> (u32, u32) {
         let h = if count > 1 { 240 } else { 196 };
         (356, h)
     } else {
-        // Minimal option list: slim top line + ~42px per row + compact padding, no footer bar.
+        // The list as `.tp-list` draws it: the line on top, 52 px a row, a little air under the last.
         let rows = count.clamp(2, 7) as u32;
-        (300, (34 + rows * 42 + 8).clamp(112, 360))
+        (356, (34 + rows * 52 + 8).min(380))
     }
 }
 

@@ -41,6 +41,11 @@ section fails. Keep entries short and in the user's language: what changed for t
 - The margin beside a note stays open or closed as you left it, also after a restart. Closing History shows it again.
 - A day is written one way everywhere: Friday 25 December as a title, Fri 25 Dec in a list.
 - The lists for `@`, `[[` and `;` look like the other small menus, and say names and days instead of codes.
+- When the Quick Bar has nothing to copy for the words you typed, Enter looks for them in your notes, or they become a
+  capture.
+- A `;trigger` is shown beside its snippet in the list, on its card and in the Quick Bar, so you learn it while using it.
+  The popup for a trigger with several texts looks like a small Quick Bar.
+- Snippets that are words, like a sign-off, look like words. Only code is set as code.
 
 ## 0.6.0
 

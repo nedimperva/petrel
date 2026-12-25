@@ -17,8 +17,7 @@ import { createBlanks, keepVersion, lastVersions } from "../collection/BlankFiel
 import { copyFilled } from "../collection/copyItem";
 import { copyBody } from "../collection/snippetText";
 import { hasVersions, lastFirst, versionsOf } from "../collection/versions";
-import { kindOf } from "../library/Card";
-import { toCopy } from "../library/faces";
+import { toCopy, kindOf } from "../library/faces";
 import { faces } from "../library/Mark";
 import { codePreview, looksLikeCode } from "../library/preview";
 import { withoutChords } from "../note/songs";
@@ -69,6 +68,8 @@ export default function CommandBar(p: {
   about?: { id: number; title: string };
   /** A question to ask at once, when the bar opens. */
   ask?: string;
+  /** Words already typed, from the Quick Bar. */
+  start?: string;
   /** `fresh`: a note just made, to write in. */
   onOpen(id: number, fresh?: boolean): void;
   onAiSetup(): void;
@@ -82,7 +83,7 @@ export default function CommandBar(p: {
     input.focus();
     if (p.ask?.trim()) void ask();
   });
-  const [q, setQ] = createSignal(p.ask ?? "");
+  const [q, setQ] = createSignal(p.ask ?? p.start ?? "");
   /** Every note the filters let through, not only the ones listed: what a question with filters reads. */
   const [within, setWithin] = createSignal<number[]>([]);
   const [i, setI] = createSignal(0);

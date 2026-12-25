@@ -192,6 +192,10 @@ kbd {
     text-underline-offset: 3px;
   }
 }
+/* What you type in any app to get a snippet: `;sig`. The same in a row, on the card and in the popup. */
+.trigger {
+  color: var(--accent-ink);
+}
 .chip {
   display: inline-flex;
   align-items: center;

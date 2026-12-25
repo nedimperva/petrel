@@ -352,6 +352,10 @@ button.rail-find:focus-within .rail-key {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.ws-row-meta.trigger {
+  font-size: var(--t-sm);
+  color: var(--accent-ink);
+}
 .ws-row-meta.to-settle::before {
   content: "";
   display: inline-block;
