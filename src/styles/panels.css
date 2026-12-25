@@ -138,64 +138,6 @@
   margin-top: 0;
 }
 
-/* ---- settle a conflict ----------------------------------------------------------------------------------- */
-
-.lcard.conflict {
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-  border-style: dashed;
-}
-.settle {
-  width: min(1040px, calc(100vw - 48px));
-  max-height: calc(100vh - 80px);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-  padding: var(--s-5);
-  border-radius: var(--r-xl);
-  background: var(--raised);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-lg);
-}
-.settle-head h2 {
-  margin: 0 0 4px;
-  font: 600 24px/1.2 var(--font-write);
-}
-.settle-sides {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--s-4);
-}
-.settle-side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  min-height: 0;
-}
-.settle-text {
-  flex: 1;
-  min-height: 120px;
-  overflow: auto;
-  padding: var(--s-3) var(--s-4);
-  border-radius: var(--r-md);
-  background: var(--sunk);
-  font: 400 var(--t-lg)/1.65 var(--font-write);
-  white-space: pre-wrap;
-}
-.diff-del {
-  background: color-mix(in srgb, var(--bad) 18%, transparent);
-  color: inherit;
-  border-radius: 3px;
-}
-.diff-add {
-  background: color-mix(in srgb, var(--ok) 22%, transparent);
-  color: inherit;
-  border-radius: 3px;
-}
-
 /* ---- open tasks ------------------------------------------------------------------------------------------ */
 
 .palette.tasks {
@@ -268,13 +210,10 @@
     border-color: var(--accent);
   }
 }
-/* ---- one overlay that grows into a panel: Ctrl K, tasks, the week, history -------------------------------- */
+/* ---- one overlay that grows into a panel: Ctrl K, tasks, the week -------------------------------- */
 
 .scrim.top > .panel {
   max-height: 78vh;
-}
-.scrim.top > .history.panel {
-  height: min(640px, 78vh);
 }
 
 /* ---- every shortcut on one sheet (Shift ?) ---------------------------------------------------------------- */

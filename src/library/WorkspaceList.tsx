@@ -25,6 +25,8 @@ export default function WorkspaceList(p: {
   data: LibraryData | undefined;
   /** Currently selected note id in the right stage. */
   activeId: number | null;
+  /** The note being settled beside the list, by its copy's id. */
+  settling?: number | null;
   /** Paths snoozed until tomorrow in Inbox. */
   snoozed?: Set<string>;
   /** Shows it beside the list. `chosen`: with a click, not only passed on the way with the arrows. */
@@ -146,18 +148,28 @@ export default function WorkspaceList(p: {
     clearSelect();
   };
 
+  const show = (row: string) => queueMicrotask(() => rowsEl?.querySelector(`[data-row="${row}"]`)?.scrollIntoView({ block: "nearest" }));
+
   function step(by: number, extend = false) {
     const list = items();
-    if (!list.length) return;
-    const idx = list.findIndex((n) => n.id === p.activeId);
-    const next = list[Math.min(list.length - 1, Math.max(0, (idx < 0 ? 0 : idx) + by))];
+    // The notes to settle come after the captures, and the arrows reach them.
+    const last = conflicts();
+    const on = last.findIndex((c) => c.copy === p.settling);
+    const idx = on >= 0 ? list.length + on : list.findIndex((n) => n.id === p.activeId);
+    const to = Math.min(list.length + last.length - 1, Math.max(0, (idx < 0 ? 0 : idx) + by));
+    if (to < 0 || to === idx) return;
+    if (to >= list.length) {
+      p.onSettle(last[to - list.length]);
+      return show(`c${last[to - list.length].copy}`);
+    }
+    const next = list[to];
     p.onSelect(next);
-    if (extend && idx >= 0) {
+    if (extend && idx >= 0 && idx < list.length) {
       const a = anchor() ?? list[idx].id;
       setAnchor(a);
       setSelected(rangeSelection(selected(), list.map((n) => n.id), a, next.id));
     }
-    queueMicrotask(() => rowsEl?.querySelector(`[data-row="${next.id}"]`)?.scrollIntoView({ block: "nearest" }));
+    show(String(next.id));
   }
 
   const onKey = (e: KeyboardEvent) => {
@@ -190,7 +202,7 @@ export default function WorkspaceList(p: {
       }
       return;
     }
-    const cur = items().find((n) => n.id === p.activeId) ?? items()[0];
+    const cur = p.settling ? undefined : (items().find((n) => n.id === p.activeId) ?? items()[0]);
     switch (e.key) {
       case "ArrowDown":
       case "j":
@@ -332,7 +344,7 @@ export default function WorkspaceList(p: {
 
         <For each={conflicts()}>
           {(c) => (
-            <button type="button" class="ws-row" onClick={() => p.onSettle(c)}>
+            <button type="button" class="ws-row" classList={{ on: p.settling === c.copy }} data-row={`c${c.copy}`} onClick={() => p.onSettle(c)}>
               <span class="ws-row-top">
                 <span class="ws-row-title">{c.title}</span>
                 <span class="ws-row-meta to-settle">to settle</span>

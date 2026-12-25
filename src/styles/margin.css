@@ -1,6 +1,6 @@
 /* What is about the note, and a note beside. The main window only. */
 
-/* ---- the margin: headings, links and history of the note (Ctrl .) ------------------------------------------- */
+/* ---- the margin: headings and links of the note (Ctrl .), its history (Ctrl H) ------------------------------------------- */
 
 .page {
   container-type: inline-size;
@@ -38,35 +38,55 @@
   box-shadow: var(--shadow-lg);
   transition: opacity var(--d-slow) var(--ease);
 }
-.note-about.past {
-  width: 320px;
-  gap: var(--s-4);
-}
 /* Room for it: plain words in the margin, no panel. With the sidebar hidden the text starts further in, so that takes
-   a wider page. The history has two texts to compare and stays a panel. */
-@container (min-width: 960px) {
-  .app.railed .note-about:not(.past) {
+   a wider page. */
+@container (min-width: 1180px) {
+  .note-about {
+    position: absolute;
     top: 0;
-    left: calc(var(--col-left) + var(--editor-max) + var(--s-4));
-    right: var(--s-5);
+    left: calc(var(--col-left) + var(--editor-max) + var(--s-4) - 10px);
+    right: calc(var(--s-5) - 10px);
     width: auto;
-    max-width: 260px;
+    max-width: 280px;
     max-height: 100%;
-    padding: 58px 0 var(--s-5);
+    margin: 0;
+    padding: 58px 10px var(--s-5);
+    border: 0;
     border-radius: 0;
     background: none;
     box-shadow: none;
   }
 }
-@container (min-width: 1180px) {
-  .note-about:not(.past) {
+/* A list of texts to choose from never lies over the text it is about: without a margin it is a strip under it. */
+@container (max-width: 1179.98px) {
+  .page-split:has(> .past) {
+    flex-direction: column;
+  }
+  .note-about.past {
+    position: static;
+    flex: none;
+    width: calc(min(100% - var(--col-left), var(--editor-max)) - 2 * var(--s-5) + 20px);
+    max-height: 34%;
+    margin: 0 0 0 calc(var(--col-left) + var(--s-5) - 10px);
+    padding: 12px 10px 10px;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+@container (min-width: 960px) {
+  .app.railed .note-about {
+    position: absolute;
     top: 0;
-    left: calc(var(--col-left) + var(--editor-max) + var(--s-4));
-    right: var(--s-5);
+    left: calc(var(--col-left) + var(--editor-max) + var(--s-4) - 10px);
+    right: calc(var(--s-5) - 10px);
     width: auto;
-    max-width: 260px;
+    max-width: 280px;
     max-height: 100%;
-    padding: 58px 0 var(--s-5);
+    margin: 0;
+    padding: 58px 10px var(--s-5);
+    border: 0;
     border-radius: 0;
     background: none;
     box-shadow: none;
@@ -112,12 +132,6 @@
 .margin-related {
   align-self: flex-start;
 }
-.about-back {
-  align-self: flex-start;
-  flex: none;
-  font-size: var(--t-md);
-  font-weight: 600;
-}
 .outline-row {
   padding: 3px 0;
   background: none;
@@ -137,33 +151,48 @@
 .outline-row.on {
   color: var(--ink);
 }
-.insp-history {
+/* ---- the texts to choose from (src/versions/) ---------------------------------------------------------------- */
+
+.note-about .texts {
+  gap: 1px;
+}
+.note-about .texts h4 {
+  margin: 0 0 8px;
+}
+.text-row {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--s-3);
-}
-.insp-empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
+  flex: none;
+  min-height: 30px;
+  padding: 5px 10px;
+  margin: 0 -10px;
+  border-radius: 6px;
   font-size: var(--t-md);
+  color: var(--ink-2);
+  text-align: left;
+  white-space: nowrap;
 }
-.insp-ver-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 180px;
-  overflow: auto;
+.text-row.on {
+  background: var(--hover);
+  color: var(--ink);
+  font-weight: 500;
 }
-.insp-diff-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: var(--s-2);
-  border-top: 1px solid var(--line);
+.text-row.under {
+  padding-left: 22px;
 }
-.insp-diff {
-  font: 400 var(--t-rd) / 1.6 var(--font-write);
+.text-side {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .text-row:hover {
+    background: var(--hover);
+  }
 }
 
 /* ---- a note beside ------------------------------------------------------------------------------------- */

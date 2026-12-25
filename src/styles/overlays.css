@@ -117,6 +117,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The only words on its line: the place you go back to is said whole. */
+.act-name.back-to {
+  max-width: none;
+}
 .act.ai,
 .act.ai .act-key {
   color: var(--accent-ink);
@@ -376,95 +380,6 @@
   background: var(--sunk);
   font: 400 var(--t-md) / 1.55 var(--font-write);
   white-space: pre-wrap;
-}
-.history-none {
-  width: min(320px, calc(100vw - 48px));
-  padding: var(--s-4) var(--s-5);
-  border-radius: var(--r-lg);
-  background: var(--raised);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-lg);
-  font-family: var(--font-ui);
-}
-.history-none h3 {
-  margin: 0 0 var(--s-2);
-  font-size: var(--t-rd);
-  font-weight: 600;
-}
-.history-none p {
-  margin: 0 0 var(--s-3);
-  font-size: var(--t-md);
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-.history-none-keys {
-  font-size: var(--t-sm);
-  color: var(--muted);
-}
-.history {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  width: min(980px, calc(100vw - 48px));
-  height: min(640px, calc(100vh - 80px));
-  border-radius: var(--r-xl);
-  background: var(--raised);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-}
-.history-list {
-  padding: var(--s-4) var(--s-2);
-  overflow: auto;
-  border-right: 1px solid var(--line);
-  background: var(--paper);
-}
-.history-list h3,
-.history-list > .muted {
-  padding: 0 var(--s-2);
-}
-.history-list > .muted {
-  margin-bottom: var(--s-3);
-}
-.history-row {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: var(--r-md);
-  font-size: var(--t-md);
-}
-.history-row .muted {
-  font-size: var(--t-xs);
-}
-.history-row.on {
-  background: var(--accent-soft);
-}
-.history-body {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.history-head {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-3) var(--s-4);
-  border-bottom: 1px solid var(--line);
-}
-.diff {
-  flex: 1;
-  overflow: auto;
-  padding: var(--s-5);
-  font: 400 var(--t-lg) / 1.7 var(--font-write);
-  white-space: pre-wrap;
-}
-.diff .del {
-  background: color-mix(in srgb, var(--ok) 18%, transparent);
-  border-radius: 3px;
-}
-.diff .add {
-  color: var(--strike);
-  text-decoration: line-through;
 }
 
 .toast {

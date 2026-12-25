@@ -31,6 +31,11 @@ section fails. Keep entries short and in the user's language: what changed for t
   word inside come under their own heading. Commands have short names and say what they do on the right.
 - An answer in Ctrl K keeps the panel's shape: the notes it used are rows for ↑ ↓ and Enter, and Tab asks again in the
   same field.
+- What changed is shown on the page itself, as you read it: words that go are struck through, words that come are green.
+  Claude's rewrite, History (Ctrl H) and a note changed in two places all look this way. Enter keeps or brings back, Esc
+  leaves it, and where there are several texts they are listed in the margin for ↑ ↓.
+- A note changed in two places opens like any other from the inbox, and by itself after the last capture. b keeps both.
+- When Claude has nothing to change, it says so instead of offering the same text.
 
 ## 0.6.0
 

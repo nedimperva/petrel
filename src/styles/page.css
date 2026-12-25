@@ -62,7 +62,7 @@
   white-space: nowrap;
 }
 @media (hover: hover) and (pointer: fine) {
-  .page:not(.reading):has(.cm-focused) .page-foot:not(:hover) {
+  .page:not(.reading, .changing):has(.cm-focused) .page-foot:not(:hover) {
     opacity: 0.45;
   }
 }
@@ -210,55 +210,37 @@
   margin: var(--s-2) 0 var(--s-3);
   font: 400 var(--t-rd) / 1.55 var(--font-write);
 }
-.ai-struck {
+/* The words that go and the words that come (src/versions/ChangeView.tsx). */
+.chg-del {
+  color: var(--strike);
   text-decoration: line-through;
-  text-decoration-color: var(--strike);
-  color: var(--faint);
+  text-decoration-thickness: 1px;
 }
-.ai-suggest {
-  margin: 10px 0 14px;
-  padding: 12px 14px;
-  border-radius: var(--r-lg);
-  background: var(--accent-wash);
-  border: 1px solid var(--accent-soft);
-  font-family: var(--font-ui);
-  font-size: var(--t-md);
-  line-height: 1.5;
+.chg-add {
+  padding: 1px 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ok) 17%, transparent);
+  color: color-mix(in srgb, var(--ok) 55%, var(--ink));
 }
-.ai-suggest-head {
-  color: var(--accent-ink);
-  font-size: var(--t-sm);
-  font-weight: 400;
+.chg-after {
+  margin-left: 4px;
 }
-.ai-suggest-head::before {
-  content: "✦ ";
+.chg-wait {
+  opacity: 0.45;
 }
-.ai-suggest-text {
-  margin: 6px 0 10px;
-  font: 400 var(--editor-size) / var(--editor-leading) var(--font-write);
-  color: var(--ink);
-  white-space: pre-wrap;
-  padding-left: 12px;
-  border-left: 3px solid var(--accent);
+.change-says {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
 }
-.ai-suggest-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.ai-suggest-note {
-  margin-left: auto;
-  color: var(--faint);
-  font-size: var(--t-xs);
+.change-says.bad {
+  color: var(--bad);
 }
 /* What the call cost: quiet, after everything else. */
 .ai-usage {
   color: var(--faint);
   font-size: var(--t-xs);
   font-variant-numeric: tabular-nums;
-}
-.ai-suggest-bar .ai-usage {
-  margin-left: 10px;
 }
 .ai-thinking {
   color: var(--muted) !important;

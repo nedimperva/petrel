@@ -177,6 +177,19 @@ export function fakeApi(): Api {
     versions.set(v.id, { v, text: n.body, note: n.id });
     n.versionCount++;
   };
+  // Earlier texts of one note, so its history has days to show.
+  const tern = [...notes.values()].find((n) => n.title === "Tern release");
+  if (tern)
+    for (const [age, reason, text] of [
+      [100 * MIN, "ai", tern.body.replace("same day?", "same day? Ask Amra.")],
+      [DAY, "edit", tern.body.replace("Windows build", "Windows build, then the AUR package")],
+      [DAY + HOUR, "edit", "The Linux beta is nearly out.\n\n## Open questions\n\n- Do we ship the AUR package the same day?\n"],
+      [3 * DAY, "before_append", "The Linux beta is nearly out.\n"],
+    ] as const) {
+      const v = { id: nextVersion++, reason, createdAt: Date.now() - age, length: text.length };
+      versions.set(v.id, { v, text, note: tern.id });
+      tern.versionCount++;
+    }
   const token = (undo: () => void): UndoToken => {
     const t = `note-${crypto.randomUUID()}`;
     undos.set(t, undo);
@@ -641,7 +654,11 @@ export function fakeApi(): Api {
     aiWrite: async ({ task, text }, live) => {
       const t = text.trim();
       const out: Record<string, string> = {
-        tidy: t.replace(/\s+\n/g, "\n").replace(/^(\w)/, (c) => c.toUpperCase()),
+        tidy: t
+          .replace(/[^\S\n]+\n/g, "\n")
+          .replace(/^(\w)/, (c) => c.toUpperCase())
+          // A loose last line joins the one before it.
+          .replace(/\.\n([A-Z])([^\n]*)$/, (_, a, rest) => `, and ${a.toLowerCase()}${rest}`),
         shorten: t.split(/(?<=[.!?])\s/)[0],
         list: t.split(/(?<=[.!?,])\s+/).map((s) => `- ${s.replace(/[.,]$/, "")}`).join("\n"),
         checklist: t.split(/(?<=[.!?,])\s+/).map((s) => `- [ ] ${s.replace(/[.,]$/, "")}`).join("\n"),

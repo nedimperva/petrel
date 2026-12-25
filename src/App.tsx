@@ -57,6 +57,7 @@ type Pane = null | { kind: "tasks" } | { kind: "list"; place: string };
 type Stage =
   | { kind: "note"; id: number | null; folder: string; day?: string; focus?: boolean }
   | { kind: "copy"; id: number; folder: string }
+  | { kind: "settle"; conflict: Conflict }
   | { kind: "inbox-clear" };
 
 /** A page to come back to. */
@@ -161,7 +162,6 @@ export default function App() {
   const [week, setWeek] = createSignal(false);
   const [trashOpen, setTrash] = createSignal(false);
   const [keysOpen, setKeysOpen] = createSignal(false);
-  const [settling, setSettling] = createSignal<Conflict | null>(null);
   const [laterMap, setLaterMap] = createSignal<Record<string, number>>({});
   const snoozed = () => laterOf(laterMap(), Date.now());
 
@@ -267,6 +267,11 @@ export default function App() {
     setStage({ kind: "copy", id, folder: n.folder });
   };
 
+  const openSettle = async (c: Conflict) => {
+    if (pane()?.kind !== "list" || (pane() as { place: string }).place !== "inbox") await openPlace("inbox");
+    setStage({ kind: "settle", conflict: c });
+  };
+
   const newNote = (folder?: string) => {
     if (!folder) setPane(null);
     return setNoteStage({ id: null, folder: folder ?? NEW_FOLDER, focus: true });
@@ -324,8 +329,11 @@ export default function App() {
 
     const st = stage();
     if (isInbox) {
+      // A note changed in two places waits here too: it stays while it is not settled, and comes after the last capture.
+      if (st.kind === "settle" && d.conflicts.some((c) => c.copy === st.conflict.copy)) return;
       if (!list.length) {
-        if (st.kind !== "inbox-clear") setStage({ kind: "inbox-clear" });
+        if (d.conflicts.length) setStage({ kind: "settle", conflict: d.conflicts[0] });
+        else if (st.kind !== "inbox-clear") setStage({ kind: "inbox-clear" });
         return;
       }
       if ((st.kind === "copy" || st.kind === "note") && st.id !== null && list.some((n) => n.id === st.id)) return;
@@ -665,7 +673,7 @@ export default function App() {
     }
   }
 
-  const overlay = () => !!(bar() || settings() || moving() || movingMany() || facing() || week() || trashOpen() || keysOpen() || settling());
+  const overlay = () => !!(bar() || settings() || moving() || movingMany() || facing() || week() || trashOpen() || keysOpen());
 
   const earlyKey = (e: KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey;
@@ -830,6 +838,10 @@ export default function App() {
     const st = stage();
     return st.kind === "note" ? st : null;
   };
+  const settleStage = () => {
+    const st = stage();
+    return st.kind === "settle" ? st.conflict : null;
+  };
   const copyStage = () => {
     const st = stage();
     return st.kind === "copy" ? st : null;
@@ -842,6 +854,7 @@ export default function App() {
     const st = stage();
     if (st.kind === "inbox-clear") return "Inbox";
     if (st.kind === "copy") return folderName(st.folder);
+    if (st.kind === "settle") return folderName(st.conflict.folder);
     return folderName(onDay() ? JOURNAL : (noteFolder() ?? st.folder));
   };
 
@@ -906,7 +919,8 @@ export default function App() {
               onPinMany={(ns) => void pinMany(ns)}
               onCopyMany={(ns) => void copyMany(ns)}
               onDeleteMany={(ns) => void removeMany(ns)}
-              onSettle={setSettling}
+              onSettle={(c) => setStage({ kind: "settle", conflict: c })}
+              settling={settleStage()?.copy ?? null}
               onFace={(top) => setFacing(top)}
               onPin={(n) => void pinOne(n)}
             />
@@ -988,6 +1002,17 @@ export default function App() {
                   onLater={c.folder === "inbox" ? keepLater : undefined}
                   onDelete={(n) => void trashNote(n)}
                   onAiSetup={() => setSettings("ai")}
+                />
+              )}
+            </Show>
+
+            <Show when={settleStage()} keyed>
+              {(c) => (
+                <Settle
+                  conflict={c}
+                  disabled={overlay()}
+                  onLater={() => leaveList()}
+                  onDone={() => setRev((r) => r + 1)}
                 />
               )}
             </Show>
@@ -1082,7 +1107,7 @@ export default function App() {
           copies={bar() !== "beside"}
           onOpen={bar() === "beside" ? (id) => void openBeside(id) : (id, fresh) => void (fresh ? openNote(id) : open(id))}
           onAiSetup={() => setSettings("ai")}
-          onSettle={setSettling}
+          onSettle={(c) => void openSettle(c)}
           onClose={() => {
             barClosedAt = Date.now();
             setAskAll("");
@@ -1126,20 +1151,6 @@ export default function App() {
             onAi={setAi}
             onOpen={(id) => (setSettings(false), void openNote(id))}
           />
-        </Show>
-        <Show when={settling()}>
-          {(c) => (
-            <Settle
-              conflict={c()}
-              onClose={() => (setSettling(null), page?.focus())}
-              onDone={() => {
-                const id = c().original;
-                setSettling(null);
-                setRev((r) => r + 1);
-                if (current()?.id === id) void page?.refresh();
-              }}
-            />
-          )}
         </Show>
         <Show when={trashOpen()}>
           <Trash onClose={() => closePanel("trash", setTrash)} onOpen={(id) => void open(id)} onChanged={() => setRev((r) => r + 1)} />
