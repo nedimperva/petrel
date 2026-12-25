@@ -19,7 +19,7 @@ import { plainText } from "./copy";
 import { forgetSnippets } from "./editor/snippets";
 import { showSteps, startSteps, stepDone, STEPS_KEY } from "./firstSteps";
 import Destination, { type Anchor, type Target } from "./inbox/Destination";
-import { calledBy, fileCapture } from "./inbox/file";
+import { calledBy, fileCapture, isCapture } from "./inbox/file";
 import { keepUntil, laterOf, parseLater } from "./inbox/later";
 import { addDays, JOURNAL, listName, today } from "./journal/days";
 import Petrel from "./joy/Petrel";
@@ -27,7 +27,7 @@ import { typingSound } from "./joy/sound";
 import { keyLabel, matches, parseKeyMap, setCustomKeys, setSystemKeys } from "./keys";
 import { loadLibrary } from "./library/data";
 import FacePicker from "./library/FacePicker";
-import { toCopy } from "./library/faces";
+import { toCopy, topOf } from "./library/faces";
 import { faces, loadFaces } from "./library/Mark";
 import Sheet from "./library/Sheet";
 import WorkspaceList from "./library/WorkspaceList";
@@ -253,6 +253,18 @@ export default function App() {
   const openNote = (id: number, keepPane = false) => {
     if (!keepPane) setPane(null);
     return setNoteStage({ id, folder: "", focus: true });
+  };
+
+  /** Opens a note with the face its list gives it, its list beside it: a thing to copy as its card, a capture with its
+   * filing line. A page opens as itself. */
+  const open = async (id: number, keepPane = false) => {
+    const n = await (await api()).peekNote(id).catch(() => null);
+    if (!n) return openNote(id, keepPane);
+    const place = isCapture(n) && !snoozed().has(n.path) ? "inbox" : toCopy(n.folder, faces()) ? `c:${topOf(n.folder)}` : null;
+    if (!place) return openNote(id, keepPane);
+    const pn = pane();
+    if (pn?.kind !== "list" || pn.place !== place) await openPlace(place);
+    setStage({ kind: "copy", id, folder: n.folder });
   };
 
   const newNote = (folder?: string) => {
@@ -589,46 +601,46 @@ export default function App() {
   }
 
   const commands: Command[] = [
-    { id: "new", label: "New note", get keys() { return keyLabel("new"); }, run: () => void newNote() },
-    { id: "capture", label: "Quick Bar: Capture", get keys() { return keyLabel("capture"); }, run: () => void api().then((s) => s.openCapture()) },
-    { id: "picker", label: "Quick Bar: Copy prompt or snippet", get keys() { return keyLabel("picker"); }, run: () => void api().then((s) => s.openPicker()) },
-    { id: "library", label: "Toggle collection list", get keys() { return keyLabel("library"); }, run: () => void (pane()?.kind === "list" ? leaveList() : openPlace(lastPlace())) },
-    { id: "today", label: "Today's page", get keys() { return keyLabel("today"); }, run: () => void openDay(today()) },
-    { id: "inbox", label: "Inbox", run: () => void openPlace("inbox") },
-    { id: "tasks", label: "Open tasks", run: () => void openTasksPane() },
-    { id: "week", label: "The week: what you wrote, what is open, and a few words from Claude", run: () => openPanel("week", setWeek) },
-    { id: "trash", label: "Trash: put back a deleted note, or empty the old ones", run: () => openPanel("trash", setTrash) },
-    { id: "copy", label: "Copy", when: onNote, run: () => void copy("plain") },
-    { id: "copy-md", label: "Copy as Markdown", get keys() { return keyLabel("copyMd"); }, when: onNote, run: () => void copy("markdown") },
-    { id: "copy-html", label: "Copy formatted (for mail and docs)", when: onNote, run: () => void copy("html") },
-    { id: "tidy", label: "AI: Tidy this note", when: onNote, run: () => page?.ai("tidy") },
-    { id: "continue", label: "AI: Continue writing", when: onNote, run: () => page?.ai("continue") },
-    { id: "summarize", label: "AI: Summarize this note", when: onNote, run: () => page?.ai("summarize") },
-    { id: "title", label: "AI: Suggest a title", when: onNote, run: () => page?.ai("title") },
-    { id: "related", label: "AI: Find related notes", when: onNote, run: () => (setInspector("about"), page?.findRelated()) },
-    { id: "move", label: "Move to a note or collection…", get keys() { return keyLabel("move"); }, when: onNote, run: () => current() && setMoving({ note: current()! }) },
-    { id: "task", label: "Add a task, or tick one", get keys() { return keyLabel("task"); }, when: () => stage().kind === "note", run: () => page?.task() },
-    { id: "beside", label: "Open a note beside this one", get keys() { return keyLabel("beside"); }, run: () => setTimeout(() => setBar("beside")) },
-    { id: "beside-close", label: "Close the note beside", when: () => beside() !== null, run: () => void closeBeside() },
-    { id: "back", label: "Back to the note before", get keys() { return keyLabel("back"); }, when: () => others().length > 0, run: () => void openNote(others()[0]) },
+    { id: "new", label: "New note", says: "An empty page. It waits in the Inbox until you move it.", get keys() { return keyLabel("new"); }, run: () => void newNote() },
+    { id: "capture", label: "Capture", says: "The Quick Bar, to write something down from any app.", also: "quick bar", get keys() { return keyLabel("capture"); }, run: () => void api().then((s) => s.openCapture()) },
+    { id: "picker", label: "Quick Bar", says: "Find a prompt or snippet, and paste it into the app you came from.", also: "copy paste prompt snippet picker", get keys() { return keyLabel("picker"); }, run: () => void api().then((s) => s.openPicker()) },
+    { id: "library", label: "Last collection", says: "The collection you opened last, in the sidebar.", also: "list library", get keys() { return keyLabel("library"); }, run: () => void (pane()?.kind === "list" ? leaveList() : openPlace(lastPlace())) },
+    { id: "today", label: "Today", says: "Today’s page in the journal.", also: "journal day", get keys() { return keyLabel("today"); }, run: () => void openDay(today()) },
+    { id: "inbox", label: "Inbox", says: "Captures waiting to be filed.", also: "captures review file", run: () => void openPlace("inbox") },
+    { id: "tasks", label: "Open tasks", says: "Every box not ticked yet, from all your notes.", also: "todo", run: () => void openTasksPane() },
+    { id: "week", label: "This week", says: "What you wrote, what is still open, and a look back by Claude if you ask.", also: "review look back", run: () => openPanel("week", setWeek) },
+    { id: "trash", label: "Trash", says: "Put back a deleted note, or empty the old ones.", also: "deleted restore bin", run: () => openPanel("trash", setTrash) },
+    { id: "copy", label: "Copy as text", says: "This note without its Markdown marks, for a chat box or a form.", also: "plain", when: onNote, run: () => void copy("plain") },
+    { id: "copy-md", label: "Copy as Markdown", says: "This note as it is written, with its title.", get keys() { return keyLabel("copyMd"); }, when: onNote, run: () => void copy("markdown") },
+    { id: "copy-html", label: "Copy formatted", says: "With its bold, lists and links, for mail and docs.", also: "html rich", when: onNote, run: () => void copy("html") },
+    { id: "tidy", label: "Tidy", says: "Claude mends spelling and wording. You see it before anything changes.", also: "ai claude fix spelling", when: onNote, run: () => page?.ai("tidy") },
+    { id: "continue", label: "Continue writing", says: "Claude writes the next lines. You see them before anything changes.", also: "ai claude", when: onNote, run: () => page?.ai("continue") },
+    { id: "summarize", label: "Summarize", says: "Claude says the note in a few lines.", also: "ai claude short", when: onNote, run: () => page?.ai("summarize") },
+    { id: "title", label: "Suggest a title", says: "Claude reads the note and offers a name for it.", also: "ai claude rename", when: onNote, run: () => page?.ai("title") },
+    { id: "related", label: "Related notes", says: "Claude finds the notes that go with this one, in the margin.", also: "ai claude find", when: onNote, run: () => (setInspector("about"), page?.findRelated()) },
+    { id: "move", label: "Move", says: "To a collection, onto the end of another note, or to a day.", also: "file", get keys() { return keyLabel("move"); }, when: onNote, run: () => current() && setMoving({ note: current()! }) },
+    { id: "task", label: "Make or tick a task", says: "On the line you are on.", also: "todo checkbox", get keys() { return keyLabel("task"); }, when: () => stage().kind === "note", run: () => page?.task() },
+    { id: "beside", label: "A note beside", says: "Opens another note next to this one.", also: "split side", get keys() { return keyLabel("beside"); }, run: () => setTimeout(() => setBar("beside")) },
+    { id: "beside-close", label: "Close the note beside", says: "Leaves this page alone in the window.", when: () => beside() !== null, run: () => void closeBeside() },
+    { id: "back", label: "The note before", says: "Goes back to the note you were in before this one.", also: "back previous", get keys() { return keyLabel("back"); }, when: () => others().length > 0, run: () => void openNote(others()[0]) },
     {
       id: "focus",
-      label: "Paragraph focus: fade the other paragraphs",
+      label: "Paragraph focus", says: "Fades every paragraph but the one you are writing. Again turns it off.", also: "fade",
       run: () => {
         const on = !prefs().focus;
         void changePref("focus", on, async (k, v) => (await api()).setUiSetting(k, v));
         say(on ? "Paragraph focus is on" : "Paragraph focus is off");
       },
     },
-    { id: "pin", label: "Pin or unpin this note", when: onNote, run: () => current() && void pinOne(current()!) },
-    { id: "inspector", label: "About this note: headings, links and history", get keys() { return keyLabel("inspector"); }, when: () => stage().kind === "note", run: () => setInspector(inspector() ? null : "about") },
-    { id: "history", label: "History of this note", get keys() { return keyLabel("history"); }, when: onNote, run: () => setInspector(inspector() === "history" ? null : "history") },
-    { id: "read", label: "Toggle Read view (in place)", get keys() { return keyLabel("read"); }, when: onNote, run: () => setReadMode(!readMode()) },
-    { id: "delete", label: "Delete this note", when: onNote, run: () => current() && void trashNote(current()!) },
-    { id: "rescan", label: "Look for changes in the folder", run: () => void rescan(true) },
-    { id: "settings", label: "Settings", get keys() { return keyLabel("settings"); }, run: () => setSettings("all") },
-    { id: "first-steps", label: "First steps: five things to try", run: () => (showSteps(), void newNote()) },
-    { id: "shortcuts", label: "All shortcuts", get keys() { return keyLabel("shortcuts"); }, run: () => setKeysOpen(true) },
+    { id: "pin", label: "Pin", says: "Keeps this note in the sidebar, or takes it out again.", also: "unpin", when: onNote, run: () => current() && void pinOne(current()!) },
+    { id: "inspector", label: "About this note", says: "Its headings and links, beside the text.", also: "margin outline", get keys() { return keyLabel("inspector"); }, when: () => stage().kind === "note", run: () => setInspector(inspector() ? null : "about") },
+    { id: "history", label: "History", says: "Earlier texts of this note, to look at or bring back.", also: "versions restore", get keys() { return keyLabel("history"); }, when: onNote, run: () => setInspector(inspector() === "history" ? null : "history") },
+    { id: "read", label: "Read", says: "The same page with nothing to type on.", also: "reading view", get keys() { return keyLabel("read"); }, when: onNote, run: () => setReadMode(!readMode()) },
+    { id: "delete", label: "Delete", says: "Puts this note in the trash. z puts it back.", also: "remove trash", when: onNote, run: () => current() && void trashNote(current()!) },
+    { id: "rescan", label: "Look for changes", says: "Reads the folder again, for files changed outside Petrel.", also: "scan refresh sync", run: () => void rescan(true) },
+    { id: "settings", label: "Settings", says: "Sync, writing, look, capture, keys and AI.", also: "preferences options", get keys() { return keyLabel("settings"); }, run: () => setSettings("all") },
+    { id: "first-steps", label: "First steps", says: "Five things to try.", also: "help start", run: () => (showSteps(), void newNote()) },
+    { id: "shortcuts", label: "Shortcuts", says: "Every key on one page.", also: "keys help", get keys() { return keyLabel("shortcuts"); }, run: () => setKeysOpen(true) },
   ];
 
   async function folderChanged(r: ScanReport) {
@@ -782,7 +794,7 @@ export default function App() {
         await remember();
         await s.closeWindow();
       },
-      openNote: (id) => void openNote(id),
+      openNote: (id) => void open(id),
       lastSync: () => {
         void page?.flush();
         say("Sending the last changes to Drive before closing…");
@@ -992,7 +1004,7 @@ export default function App() {
                   onExitRead={() => (setReadMode(false), page?.focus())}
                   inspector={inspector()}
                   onInspector={setInspector}
-                  onOpen={(id) => void openNote(id, pane() !== null)}
+                  onOpen={(id) => void open(id, pane() !== null)}
                   onHome={() => void newNote()}
                   onHistory={() => setInspector("history")}
                   onAiSetup={() => setSettings("ai")}
@@ -1067,7 +1079,8 @@ export default function App() {
           aiReady={ai().ready}
           about={bar() === "about" ? (asking() ?? undefined) : undefined}
           ask={bar() === "about" ? asking()?.ask : bar() === "all" ? askAll() || undefined : undefined}
-          onOpen={bar() === "beside" ? (id) => void openBeside(id) : (id) => void openNote(id)}
+          copies={bar() !== "beside"}
+          onOpen={bar() === "beside" ? (id) => void openBeside(id) : (id, fresh) => void (fresh ? openNote(id) : open(id))}
           onAiSetup={() => setSettings("ai")}
           onSettle={setSettling}
           onClose={() => {
@@ -1129,13 +1142,13 @@ export default function App() {
           )}
         </Show>
         <Show when={trashOpen()}>
-          <Trash onClose={() => closePanel("trash", setTrash)} onOpen={(id) => void openNote(id)} onChanged={() => setRev((r) => r + 1)} />
+          <Trash onClose={() => closePanel("trash", setTrash)} onOpen={(id) => void open(id)} onChanged={() => setRev((r) => r + 1)} />
         </Show>
         <Show when={week()}>
           <Week
             aiReady={ai().ready}
             onClose={() => closePanel("week", setWeek)}
-            onOpen={(id) => void openNote(id)}
+            onOpen={(id) => void open(id)}
             onAiSetup={() => (setWeek(false), setSettings("ai"))}
             onReview={() => (setWeek(false), void openPlace("inbox"))}
           />

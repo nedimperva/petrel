@@ -84,6 +84,18 @@ export function Kbd(p: { keys: string }) {
   );
 }
 
+/** One thing to do, as a word with its key before it. The one shape every foot line has. */
+export function Act(p: { key: string; name: string; onClick(): void; title?: string; ref?: (el: HTMLButtonElement) => void }) {
+  return (
+    <button type="button" class="act" title={p.title} ref={(el) => p.ref?.(el)} onClick={() => p.onClick()}>
+      <Show when={p.key}>
+        <span class="act-key">{p.key}</span>
+      </Show>
+      <span class="act-name">{p.name}</span>
+    </button>
+  );
+}
+
 export function ago(ms: number): string {
   const s = Math.max(0, (Date.now() - ms) / 1000);
   if (s < 60) return "just now";

@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bracketChords, chordLine, isSong, overWords } from "../src/note/songs.ts";
+import { bracketChords, chordLine, isSong, overWords, withoutChords } from "../src/note/songs.ts";
 
 test("a line of chords is told from a line of words", () => {
   assert.deepEqual(chordLine("Am        Dm"), [
@@ -43,4 +43,9 @@ test("chords in brackets keep their place on the line", () => {
     { at: 0, to: 4, chord: "Am" },
     { at: 8, to: 11, chord: "C" },
   ]);
+});
+
+test("a preview of a song is its words", () => {
+  assert.equal(withoutChords("Capo 2\n\nAm        Dm\nKad ja [Am]pođoh\nE7   Am\nna vodu", "Songs"), "Capo 2\n\nKad ja pođoh\nna vodu");
+  assert.equal(withoutChords("C\nOne line"), "C\nOne line");
 });

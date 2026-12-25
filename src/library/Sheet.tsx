@@ -15,7 +15,7 @@ import { copyBody } from "../collection/snippetText";
 import { hasVersions, lastFirst, versionsOf } from "../collection/versions";
 import { placeRows, type Row, type Target } from "../inbox/Destination";
 import { filedCounts } from "../inbox/file";
-import { ago, folderName, say, typing } from "../ui";
+import { Act, ago, folderName, say, typing } from "../ui";
 import type { Anchor } from "../inbox/Destination";
 import { kindOf } from "./Card";
 import { faces } from "./Mark";
@@ -23,16 +23,6 @@ import { codePreview } from "./preview";
 
 const QUICK_PLACES = 6;
 const TRAY_SLOTS = 3;
-
-/** One thing to do, as a word with its key before it. */
-function Act(p: { key: string; name: string; onClick(): void; ref?: (el: HTMLButtonElement) => void }) {
-  return (
-    <button type="button" class="act" ref={(el) => p.ref?.(el)} onClick={() => p.onClick()}>
-      <span class="act-key">{p.key}</span>
-      <span class="act-name">{p.name}</span>
-    </button>
-  );
-}
 
 export default function Sheet(p: {
   id: number;

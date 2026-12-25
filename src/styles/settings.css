@@ -372,21 +372,6 @@
   white-space: pre-wrap;
 }
 
-/* "Tab: changed today", offered when a plain word could be a filter. */
-.filter-offer {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 2px 10px;
-  color: var(--muted);
-  background: none;
-  cursor: pointer;
-}
-@media (hover: hover) and (pointer: fine) {
-  .filter-offer:hover {
-    color: var(--ink);
-  }
-}
-
 /* Find and replace in a note (src/editor/findBar.ts). */
 .cm-panels-top {
   background: var(--paper);

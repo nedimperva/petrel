@@ -25,6 +25,12 @@ section fails. Keep entries short and in the user's language: what changed for t
 - Reading (Ctrl E) is the same page in the same place: every line break stays, Today keeps its times, and the foot says
   Reading. In a song the chords sit over their words, while you write too.
 - Filing a capture says where it went, in the capture's own words, above the filing line; the place is a link.
+- Ctrl K opens a prompt or snippet as its card and a capture with its filing line, the way their lists do. Ctrl Enter
+  copies one without opening it, and its blanks look like blanks in the preview.
+- In Ctrl K the names that start with what you typed come first, notes and commands together. Notes that only have the
+  word inside come under their own heading. Commands have short names and say what they do on the right.
+- An answer in Ctrl K keeps the panel's shape: the notes it used are rows for ↑ ↓ and Enter, and Tab asks again in the
+  same field.
 
 ## 0.6.0
 

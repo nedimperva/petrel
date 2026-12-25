@@ -22,6 +22,14 @@ export interface Filed {
 export const calledBy = (n: { folder: string; title: string; body?: string; preview?: string }) =>
   `“${n.folder === "inbox" ? firstWords(titleLine(n.body ?? n.preview ?? "")) || "An empty capture" : listName(n)}”`;
 
+/** Whether a note in the inbox is a capture (named by the time or by its own first line), not a page someone began there
+ * and gave a name. */
+export const isCapture = (n: { folder: string; title: string; body: string }) =>
+  n.folder === "inbox" && (/^\d{4}-\d{2}-\d{2}/.test(n.title) || sameStart(titleFrom(titleLine(n.body)), n.title));
+
+/** `Call the bank` and `Call the bank 2` are one name: a taken name gets a number. */
+const sameStart = (words: string, title: string) => !words || title === words || title.replace(/ \d+$/, "") === words;
+
 export async function fileCapture(n: Note, t: Target): Promise<Filed> {
   const s = await api();
   void remember(t);

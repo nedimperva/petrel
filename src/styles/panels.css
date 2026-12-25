@@ -75,11 +75,10 @@
 /* ---- Ctrl K filters -------------------------------------------------------------------------------------- */
 
 .palette-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 0 var(--s-4) var(--s-2);
+  margin: -8px 0 0;
+  padding: 0 28px var(--s-2);
+  color: var(--muted);
+  font-size: var(--t-sm);
 }
 
 /* The capture's place chip carries the collection's mark. */
@@ -131,29 +130,12 @@
 
 /* ---- ask again ------------------------------------------------------------------------------------------- */
 
-.answer-turn.earlier {
-  opacity: 0.72;
-  margin-bottom: var(--s-3);
-}
 .answer-q {
-  margin: var(--s-2) 0;
-  color: var(--ink-2);
-  font-weight: 600;
+  margin: var(--s-4) 0 var(--s-1);
+  color: var(--muted);
 }
-.answer-more {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  margin: var(--s-3) 0;
-  padding: 6px 10px;
-  border-radius: var(--r-md);
-  background: var(--sunk);
-}
-.answer-more input {
-  flex: 1;
-  border: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
+.answer-q:first-child {
+  margin-top: 0;
 }
 
 /* ---- settle a conflict ----------------------------------------------------------------------------------- */
@@ -368,32 +350,95 @@
   }
 }
 
-/* ---- Ctrl K: the highlighted note beside the list ----------------------------------------------------------- */
+/* ---- Ctrl K: the list, and beside it what Enter would open ------------------------------------------------- */
 
+/* One width for everything it shows, so nothing moves when the picked row is a command or an answer comes. */
+.palette.finder {
+  width: min(840px, calc(100vw - 32px));
+}
+.filter-offer {
+  flex: none;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.palette-head {
+  margin: 0;
+  padding: 10px 14px 4px;
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+.palette-list > .palette-head:first-child {
+  padding-top: 4px;
+}
+.palette-rule {
+  height: 1px;
+  margin: 8px 14px;
+  background: var(--line);
+}
 .palette-body {
-  display: flex;
+  display: grid;
+  grid-template: minmax(0, 1fr) / 400px minmax(0, 1fr);
   min-height: 0;
   flex: 1;
 }
 .palette-body > .palette-list {
-  flex: 1;
   min-width: 0;
+  min-height: 218px;
 }
-.palette.previewing {
-  width: min(840px, calc(100vw - 32px));
-}
-.palette.previewing .palette-body > .palette-list {
-  flex: none;
-  width: 400px;
-  box-sizing: border-box;
-}
+/* The list says how tall the panel is and the note fills it: the arrows never move the panel's edge. */
 .palette-peek {
-  flex: 1;
+  box-sizing: border-box;
+  height: 0;
+  min-height: 100%;
   min-width: 0;
   overflow: auto;
-  padding: 4px 28px var(--s-5) 18px;
+  padding: 4px 28px 32px 18px;
   font-family: var(--editor-font);
+  mask-image: linear-gradient(#000 calc(100% - 32px), transparent);
 }
+.palette-says {
+  margin: 0;
+  padding: 12px 28px 0 18px;
+  max-width: 340px;
+  color: var(--muted);
+  font-size: var(--t-md);
+  line-height: 1.6;
+}
+.peek-blank {
+  padding: 0 2px;
+  color: var(--accent-ink);
+  border-bottom: 1px dotted var(--accent);
+}
+.peek-code {
+  margin: 0;
+  font: 400 13px / 1.7 var(--font-mono);
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.palette-foot {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  padding: 10px 28px 14px;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.palette-foot .act-name {
+  max-width: 240px;
+}
+
+/* The answer, then the notes it came from as the rows you know. */
+.palette-answer {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 28px;
+}
+.palette-answer .answer-notes {
+  margin: var(--s-3) -14px 0;
+}
+
 .peek-title {
   margin: 0 0 var(--s-3);
   font-weight: 600;
@@ -408,6 +453,7 @@
 }
 .peek-text {
   margin: 0 0 var(--s-3);
+  white-space: pre-line;
   font-size: 15px;
   line-height: 1.65;
   color: var(--ink-2);
@@ -491,30 +537,27 @@
   background: var(--settle);
   vertical-align: 1px;
 }
-/* Too narrow for two columns: the list alone, as before. */
+/* Too narrow for two columns: the list alone. */
 @media (max-width: 820px) {
-  .palette-peek {
+  .palette-peek,
+  .palette-says {
     display: none;
   }
-  .palette.previewing {
-    width: min(640px, calc(100vw - 32px));
-  }
-  .palette.previewing .palette-body > .palette-list {
-    flex: 1;
-    width: auto;
-    border-right: 0;
+  .palette-body {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
-.answer .cm-wikilink[data-title] {
+/* A note named in an answer: the word, not a badge. The same note is a row below it. */
+.answer-text .cm-wikilink[data-title] {
   cursor: pointer;
-  font-family: var(--font-ui);
-  font-size: var(--t-sm);
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--accent-soft);
   color: var(--accent-ink);
   text-decoration: none;
-  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .answer-text .cm-wikilink[data-title]:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 /* ---- a new Petrel is ready (src/UpdateNotice.tsx) ------------------------------------------------------------- */

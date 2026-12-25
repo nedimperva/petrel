@@ -3,7 +3,6 @@
 import { For, Show } from "solid-js";
 import { firstSteps, hideSteps, STEPS } from "../firstSteps";
 import { keyLabel } from "../keys";
-import { Kbd } from "../ui";
 
 export default function FirstSteps() {
   return (
@@ -22,7 +21,7 @@ export default function FirstSteps() {
               <li classList={{ done: firstSteps().done.includes(s.id) }}>
                 <span class="first-box" aria-hidden="true" />
                 <span class="first-text">{s.text}</span>
-                <Kbd keys={keyLabel(s.key)} />
+                <span class="act-key">{keyLabel(s.key)}</span>
               </li>
             )}
           </For>

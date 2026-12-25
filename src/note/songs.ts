@@ -55,3 +55,13 @@ export function overWords(chords: Chord[], words: string): Chord[] {
     return { at, chord: c.chord };
   });
 }
+
+/** The words alone: lines of chords gone, chords in brackets taken out. What a preview or a list row shows. */
+export function withoutChords(body: string, folder = ""): string {
+  if (!isSong(body, folder)) return body;
+  return body
+    .split("\n")
+    .filter((l) => !chordLine(l))
+    .map((l) => l.replace(BRACKET, ""))
+    .join("\n");
+}

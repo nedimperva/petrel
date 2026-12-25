@@ -235,9 +235,6 @@
   box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
-.palette.answering {
-  width: min(720px, calc(100vw - 32px));
-}
 .palette-field {
   display: flex;
   align-items: center;
@@ -277,11 +274,6 @@
   color: var(--accent-ink);
   font-weight: 500;
 }
-.row-icon {
-  width: 18px;
-  color: var(--faint);
-  text-align: center;
-}
 .row-label {
   flex: 1;
   overflow: hidden;
@@ -293,48 +285,13 @@
   font-size: var(--t-sm);
   white-space: nowrap;
 }
-.answer {
-  padding: var(--s-4) var(--s-5) var(--s-4);
-  overflow: auto;
-}
 .answer-text {
-  font: 400 var(--t-lg) / 1.65 var(--font-write);
+  max-width: 700px;
+  font: 400 17px / 29px var(--font-write);
   white-space: pre-wrap;
 }
-.sources {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--s-2);
-  margin: var(--s-4) 0;
-}
-.source {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
-  border-radius: var(--r-md);
-  background: var(--sheet);
-  border: 1px solid var(--line);
-}
-@media (hover: hover) and (pointer: fine) {
-  .source:hover {
-    border-color: var(--accent);
-  }
-}
-.source-title {
-  font: 600 var(--t-md) / 1.3 var(--font-write);
-}
-.source-where {
-  color: var(--faint);
-  font-size: var(--t-xs);
-}
-.source-text {
-  color: var(--muted);
-  font-size: var(--t-xs);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.answer-text.earlier {
+  color: var(--ink-2);
 }
 .dialog {
   width: min(560px, calc(100vw - 32px));
