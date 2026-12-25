@@ -5,6 +5,8 @@ section fails. Keep entries short and in the user's language: what changed for t
 
 ## Unreleased
 
+## 0.7.0
+
 - The page stays still: the text is one width and starts in one place, and lists, the margin and the reading view no
   longer move or narrow it. New windows open wide enough for the margin beside the text.
 - A collection, the inbox or the open tasks opens in the sidebar's place; Esc or ‹ goes back.
