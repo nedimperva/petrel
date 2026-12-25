@@ -37,12 +37,12 @@ shorten, continue or explain your text and answer questions from your notes, but
   when multiple versions or `{{blanks}}` need your choice.
 - **Two notes at once.** `Ctrl \` opens a second note beside the one you write in; `Ctrl Tab` goes back to the
   last one. A note with headings shows them in the margin.
-- **The folder is live.** A note changed by sync or another app reloads where you were; a note changed in two places gets a
-  card in the library to settle it side by side. Pasted web pages come in as clean Markdown.
-- **AI on request.** `Ctrl J` on a note: tidy, shorten, make a list, continue, or a custom ask. The old text is
-  shown struck through until you keep or drop the change; a version is taken first. Your own prompts (the Prompts
-  collection) are on `Ctrl J` too. `Ctrl K` then a question asks your notes, and `Tab` asks again. The week, when
-  you ask: what you wrote, what is still open, and a few sentences on it. Needs an
+- **The folder is live.** A note changed by sync or another app reloads where you were; a note changed in two places waits
+  in the inbox and shows on the page what differs. Pasted web pages come in as clean Markdown.
+- **AI on request.** `Ctrl J` on a note: tidy, shorten, make a list, continue, or a custom ask. The change is
+  shown on the page, old words struck through, until you keep or drop it; a version is taken first. Your own prompts (the Prompts
+  collection) are on `Ctrl J` too. `Ctrl K` then a question asks your notes, and `Tab` asks again. The week is a page:
+  what you wrote, what is still open, and a few sentences on it when you ask. Needs an
   Anthropic API key in Settings, kept in the OS keyring.
 - **Never loses text.** Autosave, versions (`Ctrl H`, kept in the folder as `.history/`), deleted notes go to `.trash/` in the folder, undo with `z`. `Ctrl K` › Trash shows what is there, puts a note back where it was, and empties only what is older than thirty days.
 
@@ -55,14 +55,14 @@ shorten, continue or explain your text and answer questions from your notes, but
 | Shortcuts | `Ctrl /`, or `?` when not typing: every shortcut on this computer |
 | Sidebar | click a collection to open its list in the sidebar's place, `Esc` or `‹` goes back · `F2` or a double-click renames it · right-click or `⋯`: colour and mark, pages or to copy, a collection inside, show in the folder, the trash · `+` beside Collections makes one |
 | Ctrl K | the last row asks your notes · an answer: `Tab` ask again · `Ctrl Enter` save the exchange · "Open tasks in every note": `x` tick · `Enter` open · `Esc` in a panel goes back to Ctrl K |
-| Today's page | opens on a new line with the time · `Alt ←` `Alt →` other days · `Enter` on an empty line stamps the time · the week is in `Ctrl K` |
-| A note | headings, links and related notes in the right margin · `Ctrl J` or `/` on an empty line: the AI menu (`↑` `↓` choose, type to find your prompts or to ask) · `Ctrl Shift C` copy as Markdown · `Ctrl H` history · `Ctrl M` move it · `[[` link · `Alt Enter` follow it · `Shift Enter` open it beside · `Esc` close the note beside |
-| Library | a list beside the item, always open · `↑` `↓` or `j` `k` move · `Enter` copy (in the inbox: file) · `c` copy · `e` edit · `p` pin · `t` look, and pages or things to copy · `/` filter · `m` move, `d` delete, `r` one at a time in the inbox · `z` undo · `Esc` back to writing |
+| Today's page | opens on a new line with the time · `Alt ←` `Alt →` other days · `Enter` on an empty line stamps the time · the week is in the margin and in `Ctrl K` |
+| A note | headings, links and related notes in the right margin · `Ctrl J` or `/` on an empty line: the AI menu (`↑` `↓` choose, type to find your prompts or to ask) · `Ctrl Shift C` copy as Markdown · `Ctrl H` history (`↑` `↓` earlier texts, `Enter` brings one back) · `Ctrl M` move it · `[[` link · `Alt Enter` follow it · `Shift Enter` open it beside, to read until you click in it · `Esc` close the note beside |
+| Library | a list beside the item, always open · `↑` `↓` or `j` `k` move · `Enter` copy (in the inbox: file) · `c` copy · `e` edit · `p` pin · `t` look, and pages or things to copy · `/` filter · `m` move, `d` delete, `r` one at a time in the inbox · `z` undo · `Esc` back to the page you came from |
 | Inbox review | `1`–`6` file · `/` somewhere else · `Space` keep for later · `e` edit · `d` delete · `s` suggest a home · `z` undo · `Esc` stop |
 | An opened card | `Enter` copy (fill the blanks first) · `Tab` next blank · `Alt ←` `Alt →` other versions · `↑` earlier answers · `1`–`9` pick a choice · `e` edit · in the inbox: `m` move · `s` suggest a home · `1`–`3` pick one · `d` delete |
-| To settle (a card in the inbox) | `1` keep the note · `2` keep the other text · `3` or `b` keep both · `Esc` later |
+| To settle (in the inbox) | `↑` `↓` the note now or the other one · `Enter` keep the one shown · `b` keep both · `Esc` later |
 | Capture window | `@topic`, `@today`, `@fri`, `@nov20` or `@Note` says where it goes · `Ctrl D` today's page or the inbox · `Ctrl Tab` to Copy · `Esc` done (an empty capture is dropped) · `Ctrl Enter` done, or a new capture when adding to the last one |
-| Quick picker | type to find (things to copy; matching notes after them) · `Enter` paste into the app you came from (`Shift Enter` into a terminal; on Linux it needs `wtype`, or `xdotool` on X11) · `Ctrl Enter` only copy · with no app known, `Enter` copies · `Alt ←` `Alt →` other versions · `Tab` next blank · `Ctrl O` open in Petrel |
+| Quick picker | type to find (things to copy; matching notes after them) · `Enter` paste into the app you came from, or look in your notes when there is nothing to copy (`Shift Enter` into a terminal; on Linux it needs `wtype`, or `xdotool` on X11) · `Ctrl Enter` only copy · with no app known, `Enter` copies · `Alt ←` `Alt →` other versions · `Tab` next blank · `Ctrl O` open in Petrel |
 
 The design: [docs/design/petrel.md](docs/design/petrel.md). Notes rules: [docs/design/notes.md](docs/design/notes.md).
 Command line: [docs/cli.md](docs/cli.md).

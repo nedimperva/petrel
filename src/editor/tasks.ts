@@ -5,6 +5,7 @@
 
 import { type Extension, RangeSetBuilder } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
+import { isReading, readingChanged } from "./reading";
 
 /** `- [ ] `, `* [x] `, `+ [X] `, indented or not: the marker, and whether it is done. */
 export const TASK_LINE = /^(\s*)([-*+]) \[( |x|X)\](?= |$)/;
@@ -47,11 +48,11 @@ const draw = ViewPlugin.fromClass(
       this.decorations = this.build(view);
     }
     update(u: ViewUpdate) {
-      if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged) this.decorations = this.build(u.view);
+      if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || readingChanged(u)) this.decorations = this.build(u.view);
     }
     build(view: EditorView): DecorationSet {
       const b = new RangeSetBuilder<Decoration>();
-      const head = view.hasFocus ? view.state.doc.lineAt(view.state.selection.main.head).number : -1;
+      const head = view.hasFocus && !isReading(view.state) ? view.state.doc.lineAt(view.state.selection.main.head).number : -1;
       let fence = false;
       for (const r of view.visibleRanges) {
         for (let pos = r.from; pos <= r.to; ) {

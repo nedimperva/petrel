@@ -8,11 +8,14 @@ import { createSignal } from "solid-js";
 export type Platform = "win" | "linux";
 export const platform: Platform = typeof navigator !== "undefined" && navigator.userAgent.includes("Linux") ? "linux" : "win";
 
-export type Group = "Anywhere" | "Writing" | "Library" | "Capture window" | "Quick picker" | "Lists and menus";
+export type Group = "Anywhere" | "Writing" | "In a list" | "Quick Bar";
+export const GROUPS: Group[] = ["Anywhere", "Writing", "In a list", "Quick Bar"];
 
 export interface Shortcut {
   id: string;
+  /** Short enough for one line on the sheet; what it cannot say is in `more`. */
   label: string;
+  more?: string;
   group: Group;
   /** The key on each system, as `Ctrl+Shift+K`. */
   keys: Record<Platform, string>;
@@ -25,56 +28,63 @@ export interface Shortcut {
 const both = (k: string) => ({ win: k, linux: k });
 
 export const SHORTCUTS: Shortcut[] = [
-  { id: "capture", label: "Quick Bar: capture, from any app", group: "Anywhere", keys: { win: "Ctrl+Alt+Space", linux: "Super+N" }, editable: true, global: "capture" },
-  { id: "picker", label: "Quick Bar: copy, from any app", group: "Anywhere", keys: { win: "Ctrl+Shift+Space", linux: "Super+V" }, editable: true, global: "picker" },
-  { id: "find", label: "Find, run a command, or ask", group: "Anywhere", keys: both("Ctrl+K"), editable: true },
+  { id: "capture", label: "Capture, from any app", group: "Anywhere", keys: { win: "Ctrl+Alt+Space", linux: "Super+N" }, editable: true, global: "capture" },
+  { id: "picker", label: "Copy, from any app", group: "Anywhere", keys: { win: "Ctrl+Shift+Space", linux: "Super+V" }, editable: true, global: "picker" },
+  { id: "find", label: "Find or ask", more: "Notes, commands and questions to Claude", group: "Anywhere", keys: both("Ctrl+K"), editable: true },
   { id: "notes", label: "Find a note", group: "Anywhere", keys: both("Ctrl+P"), editable: true },
   { id: "new", label: "New note", group: "Anywhere", keys: both("Ctrl+N"), editable: true },
-  { id: "today", label: "Today's page", group: "Anywhere", keys: both("Ctrl+D"), editable: true },
-  { id: "library", label: "The collection opened last (Esc back to all)", group: "Anywhere", keys: both("Ctrl+L"), editable: true },
-  { id: "sidebar", label: "Show or hide the sidebar", group: "Anywhere", keys: both("Ctrl+0"), editable: true },
-  { id: "back", label: "The note before (hold Ctrl for more)", group: "Anywhere", keys: both("Ctrl+Tab") },
-  { id: "beside", label: "A note beside this one", group: "Anywhere", keys: both("Ctrl+Shift+Enter"), editable: true },
+  { id: "today", label: "Today", group: "Anywhere", keys: both("Ctrl+D"), editable: true },
+  { id: "library", label: "Last collection", more: "The collection opened last. Esc goes back to all of them", group: "Anywhere", keys: both("Ctrl+L"), editable: true },
+  { id: "sidebar", label: "Sidebar", more: "Show or hide it", group: "Anywhere", keys: both("Ctrl+0"), editable: true },
+  { id: "back", label: "The note before", more: "Hold Ctrl and press Tab again for the ones before it", group: "Anywhere", keys: both("Ctrl+Tab") },
+  { id: "beside", label: "A note beside", group: "Anywhere", keys: both("Ctrl+Shift+Enter"), editable: true },
   { id: "settings", label: "Settings", group: "Anywhere", keys: both("Ctrl+,"), editable: true },
-  { id: "shortcuts", label: "All shortcuts", group: "Anywhere", keys: both("Ctrl+/"), editable: true },
-  { id: "ai", label: "Ask Claude about the text", group: "Writing", keys: both("Ctrl+J"), editable: true },
-  { id: "inspector", label: "About the note: headings, links and history", group: "Writing", keys: both("Ctrl+."), editable: true },
-  { id: "findHere", label: "Find and replace in the note", group: "Writing", keys: both("Ctrl+F") },
-  { id: "bigger", label: "Larger type (Ctrl − smaller)", group: "Writing", keys: both("Ctrl+=") },
-  { id: "history", label: "The history of the note", group: "Writing", keys: both("Ctrl+H"), editable: true },
-  { id: "read", label: "Read view in place (Esc back)", group: "Writing", keys: both("Ctrl+E"), editable: true },
-  { id: "move", label: "Move the note to a collection, a note or a day", group: "Writing", keys: both("Ctrl+M"), editable: true },
+  { id: "shortcuts", label: "This list", more: "Every shortcut. Also ? when you are not writing", group: "Anywhere", keys: both("Ctrl+/"), editable: true },
+  { id: "ai", label: "Ask Claude", more: "About the selected text, or the note", group: "Writing", keys: both("Ctrl+J"), editable: true },
+  { id: "inspector", label: "About the note", more: "Its headings, links and history", group: "Writing", keys: both("Ctrl+."), editable: true },
+  { id: "history", label: "History", more: "How the note was before", group: "Writing", keys: both("Ctrl+H"), editable: true },
+  { id: "read", label: "Read", more: "The note without its marks. Esc goes back to writing", group: "Writing", keys: both("Ctrl+E"), editable: true },
+  { id: "move", label: "Move", more: "To a collection, a note or a day", group: "Writing", keys: both("Ctrl+M"), editable: true },
+  { id: "findHere", label: "Find and replace", group: "Writing", keys: both("Ctrl+F") },
   { id: "copyMd", label: "Copy as Markdown", group: "Writing", keys: both("Ctrl+Shift+C"), editable: true },
-  { id: "task", label: "Make a task, or tick one", group: "Writing", keys: both("Ctrl+Shift+X") },
-  { id: "slash", label: "The AI menu, on an empty line", group: "Writing", keys: both("/") },
+  { id: "task", label: "Make or tick a task", group: "Writing", keys: both("Ctrl+Shift+X") },
   { id: "link", label: "Link a note", group: "Writing", keys: both("[[") },
-  { id: "follow", label: "Follow a link (Shift Enter: beside)", group: "Writing", keys: both("Alt+Enter") },
-  { id: "days", label: "Other days, on a day's page", group: "Writing", keys: both("Alt+← / Alt+→") },
-  { id: "moveLine", label: "Move the line up or down (Shift: copy it)", group: "Writing", keys: both("Alt+↑ / Alt+↓") },
-  { id: "libMove", label: "Move through the list", group: "Library", keys: both("↑ ↓ or j k") },
-  { id: "libCopy", label: "Copy (in the inbox: file it)", group: "Library", keys: both("Enter") },
-  { id: "libEdit", label: "Edit", group: "Library", keys: both("e") },
-  { id: "libPin", label: "Pin", group: "Library", keys: both("p") },
-  { id: "libLook", label: "Look, and pages or to copy", group: "Library", keys: both("t") },
-  { id: "libFilter", label: "Filter", group: "Library", keys: both("/") },
-  { id: "libReview", label: "The inbox one at a time", group: "Library", keys: both("r") },
-  { id: "libUndo", label: "Undo the last change", group: "Library", keys: both("z") },
-  { id: "capWhere", label: "Say where it goes: @recipes, @fri, @Note", group: "Capture window", keys: both("@") },
-  { id: "capToday", label: "Today's page, or back to the inbox", group: "Capture window", keys: both("Ctrl+D") },
-  { id: "capDone", label: "Done", group: "Capture window", keys: both("Esc") },
-  { id: "capNew", label: "A new capture: apart from the last, or made from a scratch page", group: "Capture window", keys: both("Ctrl+Enter") },
-  { id: "capScratch", label: "Scratch pages, kept here and never filed (the same number again: back)", group: "Capture window", keys: both("Ctrl+1 … 5") },
-  { id: "capTab", label: "Between Capture and Copy", group: "Capture window", keys: both("Ctrl+Tab") },
-  { id: "pickPaste", label: "Paste into the app you came from (Shift Enter: into a terminal)", group: "Quick picker", keys: both("Enter") },
-  { id: "pickCopy", label: "Only copy", group: "Quick picker", keys: both("Ctrl+Enter") },
-  { id: "pickVersion", label: "Other versions", group: "Quick picker", keys: both("Alt+← / Alt+→") },
-  { id: "pickOpen", label: "Open in Petrel", group: "Quick picker", keys: both("Ctrl+O") },
-  { id: "pickRun", label: "Run the prompt on the text selected in the app (Enter sends it)", group: "Quick picker", keys: both("Ctrl+J") },
-  { id: "doIt", label: "Do it", group: "Lists and menus", keys: both("Enter") },
-  { id: "backStep", label: "Back one step", group: "Lists and menus", keys: both("Esc") },
-  { id: "nextField", label: "The next field", group: "Lists and menus", keys: both("Tab") },
-  { id: "pick", label: "Pick from a short numbered list", group: "Lists and menus", keys: both("1 – 9") },
+  { id: "follow", label: "Follow a link", more: "Shift Enter opens it beside", group: "Writing", keys: both("Alt+Enter") },
+  { id: "days", label: "Other days", more: "On a day's page", group: "Writing", keys: both("Alt+← / Alt+→") },
+  { id: "moveLine", label: "Move the line", more: "With Shift it is copied", group: "Writing", keys: both("Alt+↑ / Alt+↓") },
+  { id: "bigger", label: "Larger, smaller type", group: "Writing", keys: both("Ctrl++ / Ctrl+−") },
+  { id: "slash", label: "The AI menu", more: "On an empty line", group: "Writing", keys: both("/") },
+  { id: "libMove", label: "Move", more: "Also j and k", group: "In a list", keys: both("↑ / ↓") },
+  { id: "libCopy", label: "Open, copy or file", more: "A note opens, a thing to copy is copied, a capture is filed", group: "In a list", keys: both("Enter") },
+  { id: "backStep", label: "Back", more: "One step", group: "In a list", keys: both("Esc") },
+  { id: "libEdit", label: "Edit", group: "In a list", keys: both("e") },
+  { id: "libPin", label: "Pin", group: "In a list", keys: both("p") },
+  { id: "libLook", label: "Look", more: "The collection's colour, and whether it holds pages or things to copy", group: "In a list", keys: both("t") },
+  { id: "libFilter", label: "Filter", group: "In a list", keys: both("/") },
+  { id: "libReview", label: "Inbox one at a time", group: "In a list", keys: both("r") },
+  { id: "libUndo", label: "Undo", more: "The last thing moved, filed or deleted", group: "In a list", keys: both("z") },
+  { id: "nextField", label: "Next field", group: "In a list", keys: both("Tab") },
+  { id: "pick", label: "Pick by number", group: "In a list", keys: both("1 to 9") },
+  { id: "pickPaste", label: "Paste", more: "Into the app you came from. Shift Enter for a terminal", group: "Quick Bar", keys: both("Enter") },
+  { id: "pickCopy", label: "Only copy", group: "Quick Bar", keys: both("Ctrl+Enter") },
+  { id: "pickVersion", label: "Other versions", group: "Quick Bar", keys: both("Alt+← / Alt+→") },
+  { id: "pickOpen", label: "Open in Petrel", group: "Quick Bar", keys: both("Ctrl+O") },
+  { id: "pickRun", label: "Run on the selection", more: "The prompt, on the text selected in the app you came from", group: "Quick Bar", keys: both("Ctrl+J") },
+  { id: "capTab", label: "Copy or Capture", group: "Quick Bar", keys: both("Ctrl+Tab") },
+  { id: "capWhere", label: "Say where it goes", more: "@recipes, @fri, @Groceries", group: "Quick Bar", keys: both("@") },
+  { id: "capToday", label: "Today or Inbox", group: "Quick Bar", keys: both("Ctrl+D") },
+  { id: "capNew", label: "A new capture", more: "Apart from the last one, or made from a scratch page", group: "Quick Bar", keys: both("Ctrl+Enter") },
+  { id: "capScratch", label: "Scratch pages", more: "Kept here and never filed. The same number again goes back", group: "Quick Bar", keys: both("Ctrl+1 to 5") },
+  { id: "capDone", label: "Done", group: "Quick Bar", keys: both("Esc") },
 ];
+
+/** A key as the screens write it: `Ctrl+Shift+K` is `Ctrl Shift K`, and two keys with the same start share it
+ * (`Alt+← / Alt+→` is `Alt ← →`). */
+export function keyWords(k: string): string {
+  const [first, ...rest] = k.split(" / ").map((x) => x.replace(/\+(?=.)/g, " ").split(" "));
+  const start = first.slice(0, -1).join(" ");
+  return [first.join(" "), ...rest.map((x) => (x.slice(0, -1).join(" ") === start ? x[x.length - 1] : x.join(" ")))].join(" ");
+}
 
 export type KeyMap = Partial<Record<Platform, Record<string, string>>>;
 
@@ -91,7 +101,7 @@ export function keyLabel(id: string): string {
   const s = SHORTCUTS.find((x) => x.id === id);
   const sys = s?.global ? systemKeys()[s.global] : undefined;
   const k = sys === undefined ? keyOf(id) : (sys ?? "");
-  return k.replace(/\+(?=.)/g, " ");
+  return keyWords(k);
 }
 
 /** The key for a shortcut on a system: the owner's, else the default. */

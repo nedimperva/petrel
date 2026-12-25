@@ -347,20 +347,25 @@ button.rail-find:focus-within .rail-key {
   -webkit-line-clamp: 2;
 }
 .ws-row-meta {
+  position: relative;
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--t-xs);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.ws-row-meta .trigger {
+  font-size: var(--t-sm);
+  color: var(--accent-ink);
+}
 .ws-row-meta.to-settle::before {
   content: "";
-  display: inline-block;
   width: 6px;
   height: 6px;
-  margin-right: 6px;
   border-radius: 50%;
   background: var(--settle);
-  vertical-align: 1px;
 }
 .ws-row-sub {
   overflow: hidden;
@@ -369,16 +374,36 @@ button.rail-find:focus-within .rail-key {
   font-size: var(--t-sm);
   color: var(--muted);
 }
-.ws-row .sel-check {
+/* The circle that picks a row is before its age. On the row you point at it stands over the end of the name, which
+   fades under it: taking room there would wrap a name that just fits, and the rows below would jump. */
+.sel-check {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  right: calc(100% + 6px);
+  display: none;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  /* It never makes the row taller. */
+  margin: -2px 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--accent-fg);
+  font: 700 9px / 1 var(--font-ui);
 }
-.ws-row.picked .sel-check {
-  opacity: 1;
+.sel-check.on {
+  border-color: var(--accent);
+  background: var(--accent);
 }
-.selecting .ws-row-meta {
-  visibility: hidden;
+.sel-check:focus-visible {
+  display: grid;
+}
+.selecting .sel-check {
+  position: static;
+  display: grid;
+  order: -1;
 }
 @media (hover: hover) and (pointer: fine) {
   .ws-row:hover {
@@ -388,10 +413,10 @@ button.rail-find:focus-within .rail-key {
     background: var(--accent-soft);
   }
   .ws-row:hover .sel-check {
-    opacity: 1;
+    display: grid;
   }
-  .ws-row:has(.sel-check):hover .ws-row-meta {
-    visibility: hidden;
+  .ws-list-rows:not(.selecting) .ws-row:has(.sel-check):hover .ws-row-title {
+    mask-image: linear-gradient(to left, transparent 16px, #000 36px);
   }
 }
 .ws-batch-bar {

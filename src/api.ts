@@ -200,6 +200,8 @@ export interface TrashItem {
   from: string;
   at: number;
   folder: boolean;
+  /** How a note from the inbox starts (a capture's name is only a time); empty for the rest. */
+  start: string;
 }
 
 export interface AiUsage {
@@ -317,6 +319,8 @@ export interface AppEvents {
   quit(): void;
   /** The picker's "Open in Petrel". */
   openNote(id: number): void;
+  /** The Quick Bar's "Look for it in your notes". */
+  find?(query: string): void;
   /** Quit with Drive on: save now, and say the last changes are going to Drive. */
   lastSync?(): void;
   /** A capture was made in its window: lists are out of date. */
@@ -345,6 +349,8 @@ export interface Api {
   /** Calls back when the already-visible Quick Bar is asked to switch mode. */
   onQuickBarMode?(run: (mode: string) => void): Promise<void>;
   showNoteInMain(id: number): Promise<void>;
+  /** The main window comes up with these words in Ctrl K: what the Quick Bar had nothing to copy for. */
+  findInMain(query: string): Promise<void>;
   /** `html`: also as rich text, from the Markdown. */
   copyText(text: string, html: boolean): Promise<void>;
   desktopSettings(): Promise<DesktopSettings>;
@@ -505,6 +511,7 @@ async function tauriApi(): Promise<Api> {
       await getCurrentWebviewWindow().listen<string>("petrel-quickbar-mode", (e) => run(e.payload || "copy"));
     },
     showNoteInMain: (id) => invoke("show_note_in_main", { id }),
+    findInMain: (query) => invoke("find_in_main", { query }),
     copyText: (text, html) => invoke("copy_text", { text, html }),
     desktopSettings: () => invoke("desktop_settings"),
     uiSettings: () => invoke("ui_settings"),
@@ -533,6 +540,7 @@ async function tauriApi(): Promise<Api> {
       await win.listen("petrel-quit", () => events.quit());
       if (events.lastSync) await win.listen("petrel-last-sync", () => events.lastSync!());
       await win.listen<number>("petrel-open-note", (e) => events.openNote(e.payload));
+      if (events.find) await win.listen<string>("petrel-find", (e) => events.find!(e.payload));
       await win.listen("petrel-changed", () => events.changed());
       await win.onFocusChanged(({ payload }) => payload && events.focus());
       if (events.folder) await win.listen<ScanReport>("petrel-folder", (e) => events.folder!(e.payload));

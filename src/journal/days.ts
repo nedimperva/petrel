@@ -28,16 +28,31 @@ export function addDays(day: string, n: number): string {
 /** True for a note that is a day's page. */
 export const isDayNote = (folder: string, title: string) => folder === JOURNAL && parseDay(title) !== null;
 
-/** `Wednesday, 11 November` (the year too when it is not this one). */
+// One way to say a day, whatever language the computer is in: Petrel's words are English, so its days are too.
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+const yearOf = (d: Date, now: Date) => (d.getFullYear() === now.getFullYear() ? "" : ` ${d.getFullYear()}`);
+
+/** `Friday`, or `Fri`. */
+export const weekday = (d: Date, short = false) => (short ? DAY_NAMES[d.getDay()].slice(0, 3) : DAY_NAMES[d.getDay()]);
+
+/** `December`, with the year when it is not this one. */
+export const monthTitle = (d: Date, now = new Date()) => `${MONTH_NAMES[d.getMonth()]}${yearOf(d, now)}`;
+
+/** `25 Dec`, with the year when it is not this one. */
+export const dateShort = (d: Date, now = new Date()) => `${d.getDate()} ${MONTH_NAMES[d.getMonth()].slice(0, 3)}${yearOf(d, now)}`;
+
+/** A day as a title: `Friday 25 December` (the year too when it is not this one). */
 export function dayTitle(day: string, now = new Date()): string {
   const d = parseDay(day);
-  if (!d) return day;
-  return d.toLocaleDateString(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: d.getFullYear() === now.getFullYear() ? undefined : "numeric",
-  });
+  return d ? `${weekday(d)} ${d.getDate()} ${monthTitle(d, now)}` : day;
+}
+
+/** A day in a list: `Fri 25 Dec`. */
+export function dayShort(day: string, now = new Date()): string {
+  const d = parseDay(day);
+  return d ? `${weekday(d, true)} ${dateShort(d, now)}` : day;
 }
 
 /** A day as a list names it: `Today · Fri 27 Nov`, `Yesterday · Thu 26 Nov`, `Tomorrow · …`, else `Mon 23 Nov`
@@ -45,12 +60,7 @@ export function dayTitle(day: string, now = new Date()): string {
 export function dayName(day: string, now = new Date()): string {
   const d = parseDay(day);
   if (!d) return day;
-  const short = d.toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: d.getFullYear() === now.getFullYear() ? undefined : "numeric",
-  }).replace(",", "");
+  const short = dayShort(day, now);
   const off = Math.round((d.getTime() - parseDay(dayOf(now))!.getTime()) / 86_400_000);
   const near = off === 0 ? "Today" : off === -1 ? "Yesterday" : off === 1 ? "Tomorrow" : "";
   return near ? `${near} · ${short}` : short;
@@ -76,11 +86,12 @@ export function monthGrid(day: string): (string | null)[] {
   return out;
 }
 
-/** The last seven days up to now: from local midnight six days ago. */
+/** The last seven days up to now, from local midnight six days ago: `Sat 19 to Fri 25 December`. */
 export function lastWeek(now = new Date()): { from: number; to: number; label: string } {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
-  const fmt = (x: Date) => x.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-  return { from: start.getTime(), to: now.getTime() + 1, label: `${fmt(start)} to ${fmt(now)}` };
+  const day = (x: Date) => `${weekday(x, true)} ${x.getDate()}`;
+  const from = start.getMonth() === now.getMonth() ? day(start) : `${day(start)} ${monthTitle(start, now)}`;
+  return { from: start.getTime(), to: now.getTime() + 1, label: `${from} to ${day(now)} ${monthTitle(now, now)}` };
 }
 
 /** ISO week name for the week page's file: `2026-W46`. */
@@ -93,8 +104,8 @@ export function isoWeek(now = new Date()): string {
   return `${year}-W${pad(week)}`;
 }
 
-const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const WEEKDAYS = DAY_NAMES.map((d) => d.toLowerCase());
+const MONTHS = MONTH_NAMES.map((m) => m.toLowerCase());
 
 /** A month by its name or its first three letters or more (`nov`, `novem`). */
 function monthOf(w: string): number {
@@ -143,6 +154,13 @@ export function dayOptions(typed: string, now = new Date()): { word: string; day
   const exact = !out.length && w ? dayWord(w, now) : null;
   if (exact) out.push({ word: typed, day: exact });
   return w ? out.slice(0, 4) : out.slice(0, 2);
+}
+
+/** The words for a day in the `@` list, beside its date: `Today`, `Friday`. */
+export function dayWords(word: string, day: string): string {
+  const w = word.toLowerCase();
+  if (["today", "tomorrow", "yesterday"].includes(w)) return w.charAt(0).toUpperCase() + w.slice(1);
+  return weekday(parseDay(day) ?? new Date());
 }
 
 /** The day a task is due: an `@word` in it that names a day (`@fri`, `@nov20`, `@2026-11-20`, `@tomorrow`). A

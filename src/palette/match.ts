@@ -96,6 +96,35 @@ export function rank<T>(query: string, items: T[], name: (t: T) => string): T[] 
     .map((r) => r.item);
 }
 
+export type Found<N, C> = { kind: "note"; item: N } | { kind: "command"; item: C };
+
+/** What Ctrl K found, in the order it is read: first everything whose name starts with what was typed (or a word of
+ * it does), notes and commands together; then notes with a looser match in the name, and commands found by what they
+ * do; `inside` are the notes that only have the words in their text. Pure, so the order can be tested. */
+export function sortFound<N, C>(
+  query: string,
+  notes: { item: N; names: string[]; /** Found by its name or folder, not by its text. */ byName?: boolean }[],
+  commands: { item: C; name: string; /** Other words that find it. */ also?: string }[],
+): { named: Found<N, C>[]; inside: N[] } {
+  type Hit = { f: Found<N, C>; s: number; i: number };
+  const best = (a: Hit, b: Hit) => b.s - a.s || a.i - b.i;
+  const q = fold(query.trim());
+  const ns = notes.map((n, i): Hit => ({ f: { kind: "note", item: n.item }, s: Math.max(...n.names.map((x) => score(query, x)), n.byName ? 5 : 0), i }));
+  const cs = commands.map((c, i): Hit => {
+    const also = q.length > 1 && fold(c.also ?? "").split(" ").some((w) => w.startsWith(q));
+    // After the notes: with the same score, what you wrote comes before what Petrel does.
+    return { f: { kind: "command", item: c.item }, s: Math.max(score(query, c.name), also ? 45 : 0), i: notes.length + i };
+  });
+  const strong = [...ns, ...cs].filter((h) => h.s >= 50).sort(best);
+  const loose = ns.filter((h) => h.s >= 25 && h.s < 50).sort(best);
+  const known = cs.filter((h) => h.s >= 45 && h.s < 50);
+  let named = [...strong, ...loose, ...known];
+  // Letters merely found in order are a last resort: only when nothing better matched.
+  if (!named.length) named = [...ns.filter((h) => h.s > 0), ...cs.filter((h) => h.s > 0)].sort(best);
+  const taken = new Set(named.map((h) => h.i));
+  return { named: named.map((h) => h.f), inside: ns.filter((h) => !taken.has(h.i)).map((h) => (h.f as { item: N }).item) };
+}
+
 /** The recents list after using `key`: it moves to the front, the list keeps at most `max`. */
 export function pushRecent(recent: string[], key: string, max = 8): string[] {
   return [key, ...recent.filter((k) => k !== key)].slice(0, max);

@@ -77,23 +77,6 @@ textarea:focus-visible {
   background: var(--accent-soft);
 }
 
-kbd {
-  display: inline-block;
-  min-width: 18px;
-  padding: 0 5px;
-  border: 1px solid var(--line-strong);
-  border-bottom-width: 2px;
-  border-radius: var(--r-sm);
-  background: var(--raised);
-  color: var(--muted);
-  font: 500 10.5px/16px var(--font-ui);
-  text-align: center;
-  vertical-align: 1px;
-}
-.keys {
-  display: inline-flex;
-  gap: 3px;
-}
 .grow {
   flex: 1;
 }
@@ -171,12 +154,6 @@ kbd {
     background: var(--accent-ink);
   }
 }
-.btn.primary kbd {
-  background: transparent;
-  color: inherit;
-  border-color: color-mix(in srgb, var(--accent-fg) 40%, transparent);
-  opacity: 0.85;
-}
 .btn.ai {
   border-color: var(--accent-soft);
   background: var(--accent-wash);
@@ -191,6 +168,10 @@ kbd {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
+}
+/* What you type in any app to get a snippet: `;sig`. The same in a row, on the card and in the popup. */
+.trigger {
+  color: var(--accent-ink);
 }
 .chip {
   display: inline-flex;
@@ -283,6 +264,7 @@ kbd {
   --col-left: max(clamp(0px, 100cqi - var(--editor-max), 48px), 50vw - var(--editor-max) / 2 - var(--rail));
 }
 .app-main {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -293,6 +275,7 @@ kbd {
   display: flex;
   align-items: center;
   height: var(--titlebar-h);
+  position: relative;
   container-type: inline-size;
   user-select: none;
 }

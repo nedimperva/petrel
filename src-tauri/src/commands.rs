@@ -252,6 +252,14 @@ pub fn show_note_in_main(app: tauri::AppHandle, id: i64) {
     let _ = app.emit_to("main", "petrel-open-note", id);
 }
 
+/// "Look for it in your notes" from the Quick Bar: the main window opens Ctrl K with the words typed there.
+#[tauri::command]
+pub fn find_in_main(app: tauri::AppHandle, query: String) {
+    use tauri::Emitter;
+    crate::show_main(&app);
+    let _ = app.emit_to("main", "petrel-find", query);
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

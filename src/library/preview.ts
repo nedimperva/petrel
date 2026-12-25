@@ -68,6 +68,27 @@ export function codePreview(s: string): { lang: string; text: string } {
   return { lang, text: out.join("\n") };
 }
 
+const COMMANDS = /^(\$ |sudo |git|npm|npx|pnpm|yarn|node|cargo|rustup|docker|podman|kubectl|ssh|scp|rsync|curl|wget|cd|ls|cp|mv|rm|mkdir|chmod|chown|cat|grep|rg|sed|awk|find|tar|make|apt|pacman|yay|paru|brew|winget|scoop|systemctl|journalctl|hyprctl|python3?|pip|uv|adb|ffmpeg|petrel)(\s|$)/;
+
+/** Whether a snippet is code or words: a sign-off or a meeting link in Snippets is read, not run, and is set in the
+ * writing font. A fence says so; otherwise the signs of it are looked for with blanks and addresses taken out. */
+export function looksLikeCode(s: string): boolean {
+  if (/^\s*(```|~~~)/m.test(s)) return true;
+  const lines = s
+    .replace(BLANK_RE, "x")
+    .replace(/\bhttps?:\/\/\S+/g, "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const sign = (l: string) =>
+    COMMANDS.test(l) ||
+    /^(#!|\/\/|\/\*|--\s|<\/?[a-z!]|@media|import |export |const |let |var |function |def |fn |pub |class |return |if \()/.test(l) ||
+    /[{};\\]$|=>|[=!]=|::|&&|\|\||\$\{|\$\(|\s--?[a-z][\w-]*(\s|=|$)|\w\(.*\)[;{]?$|<\/[a-z]+>|~\/\S|^\w+\s*[:+-]?=\s*\S/i.test(l) ||
+    /^(select\b.+\bfrom|insert\s+into|update\b.+\bset|delete\s+from|create\s+table|alter\s+table)\b/i.test(l);
+  const signs = lines.filter(sign).length;
+  return signs > 0 && signs * 2 >= lines.length;
+}
+
 /** Unique blank names in order of first appearance, for compact blank-pill strips on cards. */
 export function blankNames(s: string): string[] {
   const out: string[] = [];

@@ -11,7 +11,7 @@ use chrono::TimeZone;
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
-use super::{abs, rename_with_retry, TRASH_DIR};
+use super::{abs, rename_with_retry, INBOX_DIR, TRASH_DIR};
 use crate::store::Store;
 
 const PLACES: &str = ".places";
@@ -28,6 +28,8 @@ pub struct TrashItem {
     pub at: i64,
     /// A whole collection, not one note.
     pub folder: bool,
+    /// How a note from the inbox starts, since a capture's name is only the time it was made. Empty for the rest.
+    pub start: String,
 }
 
 /// Writes down where a trashed thing came from, so Put back knows. A failure only costs that.
@@ -97,7 +99,12 @@ impl Store {
             let last = from.rsplit('/').next().unwrap_or(&from);
             let title =
                 if folder { last.to_string() } else { last.strip_suffix(".md").unwrap_or(last).to_string() };
-            out.push(TrashItem { name, title, from, at, folder });
+            let start = if !folder && from.starts_with(&format!("{INBOX_DIR}/")) {
+                std::fs::read_to_string(e.path()).unwrap_or_default().chars().take(240).collect()
+            } else {
+                String::new()
+            };
+            out.push(TrashItem { name, title, from, at, folder, start });
         }
         out.sort_by(|a, b| b.at.cmp(&a.at).then(a.name.cmp(&b.name)));
         Ok(out)
@@ -238,6 +245,20 @@ mod tests {
         assert_eq!(s.trash_empty(30).unwrap(), 0, "a fresh thing stays");
         assert_eq!(s.trash_empty(-1).unwrap(), 1);
         assert!(s.trash_items().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_capture_says_how_it_starts() {
+        let dir = tmp();
+        let mut s = store_in(&dir);
+        let c = s.capture_note("Call the bank\n").unwrap();
+        let n = s.create_note("Travel", "Packing", "passport\n", &[]).unwrap();
+        s.trash_note(c.id).unwrap();
+        s.trash_note(n.id).unwrap();
+        let items = s.trash_items().unwrap();
+        let start = |from: &str| items.iter().find(|t| t.from.starts_with(from)).unwrap().start.clone();
+        assert_eq!(start("inbox/"), "Call the bank\n");
+        assert_eq!(start("Travel/"), "", "a note has its name");
     }
 
     #[test]

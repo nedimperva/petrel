@@ -510,6 +510,7 @@ fn main() {
             sync::sync_set_on,
             sync::sync_now,
             commands::show_note_in_main,
+            commands::find_in_main,
             commands::copy_text,
             commands::desktop_settings,
             commands::ui_settings,

@@ -4,7 +4,7 @@
 
 import { createResource, createSignal, For, onMount, Show } from "solid-js";
 import { api, type NoteSummary } from "../api";
-import { dayTitle, listName, today } from "../journal/days";
+import { dayShort, listName, today } from "../journal/days";
 import { folderName } from "../ui";
 import { filedCounts } from "./file";
 import { keyOf, score } from "./learn";
@@ -14,7 +14,7 @@ export type Target = { kind: "note"; id: number; title: string } | { kind: "fold
 
 export function targetLabel(t: Target | null): string {
   if (!t) return "Inbox";
-  if (t.kind === "day") return !t.date || t.date === today() ? "Today's page" : dayTitle(t.date);
+  if (t.kind === "day") return !t.date || t.date === today() ? "Today" : dayShort(t.date);
   return t.kind === "note" ? t.title : folderName(t.folder);
 }
 

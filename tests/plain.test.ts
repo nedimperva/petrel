@@ -20,7 +20,7 @@ test("a preview keeps the note's shape: headings, items and tasks each on a line
   const { previewLines } = await import("../src/notes/plain.ts");
   const lines = previewLines("The Linux beta is out.\nNext is Windows.\n\n## Open questions\n\n- Do we ship the [[AUR]] package?\n  - [ ] Ask Amra\n- [x] Icon done\n\nA second paragraph.");
   assert.deepEqual(lines, [
-    { kind: "text", text: "The Linux beta is out. Next is Windows.", depth: 0 },
+    { kind: "text", text: "The Linux beta is out.\nNext is Windows.", depth: 0 },
     { kind: "heading", text: "Open questions", depth: 0 },
     { kind: "item", text: "Do we ship the AUR package?", depth: 0 },
     { kind: "task", text: "Ask Amra", depth: 1 },

@@ -142,7 +142,7 @@ Page: https://claude.ai/artifact/Kan675aYKsn9pvSgDMGRqq. Built: 1, 2, 4–12, 14
   selected in the app in front) start filled. `{{tone: formal / casual / blunt}}` is a choice, picked with the
   number keys. `{{name|default}}` and `\{{` as before (`src/blanks.ts`).
 - **Blanks remember.** The last five answers per blank name, in the database's UI settings (`ui.blanks`), never in
-  the notes. A field starts with the last; `Up` steps back; the answers are chips (`src/collection/BlankFields.tsx`).
+  the notes. A field starts with the last; `Up` steps back; the answers are chips (`src/collection/blankState.ts`).
 - **Versions on one card.** In a Prompts or Snippets note, each `## heading` starts a version (two or more make
   versions). The card says "N versions"; `Tab` steps through them on the sheet (after the last blank) and in the
   picker; the one copied last comes first (`ui.versions`, `src/collection/versions.ts`).
@@ -337,3 +337,31 @@ writing face, Petrel's in the other.
   words only, beside what it acts on. It opens on the few usual things and typing finds the rest.
 - **Settings** has no boxes. The categories are where the sidebar was, the text where a page's is.
 - The key hints that left once learned are gone with the key lines (`learned.ts`); `Ctrl /` lists every key.
+
+## Fifteen to polish (chosen 2026-12-25)
+
+Canvas: https://claude.ai/artifact/CpNjxCTy43DzwLLT4CaK7m. All fifteen, built. No new features: the ones there are lead
+to each other.
+
+- **Esc goes back.** `cameFrom` in `App.tsx` is the page a list was opened from, with its cursor; Esc puts it back unless
+  something was picked. An empty page only comes from `Ctrl N`. What opens while the page is quiet is never faded.
+- **Reading is the page.** `Ctrl E` is the same editor, set to read (no second renderer to keep in step). Chords sit over
+  their words while writing too.
+- **Ctrl K opens things as they are.** A prompt as its card, a capture with its filing line. Rows are ranked in
+  `palette/match.ts`: names that start with the words, names that have them, then "Has … inside". An answer stays in the
+  same panel, and its sources are rows.
+- **What changed, on the page.** `src/versions/`: `diff.ts` (words, by line), `rows.ts`, `ChangeView.tsx` for the page and
+  `HistoryList.tsx` for the margin. Claude's rewrite, History and a note changed in two places are the same view: struck
+  for what goes, green for what comes, Enter to take it, Esc to leave it. "The note now" and "The other one" are the two
+  sides, since the files do not say which computer wrote them.
+- **The week is a page** in the journal (`src/journal/Week.tsx`), opened from Today. The look back is asked for with Enter
+  (`lookBack.ts`). A day is written one way: `src/journal/days.ts`.
+- **The Quick Bar has no dead end.** With nothing to copy, Enter looks for the words in the notes (`find_in_main` brings
+  the main window up on Ctrl K), or they become a capture. A `;trigger` is shown on the row, the card and the bar.
+- **Keys** are words in one weight, no boxes: `Shortcuts.tsx` in four columns, Settings › Keys as lines to click. A key's
+  `label` is short and `more` is its tooltip (`keys.ts`).
+- **The trash** is laid out like Ctrl K.
+- **Two notes side by side** are two equal pages. The first does not move. The second is read until it is clicked, so a
+  key pressed by habit does not land in it.
+- **A row in a list** says the open tasks, or the first words (`library/rowLine.ts`, `library/openTasks.ts`), and keeps its
+  height on hover.

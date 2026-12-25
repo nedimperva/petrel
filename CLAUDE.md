@@ -5,7 +5,20 @@ Markdown files in one folder; a Rust engine (`crates/petrel-core`) indexes them 
 (`src-tauri`) adds windows, tray, hotkeys and AI, and a SolidJS UI (`src`) draws it. The README covers setup and
 keys; `docs/design/petrel.md` is the design; this file covers state and decisions that aren't visible from the code.
 
-## Where things stand (2026-12-22)
+## Where things stand (2026-12-25)
+
+- **Fifteen to polish (owner said "implement all" 2026-12-25, canvas
+  https://claude.ai/artifact/CpNjxCTy43DzwLLT4CaK7m), branch `claude/project-thread-a8jla0`, one commit per batch:**
+  summary in `docs/design/petrel.md` › Fifteen to polish. `src/versions/` shows every change on the page (it replaced
+  `aiPreview.ts` and the history panel; `library/Settle.tsx` is a page that uses it), the week is
+  `src/journal/Week.tsx`, blanks' state is `src/collection/blankState.ts`, a list's second line is
+  `src/library/rowLine.ts`. There is no `<kbd>` and no `Kbd`/`KeyHints` left. The note beside is read until it is clicked.
+  A page's handle is undefined once the page is gone (`ref` in `NotePage`), or the title bar names the last note's place.
+  About 120 rules in `library.css` are left from the old grid library and unused. JS is 336 kB gz, every chunk together.
+  Tried in a browser against the fake store (light, dark, 820 and 600 px wide) and in the real Linux window under Xvfb
+  with `xdotool` (filing, settling, history, trash, the week, two pages, a restart, the Quick Bar bringing up the main
+  window; without a window manager the keys go to the window under the pointer). Not tried: Windows, the trigger popup
+  in another app, paste, a real AI key.
 
 - **Calmer screens (owner said yes to rows 1 and 2, then to the rest, 2026-12-22, canvas
   https://claude.ai/artifact/QfMMkq7SP5SRFUZtESZ3Sd), branch `calmer-screens`:** all nine rows; summary in
@@ -69,8 +82,8 @@ keys; `docs/design/petrel.md` is the design; this file covers state and decision
   per key). Collections are pages or things to copy (`copy: yes|no` in `.petrel`, `toCopy` in
   `src/library/faces.ts`); the library's cards and the picker show only things to copy. `@` is the only capture
   routing sign. Ctrl J and `/` open one AI menu. Review is a mode of the library (`reviewing`), the week and history
-  are panels like Ctrl K, Esc from a panel goes back to Ctrl K, conflicts are inbox cards. `KeyHints` in `ui.tsx`
-  is the key line on every screen. On Hyprland `src-tauri/src/hypr.rs` floats, sizes, centres and pins the capture
+  are panels like Ctrl K, Esc from a panel goes back to Ctrl K, conflicts are inbox cards. (The key
+  line `KeyHints` is gone since.) On Hyprland `src-tauri/src/hypr.rs` floats, sizes, centres and pins the capture
   window and the picker through `hyprctl` (not tried on Linux).
 - **Settings and keys (owner asked 2026-11-12), same branch:** Settings is a screen of its own with categories
   (`src/settings/Settings.tsx`); every shortcut is in `src/keys.ts` with Windows and Linux defaults, changeable in
@@ -98,7 +111,8 @@ keys; `docs/design/petrel.md` is the design; this file covers state and decision
   the deep-link plugin). Captures are notes in `inbox/` (`capture_note`); collections are top-level folders; copy
   with `{{blanks}}`; quick picker window (`Ctrl Alt V`, `petrel --picker`, `src/Picker.tsx`); AI in
   `src-tauri/src/ai.rs` (Messages API over `ureq`, key in the keyring) with the rewrite preview in
-  `src/note/aiPreview.ts`. Old drafts are exported once to `inbox/` and `drafts/` at start (`export_drafts_once`).
+  `src/note/aiPreview.ts` (now `src/versions/`). Old drafts are exported once to `inbox/` and `drafts/` at start
+  (`export_drafts_once`).
 - **Second look (2026-11-11, owner rejected the first one as not minimal enough):** frameless windows with
   Petrel's own title bar on Windows (`src/TitleBar.tsx`; Linux gets the WM frame back in `main.rs` setup);
   the app opens on a writing page in `inbox/` (or the last note if left under 10 min ago, setting `last.note`);
@@ -116,7 +130,7 @@ keys; `docs/design/petrel.md` is the design; this file covers state and decision
   1, 2, 4–12, 14, 16–19 built; 3, 13, 15, 20 left out. Capture for a day (`dayWord`), keep going
   (`ui.capture.last`), clean paste (`src/editor/paste.ts`), headings in the margin (`src/note/outline.ts`), a note
   beside (`src/note/Beside.tsx`, `Ctrl \`), Back (`Ctrl Tab`, `ui.recent`), paragraph focus (`ui.focus`), blanks
-  that fill themselves, choose and remember (`src/blanks.ts`, `src/collection/BlankFields.tsx`, `ui.blanks`),
+  that fill themselves, choose and remember (`src/blanks.ts`, `src/collection/blankState.ts`, `ui.blanks`),
   versions on one card (`src/collection/versions.ts`, `ui.versions`), picker counts per app (`copied_in.` settings,
   `picker_context`), your prompts on Ctrl J (AI task `prompt`), ask again (`ai_ask` with `earlier` and `notes`),
   the live folder (`src-tauri/src/watch.rs`, `Store::scan_paths`, event `petrel-folder`), settle a conflict

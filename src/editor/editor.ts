@@ -24,6 +24,7 @@ import { insertLink, toggleBold, toggleItalic, toggleList, toggleTask } from "./
 import { taskExtensions } from "./tasks";
 import { findBar } from "./findBar";
 import { blocks, quietMarks } from "./marks";
+import { reading } from "./reading";
 
 export interface EditorHandle {
   view: EditorView;
@@ -45,6 +46,8 @@ export interface EditorHandle {
   setTypewriter(on: boolean): void;
   /** Markdown's marks hide on every line but the one being edited. */
   setQuietMarks(on: boolean): void;
+  /** Reading: the same page with no cursor and no marks, where nothing is typed. */
+  setReading(on: boolean): void;
   /** Extensions loaded after the editor is up (links), so they cost nothing on the way to the first keystroke. */
   setExtra(ext: Extension): void;
   destroy(): void;
@@ -178,7 +181,8 @@ const theme = EditorView.theme({
   ".cm-line": { padding: "0" },
   ".cm-activeLine": { backgroundColor: "transparent" },
   ".cm-cursor": { borderLeftColor: "var(--accent)", borderLeftWidth: "2px" },
-  ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "var(--accent-soft)" },
+  // As long as the editor's own rule, or its pale violet wins while you write: on dark paper the words were gone in it.
+  ".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": { backgroundColor: "var(--accent-soft)" },
   ".cm-placeholder": { color: "var(--faint)", fontStyle: "normal" },
   ".cm-panels": { backgroundColor: "var(--sunk)", color: "var(--ink-2)", borderColor: "var(--line)" },
   ".cm-panels-top": { borderBottom: "1px solid var(--line)" },
@@ -199,8 +203,16 @@ export function createEditor(
   const readOnly = new Compartment();
   const focus = new Compartment();
   const typewriter = new Compartment();
-  const modes = { focus: false, typewriter: false, marks: false };
+  const modes = { focus: false, typewriter: false, marks: false, reading: false };
   const marks = new Compartment();
+  const read = new Compartment();
+  /** The modes as they are now. Reading hides the marks whatever the setting, and fades and moves nothing. */
+  const configured = () => [
+    focus.reconfigure(modes.focus && !modes.reading ? focusDim : []),
+    typewriter.reconfigure(modes.typewriter && !modes.reading ? typewriterScroll : []),
+    marks.reconfigure(modes.marks || modes.reading ? quietMarks : []),
+    read.reconfigure(modes.reading ? reading : []),
+  ];
   const state = EditorState.create({
     doc: "",
     extensions: [
@@ -212,6 +224,7 @@ export function createEditor(
       focus.of([]),
       typewriter.of([]),
       marks.of([]),
+      read.of([]),
       blocks,
       blankLines,
       extra.of([]),
@@ -246,12 +259,7 @@ export function createEditor(
       view.setState(state.update({ changes: { from: 0, to: 0, insert: text }, selection: { anchor: pos } }).state);
       // The fresh state has the starting configuration; keep the modes the person turned on.
       view.dispatch({
-        effects: [
-          focus.reconfigure(modes.focus ? focusDim : []),
-          typewriter.reconfigure(modes.typewriter ? typewriterScroll : []),
-          marks.reconfigure(modes.marks ? quietMarks : []),
-          extra.reconfigure(extraExt),
-        ],
+        effects: [...configured(), extra.reconfigure(extraExt)],
       });
       if (take) view.focus();
     },
@@ -274,15 +282,20 @@ export function createEditor(
     },
     setFocusMode(on) {
       modes.focus = on;
-      view.dispatch({ effects: focus.reconfigure(on ? focusDim : []) });
+      view.dispatch({ effects: configured() });
     },
     setTypewriter(on) {
       modes.typewriter = on;
-      view.dispatch({ effects: typewriter.reconfigure(on ? typewriterScroll : []) });
+      view.dispatch({ effects: configured() });
     },
     setQuietMarks(on) {
       modes.marks = on;
-      view.dispatch({ effects: marks.reconfigure(on ? quietMarks : []) });
+      view.dispatch({ effects: configured() });
+    },
+    setReading(on) {
+      if (modes.reading === on) return;
+      modes.reading = on;
+      view.dispatch({ effects: configured() });
     },
     setExtra(ext) {
       extraExt = ext;

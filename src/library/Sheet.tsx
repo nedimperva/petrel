@@ -8,31 +8,21 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { api, errText, type AiSuggestion, type Note } from "../api";
 import { withoutCopies } from "../notes/conflict";
-import { createBlanks, keepVersion, lastVersions } from "../collection/BlankFields";
+import { createBlanks, keepVersion, lastVersions } from "../collection/blankState";
 import InlineTemplate from "../collection/InlineTemplate";
 import { copyFilled } from "../collection/copyItem";
-import { copyBody } from "../collection/snippetText";
+import { copyBody, snippetsOf, writtenTrigger } from "../collection/snippetText";
 import { hasVersions, lastFirst, versionsOf } from "../collection/versions";
 import { placeRows, type Row, type Target } from "../inbox/Destination";
 import { filedCounts } from "../inbox/file";
-import { ago, folderName, say, typing } from "../ui";
+import { Act, ago, folderName, say, typing } from "../ui";
 import type { Anchor } from "../inbox/Destination";
-import { kindOf } from "./Card";
+import { kindOf } from "./faces";
 import { faces } from "./Mark";
-import { codePreview } from "./preview";
+import { codePreview, looksLikeCode } from "./preview";
 
 const QUICK_PLACES = 6;
 const TRAY_SLOTS = 3;
-
-/** One thing to do, as a word with its key before it. */
-function Act(p: { key: string; name: string; onClick(): void; ref?: (el: HTMLButtonElement) => void }) {
-  return (
-    <button type="button" class="act" ref={(el) => p.ref?.(el)} onClick={() => p.onClick()}>
-      <span class="act-key">{p.key}</span>
-      <span class="act-name">{p.name}</span>
-    </button>
-  );
-}
 
 export default function Sheet(p: {
   id: number;
@@ -113,8 +103,15 @@ export default function Sheet(p: {
   const inbox = () => note()?.folder === "inbox";
   const isCode = () => {
     const n = note();
-    return !!n && !inbox() && kindOf(n.folder) === "code";
+    return !!n && !inbox() && kindOf(n.folder) === "code" && looksLikeCode(text());
   };
+  /** The `;trigger` that pastes what is shown, from any app when that is on. */
+  const trigger = () => {
+    const n = note();
+    return n && !inbox() ? writtenTrigger(snippetsOf(n.title, n.body), version()?.name) : "";
+  };
+  const [everywhere, setEverywhere] = createSignal(true);
+  onMount(() => void api().then((s) => s.triggerStatus()).then((t) => setEverywhere(t.active), () => {}));
   const cp = () => codePreview(text());
   /** The tray's numbered slots: Claude's picks first once asked for (marked ✦), then the usual places. */
   type Slot = { ai: true; s: AiSuggestion; label: string } | { ai: false; r: Row; label: string };
@@ -228,7 +225,7 @@ export default function Sheet(p: {
         {(n) => (
           <div
             ref={hostEl}
-            class={`lsheet direct-sheet kind-${kindOf(n().folder)}`}
+            class="lsheet direct-sheet" classList={{ "kind-code": isCode() }}
             role={p.inline ? "region" : "dialog"}
             aria-label={n().title}
           >
@@ -275,6 +272,11 @@ export default function Sheet(p: {
               <div class="direct-sheet-body">
                 <header class="copy-head">
                   <h1 class="lsheet-title">{n().title}</h1>
+                  <Show when={trigger()}>
+                    <span class="card-trigger">
+                      Type <span class="trigger">;{trigger()}</span> {everywhere() ? "in any app" : "while you write in Petrel"}
+                    </span>
+                  </Show>
                   <Show when={versions().length > 1}>
                     <div class="qb-versions" role="tablist" aria-label="Versions" title="Alt ← →">
                       <For each={versions()}>

@@ -19,10 +19,10 @@ export interface Filters {
 export const noFilters = (f: Filters) => !f.folder && !f.pinned && f.since === null && !f.has.length;
 
 const OFFERS: { re: RegExp; filter: string; label: string }[] = [
-  { re: /(^|\s)(pinned)(?=\s|$)/i, filter: "is:pinned", label: "only pinned notes" },
-  { re: /(^|\s)(this\s+week|week)(?=\s|$)/i, filter: "when:week", label: "changed this week" },
-  { re: /(^|\s)(today)(?=\s|$)/i, filter: "when:today", label: "changed today" },
-  { re: /(^|\s)(inbox)(?=\s|$)/i, filter: "in:inbox", label: "only the inbox" },
+  { re: /(^|\s)(pinned)(?=\s|$)/i, filter: "is:pinned", label: "Only pinned" },
+  { re: /(^|\s)(this\s+week|week)(?=\s|$)/i, filter: "when:week", label: "Changed this week" },
+  { re: /(^|\s)(today)(?=\s|$)/i, filter: "when:today", label: "Changed today" },
+  { re: /(^|\s)(inbox)(?=\s|$)/i, filter: "in:inbox", label: "Only the Inbox" },
 ];
 
 /** The query with the first offer turned into its filter. */

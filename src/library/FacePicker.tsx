@@ -1,10 +1,10 @@
 // A collection's look and kind (`t` on a card in the library, or its mark on the shelf): one colour, one mark, and
-// whether it holds things to copy (cards in the library and the picker) or pages. Saved at once to the folder's
+// whether it holds things to copy (cards in the list and the Quick Bar) or pages. Saved at once to the folder's
 // `.petrel` file, so the other computer gets it with the folder.
 
 import { createSignal, For, onMount, Show } from "solid-js";
 import { api, errText } from "../api";
-import { folderName, say } from "../ui";
+import { Act, folderName, say } from "../ui";
 import { COLORS, colorOf, MARKS, toCopy } from "./faces";
 import { faces, saveFace } from "./Mark";
 
@@ -53,9 +53,7 @@ export default function FacePicker(p: { top: string; onClose(): void }) {
         <header class="dialog-head">
           <h2>{folderName(p.top)}</h2>
           <span class="grow" />
-          <button class="btn" onClick={p.onClose}>
-            Done <kbd>Esc</kbd>
-          </button>
+          <Act key="↵" name="Done" onClick={p.onClose} />
         </header>
         <h3 class="face-label">Holds</h3>
         <div class="seg" role="radiogroup" aria-label="What it holds">
@@ -66,7 +64,7 @@ export default function FacePicker(p: { top: string; onClose(): void }) {
             Pages
           </button>
         </div>
-        <p class="muted small">Things to copy are cards in the library and the quick picker. Pages are found with Ctrl K.</p>
+        <p class="muted small">Things to copy open as cards and are in the Quick Bar. Pages open as notes.</p>
         <h3 class="face-label">Colour</h3>
         <div class="face-colors" role="radiogroup" aria-label="Colour">
           <For each={COLORS}>

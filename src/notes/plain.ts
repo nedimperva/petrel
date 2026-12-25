@@ -27,7 +27,7 @@ export function plainText(text: string): string {
 export type PreviewLine = { kind: "heading" | "item" | "task" | "done" | "quote" | "text"; text: string; depth: number };
 
 /** A passage as a preview shows it: each heading, list item and task its own line, as on the page, the marks taken
- * out; lines of one paragraph run together as one. Text only. */
+ * out; the lines of one paragraph stay lines. Text only. */
 export function previewLines(text: string): PreviewLine[] {
   const out: PreviewLine[] = [];
   let fence = false;
@@ -61,8 +61,8 @@ export function previewLines(text: string): PreviewLine[] {
       .trim();
     if (!words) continue;
     const last = out[out.length - 1];
-    // A paragraph's lines are one block, as Markdown reads them.
-    if (kind === "text" && last?.kind === "text" && !fence && !gap) last.text += ` ${words}`;
+    // A paragraph is one block with its line breaks, as the page has them.
+    if (kind === "text" && last?.kind === "text" && !fence && !gap) last.text += `\n${words}`;
     else out.push({ kind, text: words, depth: kind === "item" || kind === "task" || kind === "done" ? depth : 0 });
     gap = false;
   }

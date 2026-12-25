@@ -19,6 +19,45 @@ section fails. Keep entries short and in the user's language: what changed for t
   gone with them.
 - Fixed: Move closes after a pick or Esc, undoing a move shows the old place again, a note opened from a list no
   longer takes the list's keys, and Esc with notes selected only clears the selection.
+- Esc from a list, the inbox or the open tasks puts back the page you came from, with the cursor where you left it. A
+  page you picked in a list with a click or Enter stays. An empty page only comes from Ctrl N.
+- What you open while writing comes up at full strength: History, the margin and a list are no longer faded with the rest.
+- Reading (Ctrl E) is the same page in the same place: every line break stays, Today keeps its times, and the foot says
+  Reading. In a song the chords sit over their words, while you write too.
+- Filing a capture says where it went, in the capture's own words, above the filing line; the place is a link.
+- Ctrl K opens a prompt or snippet as its card and a capture with its filing line, the way their lists do. Ctrl Enter
+  copies one without opening it, and its blanks look like blanks in the preview.
+- In Ctrl K the names that start with what you typed come first, notes and commands together. Notes that only have the
+  word inside come under their own heading. Commands have short names and say what they do on the right.
+- An answer in Ctrl K keeps the panel's shape: the notes it used are rows for ↑ ↓ and Enter, and Tab asks again in the
+  same field.
+- What changed is shown on the page itself, as you read it: words that go are struck through, words that come are green.
+  Claude's rewrite, History (Ctrl H) and a note changed in two places all look this way. Enter keeps or brings back, Esc
+  leaves it, and where there are several texts they are listed in the margin for ↑ ↓.
+- A note changed in two places opens like any other from the inbox, and by itself after the last capture. b keeps both.
+- When Claude has nothing to change, it says so instead of offering the same text.
+- The week is a page in the journal, opened from Today's margin or Ctrl K. What you wrote is one sentence whose words open
+  their lists, open tasks tick where they stand, and Claude looks back only when you press Enter.
+- The margin beside a note stays open or closed as you left it, also after a restart. Closing History shows it again.
+- A day is written one way everywhere: Friday 25 December as a title, Fri 25 Dec in a list.
+- The lists for `@`, `[[` and `;` look like the other small menus, and say names and days instead of codes.
+- When the Quick Bar has nothing to copy for the words you typed, Enter looks for them in your notes, or they become a
+  capture.
+- A `;trigger` is shown beside its snippet in the list, on its card and in the Quick Bar, so you learn it while using it.
+  The popup for a trigger with several texts looks like a small Quick Bar.
+- Snippets that are words, like a sign-off, look like words. Only code is set as code.
+- `Ctrl /` shows every shortcut on one screen, in four columns with short names.
+- In Settings › Keys you click a line and press the new keys. A changed one says what it was and can be put back.
+- The trash looks like Ctrl K: the note on the right as you would read it, when each one was deleted, and one line of
+  things to do. `Enter` puts it back and opens it. A capture is listed by its words, not by the time it was made.
+- Two notes side by side are two pages of the same size with a thin line between. The one you were in does not move.
+  The other is read until you click in it, and `Ctrl .` or `Ctrl H` puts it away to show the margin.
+- A note's line in a list says its open tasks, or its first words without marks and chords. A pin is a small mark, and
+  the circle that picks a row is beside its age.
+- Find and replace is a line of the page with buttons for Next, Replace and Replace all. A prompt with blanks run on a
+  note is filled in in its own text, as on its card.
+- Fixed: selected text can be read on dark paper while you write, the title bar names the right collection for a note
+  opened from the week, and Open tasks no longer counts a note changed in two places twice.
 
 ## 0.6.0
 

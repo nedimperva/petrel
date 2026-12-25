@@ -31,6 +31,13 @@ export function cents(u: Usage): number | null {
 
 const count = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 
+/** Only what it cost: "about 0.6¢". The counts, for a model without a price here. */
+export function costLine(u: Usage | null | undefined): string {
+  const c = u ? cents(u) : null;
+  if (c === null) return usageLine(u);
+  return c < 0.1 ? "under a tenth of a cent" : `about ${c < 10 ? c.toFixed(1) : Math.round(c)}¢`;
+}
+
 /** "Sent 2.1k tokens, 340 back, about 1.2¢". */
 export function usageLine(u: Usage | null | undefined): string {
   if (!u) return "";

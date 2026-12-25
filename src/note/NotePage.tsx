@@ -9,14 +9,14 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 import { aiLive, api, errText, type AiRelated, type AiTask, type Backlinks, type Note, type NoteSummary, type NoteVersion } from "../api";
 import { blanks, fill, todayText } from "../blanks";
 import FillBlanks from "../collection/FillBlanks";
-import { lastVersions } from "../collection/BlankFields";
+import { lastVersions } from "../collection/blankState";
 import { copyBody } from "../collection/snippetText";
 import { lastFirst, versionsOf } from "../collection/versions";
 import { toggleTask } from "../editor/commands";
 import { createEditor, type EditorHandle } from "../editor/editor";
 import { cleanPaste } from "../editor/paste";
 import { pictureExtensions } from "../editor/pictures";
-import { clock, dayTitle, dropBareStamps, isDayNote, JOURNAL, listName, shouldStartFreshEntry, today } from "../journal/days";
+import { clock, dropBareStamps, isDayNote, JOURNAL, listName, shouldStartFreshEntry, today } from "../journal/days";
 import { dayExtensions, refreshBareTail } from "../journal/stamps";
 import { faces } from "../library/Mark";
 import { linkExtensions } from "../notes/links";
@@ -25,22 +25,21 @@ import { parseLinks } from "../notes/parse";
 import { createNoteSaver, type NoteSaver, type SaveState } from "../notes/saver";
 import { prefs } from "../settings/prefs";
 import { wordCount } from "../copy";
-import { ago, folderName, say } from "../ui";
+import { Act, ago, folderName, say } from "../ui";
 import { rank } from "../palette/match";
 import { matches } from "../keys";
 
-import { aiPreview, keepPreview, previewOf, setPreview, type Preview } from "./aiPreview";
 import { currentHeading, outline, type Heading } from "./outline";
 import { EditorView } from "@codemirror/view";
-import { hush } from "./quiet";
+import { hush, reveal, wake } from "./quiet";
 import { takeJump } from "./jump";
 import FirstSteps from "./FirstSteps";
 import { createDay, DayHead, DayMargin } from "./day";
-import ReadNote from "../library/ReadNote";
-import { isSong, songLines } from "./songs";
-import Versions from "../versions/Versions";
-import { Match, Switch } from "solid-js";
-import { usageLine } from "../ai/usage";
+import { chordExtensions } from "../editor/chords";
+import ChangeView, { ChangeFoot, type Shown } from "../versions/ChangeView";
+import { changes, said } from "../versions/diff";
+import { createHistory, HistoryList } from "../versions/HistoryList";
+import { costLine } from "../ai/usage";
 import { addAsk, ASKS_KEY, parseAsks } from "../ai/asks";
 import { stepDone } from "../firstSteps";
 
@@ -83,7 +82,7 @@ interface Props {
   onAskNotes?(q?: string): void;
   /** A note is open beside: the margin is taken. */
   besideOpen?: boolean;
-  /** In-place book / song-chord reading view (Ctrl E) — replaces the full-screen overlay. */
+  /** Reading (Ctrl E): the page as it is, with nothing to type on and no marks. */
   readMode?: boolean;
   onExitRead?(): void;
   /** Unified right Inspector drawer: `"about"` (outline, links, related, calendar) or `"history"` (versions diff). */
@@ -97,22 +96,41 @@ interface Props {
   day?: string | null;
   /** Go to another day's page. */
   onDay?(day: string): void;
+  /** The week, from today's margin. */
+  onWeek?(): void;
   onAiSetup(): void;
-  ref(h: NotePageHandle): void;
+  /** The page's handle, and undefined once the page is gone: what is asked of it then would be about the last note. */
+  ref(h: NotePageHandle | undefined): void;
 }
 
+/** Said under the change: `Tidied by Claude`. */
 const LABELS: Record<AiTask, string> = {
-  tidy: "Tidied",
-  shorten: "Shorter",
-  list: "As a list",
-  checklist: "As a checklist",
-  custom: "Rewritten",
-  explain: "Explained",
-  continue: "Continued",
-  summarize: "Summary",
-  title: "Title",
-  prompt: "Your prompt",
+  tidy: "Tidied by Claude",
+  shorten: "Shortened by Claude",
+  list: "Turned into a list by Claude",
+  checklist: "Turned into a checklist by Claude",
+  custom: "Rewritten by Claude",
+  explain: "Explained by Claude",
+  continue: "Continued by Claude",
+  summarize: "Summarized by Claude",
+  title: "Named by Claude",
+  prompt: "Written by Claude",
 };
+
+/** What Claude would change, shown on the page until it is kept or dropped. The note's own text does not have it: the
+ * page's editor is put away meanwhile, so nothing half-decided is ever saved. */
+interface Rewrite {
+  /** What it replaces in the note; the same place twice when it only adds. */
+  from: number;
+  to: number;
+  /** null while Claude is writing. */
+  text: string | null;
+  error: string | null;
+  label: string;
+  /** What has arrived so far. */
+  partial?: string;
+  cost?: string;
+}
 
 /** The AI menu's height at most, to open it above the text near the bottom of the window. */
 const MENU_H = 380;
@@ -138,6 +156,7 @@ export default function NotePage(p: Props) {
   // The one AI menu (Ctrl J, or `/` on an empty line). `whole`: nothing was selected when it opened.
   const [menu, setMenu] = createSignal<{ x: number; y: number; i: number; q: string; whole: boolean; from: number; to: number; head: number } | null>(null);
   const [explain, setExplain] = createSignal<{ x: number; y: number; text: string | null; at: number; partial?: string; usage?: string } | null>(null);
+  const [rewrite, setRewrite] = createSignal<Rewrite | null>(null);
   // The last AI request, for Try again.
   let last: { task: AiTask; from: number; to: number; instruction?: string; label?: string } | null = null;
   // Ctrl J's own prompts: the Prompts collection, the most copied first.
@@ -158,6 +177,7 @@ export default function NotePage(p: Props) {
     running = null;
   };
   onCleanup(stopRunning);
+  onCleanup(() => p.ref(undefined));
 
   /** The day this page is, if it is a day's page: from the view, or from the note that was opened. */
   const dayPage = (): string | null => {
@@ -198,6 +218,7 @@ export default function NotePage(p: Props) {
     setRelated(null);
     setMenu(null);
     setExplain(null);
+    dropRewrite();
     const focus = p.autoFocus !== false;
     if (id === null) {
       saver.load(null, focus);
@@ -244,7 +265,9 @@ export default function NotePage(p: Props) {
           editor.select(t.length, t.length);
           requestAnimationFrame(() => editor?.view.dispatch({ effects: EditorView.scrollIntoView(t.length, { y: "center" }) }));
         } else {
-          const end = n.body.replace(/\s+$/, "").length;
+          // Back within a few minutes: where you were, or the end of the last entry.
+          const was = places.get(n.id);
+          const end = Math.min(was?.head ?? Infinity, n.body.replace(/\s+$/, "").length);
           editor.select(end, end);
           requestAnimationFrame(() => editor?.view.dispatch({ effects: EditorView.scrollIntoView(end, { y: "center" }) }));
         }
@@ -306,36 +329,45 @@ export default function NotePage(p: Props) {
       setExplain({ x: c?.left ?? 0, y: (c?.bottom ?? 0) + 6, text: null, at: to });
     } else if (task !== "title") {
       // Continue and summarize write at the cursor; the rest replace the text they read.
-      const at = task === "continue" || task === "summarize" ? to : from;
-      v.dispatch({ effects: setPreview.of({ from: at, to: task === "continue" || task === "summarize" ? at : to, text: null, error: null, label: label ?? LABELS[task] }) });
+      const adds = task === "continue" || task === "summarize";
+      swap(() => setRewrite({ from: adds ? to : from, to, text: null, error: null, label: label ? `${label}, by Claude` : LABELS[task] }));
     }
-    // The reply shows as it is written; Esc stops it (the connection is dropped, so Claude stops too).
+    // The reply comes as it is written; Esc stops it (the connection is dropped, so Claude stops too).
     const live = aiLive((soFar) => {
       if (mine !== seq) return;
       if (task === "explain") return setExplain((e) => e && { ...e, partial: soFar });
-      const pv = previewOf(v.state);
-      if (pv && pv.text === null) v.dispatch({ effects: setPreview.of({ ...pv, partial: soFar }) });
+      setRewrite((r) => (r && r.text === null ? { ...r, partial: soFar } : r));
     });
     running = live.id;
     try {
       const { text: out, usage } = await (await api()).aiWrite({ task, text, context: doc.toString(), instruction, noteId: note()?.id }, live);
       if (mine !== seq) return;
-      if (task === "explain") return setExplain((e) => e && { ...e, text: out, usage: usageLine(usage) });
+      if (task === "explain") return setExplain((e) => e && { ...e, text: out, usage: costLine(usage) });
       if (task === "title") return proposeTitle(out);
-      const pv = previewOf(v.state);
-      if (!pv) return;
-      const lead = (task === "continue" || task === "summarize") && pv.from > 0 && doc.sliceString(pv.from - 1, pv.from) !== "\n" ? "\n\n" : "";
-      v.dispatch({ effects: setPreview.of({ ...pv, text: lead + out, usage: usageLine(usage) }) });
-      // Back to the text, so Enter and Esc go to the suggestion; not when the person is typing somewhere else.
-      const at = document.activeElement;
-      if (!at || at === document.body || !(at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement)) v.focus();
+      setRewrite((r) => r && { ...r, text: lead(r) + out, cost: costLine(usage) });
     } catch (e) {
       if (mine !== seq) return;
       if (task === "explain") return setExplain(null), say(errText(e), { error: true });
       if (task === "title") return say(errText(e), { error: true });
-      const pv = previewOf(v.state);
-      if (pv) v.dispatch({ effects: setPreview.of({ ...pv, error: errText(e) }) });
+      setRewrite((r) => r && { ...r, error: errText(e) });
     }
+  }
+
+  /** What Claude adds starts a paragraph of its own. */
+  const lead = (r: Rewrite) => (r.from === r.to && r.from > 0 && view().state.sliceDoc(r.from - 1, r.from) !== "\n" ? "\n\n" : "");
+
+  /** Puts the change on the page, or takes it off, with the page staying where it was scrolled to. */
+  function swap(f: () => void) {
+    const box = host.closest<HTMLElement>(".page-main");
+    const top = box?.scrollTop ?? 0;
+    f();
+    if (box) box.scrollTop = top;
+  }
+  function dropRewrite() {
+    if (!rewrite()) return;
+    seq++;
+    stopRunning();
+    swap(() => setRewrite(null));
   }
 
   const proposeTitle = (t: string) => {
@@ -349,24 +381,55 @@ export default function NotePage(p: Props) {
 
   const actions = {
     keep() {
-      const pv = previewOf(view().state);
-      if (pv?.text != null) keepPreview(view());
-      view().focus();
+      const r = rewrite();
+      if (!r || r.text === null || !toKeep()) return;
+      const v = view();
+      swap(() => setRewrite(null));
+      // One edit, so one Ctrl Z takes it back.
+      v.dispatch({ changes: { from: r.from, to: r.to, insert: r.text }, selection: { anchor: r.from + r.text.length }, scrollIntoView: true });
+      v.focus();
     },
     drop() {
-      seq++;
-      stopRunning();
-      view().dispatch({ effects: setPreview.of(null) });
+      dropRewrite();
       view().focus();
     },
     retry() {
-      if (!last) return;
-      const pv: Preview | null = previewOf(view().state);
-      view().dispatch({ effects: setPreview.of(null) });
-      const from = pv ? pv.from : last.from;
-      const to = pv ? (last.task === "continue" || last.task === "summarize" ? pv.from : pv.to) : last.to;
-      void run(last.task, from, to, last.instruction, last.label);
+      const r = rewrite();
+      if (!last || !r) return;
+      void run(last.task, r.from === r.to ? last.from : r.from, r.to, last.instruction, last.label);
     },
+  };
+
+  /** The page with the rewrite on it. */
+  const rewritten = createMemo((): Shown | null => {
+    const r = rewrite();
+    if (!r) return null;
+    const now = view().state.doc.toString();
+    const wait = { from: r.from, to: r.to };
+    const come = r.error ? null : (r.text ?? (r.from === r.to && r.partial ? lead(r) + r.partial : null));
+    if (come === null) return { ...changes(now, now), wait };
+    return changes(now, now.slice(0, r.from) + come + now.slice(r.to));
+  });
+
+  // ---- history -------------------------------------------------------------------------------------------------
+
+  const pastOpen = () => p.inspector === "history" && !p.besideOpen && !rewrite();
+  const past = createHistory({
+    noteId: () => (pastOpen() ? (note()?.id ?? null) : null),
+    current: () => editor?.text() ?? "",
+    async onRestored() {
+      p.onInspector?.(null);
+      const n = note();
+      if (n) await load(n.id);
+    },
+  });
+  /** A change on the page: Claude's, or an earlier text. The page's own editor is put away under it. */
+  const onPage = (): Shown | null => rewritten() ?? (pastOpen() && past.list()?.length ? past.shown() : null);
+  createEffect(() => onPage() && reveal("foot"));
+  /** Claude is done, and there is something to keep. */
+  const toKeep = () => {
+    const r = rewrite();
+    return !!r && r.text !== null && !r.error && !!rewritten()?.marks.length;
   };
 
   /** The selection, or the paragraph around the cursor when nothing is selected. */
@@ -386,7 +449,7 @@ export default function NotePage(p: Props) {
    * selection (or the paragraph at the cursor); your prompts read the selection, or the whole note when nothing
    * was selected. */
   function openMenu() {
-    if (!editor || previewOf(view().state)) return;
+    if (!editor || onPage()) return;
     const v = view();
     const sel = v.state.selection.main;
     const r = range();
@@ -595,10 +658,10 @@ export default function NotePage(p: Props) {
       EditorView.updateListener.of((u) => {
         if (u.selectionSet || u.docChanged) setHere(currentHeading(heads(), u.state.selection.main.head));
       }),
-      aiPreview(actions),
       cleanPaste(() => say("Pasted as Markdown. Ctrl Z for plain text.")),
       pictureExtensions(() => note()?.folder ?? p.folder),
       dayExtensions(() => dayPage() === today()),
+      chordExtensions(() => note()?.folder ?? p.folder),
       snippetAutoExpand,
       linkExtensions({
         more: [snippetCompletions],
@@ -627,6 +690,7 @@ export default function NotePage(p: Props) {
     editor.view.contentDOM.addEventListener("keydown", (e) => {
       // Typing, not shortcuts, quiets the chrome. AltGr letters arrive as Ctrl Alt on Windows and are typing too.
       const writes = (e.key.length === 1 && (!(e.ctrlKey || e.metaKey) || e.altKey)) || (!e.ctrlKey && /^(Enter|Backspace|Delete)$/.test(e.key));
+      if (p.readMode) return;
       if (writes) hush();
       if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const s = view().state;
@@ -669,7 +733,7 @@ export default function NotePage(p: Props) {
       dirty: () => saver.dirty(),
       refresh: async () => {
         const n = note();
-        if (!n || saver.dirty() || !editor || previewOf(view().state)) return false;
+        if (!n || saver.dirty() || !editor || onPage()) return false;
         const fresh = await (await api()).openNote(n.id).catch(() => null);
         if (!fresh || saver.dirty()) return false;
         if (fresh.body === editor.text()) {
@@ -689,10 +753,19 @@ export default function NotePage(p: Props) {
     void load(p.id);
   });
 
-  // Back from the read view: the editor was hidden, so it measures again.
-  createEffect(on(() => !!p.readMode, (reading) => {
-    if (!reading) editor?.view.requestMeasure();
-  }, { defer: true }));
+  createEffect(
+    on(
+      () => !!p.readMode,
+      (reading) => {
+        editor?.setReading(reading);
+        if (!reading) return;
+        // Read at full strength, foot and all, and the arrows move the page.
+        wake();
+        editor?.view.contentDOM.focus({ preventScroll: true });
+      },
+      { defer: true },
+    ),
+  );
   createEffect(() => editor?.setTypewriter(prefs().typewriter));
   createEffect(() => editor?.setFocusMode(prefs().focus));
   createEffect(() => editor?.setQuietMarks(prefs().quietMarks));
@@ -722,35 +795,51 @@ export default function NotePage(p: Props) {
     editor?.destroy();
   });
 
+  /** What a key does to the change on the page. */
+  const changeKey = (key: string): (() => void) | null => {
+    const r = rewrite();
+    if (r) {
+      if (key === "Escape") return actions.drop;
+      if (key === "Enter" && r.text !== null && !r.error) return toKeep() ? actions.keep : actions.drop;
+      if (key.toLowerCase() === "r" && (r.text !== null || r.error)) return actions.retry;
+      return null;
+    }
+    if (key === "Escape") return closePast;
+    if (key === "ArrowDown" || key === "j") return () => past.step(1);
+    if (key === "ArrowUp" || key === "k") return () => past.step(-1);
+    if (key === "Enter" && past.at() >= 0) return () => void past.restore();
+    return null;
+  };
+  const closePast = () => {
+    swap(() => p.onInspector?.(null));
+    view().focus();
+  };
+
   const onKey = (e: KeyboardEvent) => {
-    // An AI suggestion answers Enter, Esc and R wherever the focus went while Claude wrote it (the menu that
-    // started it is gone by then, so the keys used to land nowhere). Inside the editor its own keymap does it.
-    const pv = editor && previewOf(view().state);
+    // A change on the page answers its keys wherever the focus is: there is nothing to type on.
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-    if (pv && !typing && !view().contentDOM.contains(e.target as Node) && !e.ctrlKey && !e.altKey && !e.metaKey) {
-      const ready = pv.text != null && !pv.error;
-      const done = pv.text != null || !!pv.error;
-      const act =
-        e.key === "Enter" && ready ? actions.keep : e.key === "Escape" ? actions.drop : e.key.toLowerCase() === "r" && done ? actions.retry : null;
-      if (act) {
-        e.preventDefault();
-        e.stopPropagation();
-        act();
-        return view().focus();
-      }
+    const act = onPage() && !typing && !e.ctrlKey && !e.altKey && !e.metaKey && !document.querySelector(".scrim, .menu") ? changeKey(e.key) : null;
+    if (act) {
+      e.preventDefault();
+      e.stopPropagation();
+      return act();
+    }
+    if (pastOpen() && !onPage() && e.key === "Escape" && !document.querySelector(".scrim, .menu")) {
+      e.preventDefault();
+      e.stopPropagation();
+      return closePast();
     }
     if (explain() && e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      seq++;
-      stopRunning();
-      setExplain(null);
-      return editor?.view.focus();
+      return closeExplain();
     }
     if (matches(e, "ai")) {
       e.preventDefault();
-      if (menu()) closeMenu();
-      else openMenu();
+      if (menu()) return closeMenu();
+      // Claude writes on the page, so asking ends the reading.
+      if (p.readMode) p.onExitRead?.();
+      openMenu();
     }
   };
   document.addEventListener("keydown", onKey, true);
@@ -769,6 +858,13 @@ export default function NotePage(p: Props) {
     }
   }
 
+  const closeExplain = () => {
+    seq++;
+    stopRunning();
+    setExplain(null);
+    view().focus();
+  };
+
   const insertExplain = () => {
     const x = explain();
     if (!x?.text) return;
@@ -782,18 +878,19 @@ export default function NotePage(p: Props) {
   const saveLabel = () =>
     ({ saved: "Saved", dirty: "Editing", saving: "Saving…", error: "Not saved" })[save()];
   const synced = () => /google drive|googledrive|my drive|onedrive|dropbox|syncthing/i.test(p.root);
-  const readBody = () => editor?.text() ?? note()?.body ?? "";
-  const readSong = () => isSong(readBody(), note()?.folder ?? p.folder);
-  const tickRead = (line: number) => {
-    const n = note();
-    if (!n) return;
-    const lines = readBody().split("\n");
-    void api()
-      .then((s) => s.tickTask(n.id, line, lines[line] ?? ""))
-      .then(() => load(n.id))
-      .catch((e) => say(errText(e), { error: true }));
-  };
   const showInspector = () => !p.besideOpen && (p.inspector === "about" || p.inspector === "history");
+  // Opened with a key while the rest is faded: it is what you asked for, so it is not.
+  createEffect(
+    on(
+      () => p.inspector,
+      (what) => {
+        if (!what) return;
+        setTypingNow(false);
+        reveal("about");
+      },
+      { defer: true },
+    ),
+  );
   /** For the margin's one line about the history, read when the margin opens. */
   const [versions, setVersions] = createSignal<NoteVersion[] | null>(null);
   createEffect(
@@ -806,49 +903,45 @@ export default function NotePage(p: Props) {
     ),
   );
 
+  /** The line under the page while you write or read. */
+  const writing = () => (
+    <footer class="page-foot">
+      <span>{words()} {words() === 1 ? "word" : "words"}</span>
+      <Show when={p.notice}>
+        <span class="notice">{p.notice}</span>
+      </Show>
+      <span class="grow" />
+      <Show
+        when={!p.readMode}
+        fallback={
+          <>
+            <span>Reading</span>
+            <button type="button" class="act" onClick={() => p.onExitRead?.()}>
+              <span class="act-key">Esc</span>
+              <span class="act-name">Write</span>
+            </button>
+          </>
+        }
+      >
+        <span class="state" classList={{ bad: save() === "error", saved: save() === "saved" && !!note() }} title={synced() ? p.root : undefined}>
+          {saveLabel()}
+        </span>
+      </Show>
+    </footer>
+  );
+  /** The line under an earlier text. */
+  const pastFoot = () => (
+    <ChangeFoot main={past.at() >= 0 ? "Bring back" : undefined} onMain={() => void past.restore()} says={past.at() < 0 ? "The text as it is now" : said(past.shown()!, true) || "The same text as now"}>
+      <Act key="↑ ↓" name="Older, newer" onClick={() => past.step(1)} />
+      <Act key="Esc" name="Close" onClick={closePast} />
+    </ChangeFoot>
+  );
+
   return (
-    <div class="page" classList={{ "day-page": !!dayPage(), "beside-open": !!p.besideOpen, "inspector-open": showInspector() }}>
+    <div class="page" classList={{ reading: !!p.readMode, "day-page": !!dayPage(), "beside-open": !!p.besideOpen, "inspector-open": showInspector(), changing: !!onPage() }}>
       <div class="page-split">
       <div class="page-main">
-        {/* The read view sits over the sheet instead of replacing it: the editor lives in the sheet's host and is
-            made once, so unmounting the sheet would leave it writing into a box no longer on the page. */}
-        <Show when={p.readMode}>
-            <article class="reading-inline" classList={{ song: readSong() }} aria-label={`Reading ${title() || note()?.title || ""}`}>
-              <div class="reading-inline-head">
-                <button type="button" class="link small" onClick={() => p.onExitRead?.()}>
-                  Back to editing <kbd>Esc</kbd>
-                </button>
-              </div>
-              <h1 class="reading-title">{dayPage() ? dayTitle(dayPage()!) : title() || note()?.title}</h1>
-              <Show when={readSong()} fallback={<ReadNote body={readBody()} folder={note()?.folder ?? p.folder} onLink={(inner) => void followLink(inner)} onTick={(line) => tickRead(line)} />}>
-                <div class="song">
-                  <For each={songLines(readBody())}>
-                    {(l) => (
-                      <Switch>
-                        <Match when={l.kind === "blank"}><div class="song-gap" /></Match>
-                        <Match when={l.kind === "label" && l}>{(x) => <div class="song-label">{(x() as { text: string }).text}</div>}</Match>
-                        <Match when={l.kind === "line" && l}>
-                          {(x) => (
-                            <div class="song-line">
-                              <For each={(x() as { parts: { chord: string; text: string }[] }).parts}>
-                                {(part) => (
-                                  <span class="song-part" classList={{ chorded: !!part.chord }}>
-                                    <span class="song-chord">{part.chord}</span>
-                                    <span class="song-words">{part.text || " "}</span>
-                                  </span>
-                                )}
-                              </For>
-                            </div>
-                          )}
-                        </Match>
-                      </Switch>
-                    )}
-                  </For>
-                </div>
-              </Show>
-            </article>
-        </Show>
-        <div class="sheet" classList={{ away: !!p.readMode }}>
+        <div class="sheet">
           <Show when={dayPage()}>
             {(d) => (
               <DayHead day={d()} onDay={(x) => p.onDay?.(x)} />
@@ -859,6 +952,7 @@ export default function NotePage(p: Props) {
             hidden={!!dayPage()}
             class="title-input"
             placeholder="Title"
+            readOnly={!!p.readMode}
             value={title()}
             onInput={(e) => setTitle(e.currentTarget.value)}
             onBlur={rename}
@@ -874,7 +968,10 @@ export default function NotePage(p: Props) {
               }
             }}
           />
-          <div class="writer" ref={host} />
+          <div class="writer" ref={host} hidden={!!onPage()} />
+          <Show when={onPage()}>
+            {(c) => <ChangeView shown={c()} folder={note()?.folder ?? p.folder} of={rewrite()?.text ?? past.at()} />}
+          </Show>
           <Show when={!note() && !dayPage() && !words() && !title()}>
             <FirstSteps />
           </Show>
@@ -884,13 +981,13 @@ export default function NotePage(p: Props) {
       {/* The margin: what is about the note, beside the text when there is room, over the page's edge when there is
           not. The text never moves for it. */}
       <Show when={showInspector()}>
-        <aside class="note-about" classList={{ quiet: typingNow() && p.inspector !== "history", past: p.inspector === "history" }} aria-label="About this note">
+        <aside class="note-about" classList={{ quiet: typingNow() && p.inspector !== "history", past: p.inspector === "history" }} aria-label={p.inspector === "history" ? "History" : "About this note"}>
             <Show
-              when={p.inspector === "history" && note()}
+              when={p.inspector === "history"}
               fallback={
                 <>
                   <Show when={dayPage()}>
-                    {(d) => <DayMargin day={d()} state={day} onDay={(x) => p.onDay?.(x)} onOpen={p.onOpen} />}
+                    {(d) => <DayMargin day={d()} state={day} onDay={(x) => p.onDay?.(x)} onOpen={p.onOpen} onWeek={p.onWeek} />}
                   </Show>
                   <Show when={!dayPage() && heads().length}>
                     <section aria-label="On this page">
@@ -994,35 +1091,33 @@ export default function NotePage(p: Props) {
                 </>
               }
             >
-              {(n) => (
-                <>
-                  <button type="button" class="about-back" onClick={() => p.onInspector?.("about")}>
-                    ‹ History
-                  </button>
-                  <Versions
-                    inline
-                    noteId={n().id}
-                    title={n().title}
-                    current={editor?.text() ?? n().body}
-                    onClose={() => p.onInspector?.(null)}
-                    onRestored={() => void load(n().id)}
-                  />
-                </>
-              )}
+              <HistoryList h={past} />
             </Show>
         </aside>
       </Show>
       </div>
-      <footer class="page-foot">
-        <span>{words()} {words() === 1 ? "word" : "words"}</span>
-        <Show when={p.notice}>
-          <span class="notice">{p.notice}</span>
+      <Show when={onPage()} fallback={writing()}>
+        <Show when={rewrite()} fallback={pastFoot()}>
+          {(r) => (
+            <ChangeFoot
+              main={toKeep() ? "Keep" : undefined}
+              onMain={actions.keep}
+              bad={!!r().error}
+              says={
+                r().error ??
+                (r().text === null
+                  ? `Claude is writing…${r().partial ? ` ${wordCount(r().partial!)} words` : ""}`
+                  : [toKeep() ? r().label : "Claude would change nothing here", r().cost].filter(Boolean).join(", "))
+              }
+            >
+              <Act key="Esc" name={r().text === null && !r().error ? "Stop" : toKeep() ? "Drop" : "Close"} onClick={actions.drop} />
+              <Show when={r().text !== null || r().error}>
+                <Act key="r" name="Try again" onClick={actions.retry} />
+              </Show>
+            </ChangeFoot>
+          )}
         </Show>
-        <span class="grow" />
-        <span class="state" classList={{ bad: save() === "error", saved: save() === "saved" && !!note() }} title={synced() ? p.root : undefined}>
-          {saveLabel()}
-        </span>
-      </footer>
+      </Show>
 
       <Show when={menu()}>
         {(m) => (
@@ -1077,9 +1172,8 @@ export default function NotePage(p: Props) {
             title={f().title}
             text={f().text}
             selection={f().selected}
-            action="Run"
             onClose={() => (setFilling(null), view().focus())}
-            onCopy={(t) => {
+            onRun={(t) => {
               const x = f();
               setFilling(null);
               view().focus();
@@ -1096,17 +1190,14 @@ export default function NotePage(p: Props) {
               <span class="spark">✦</span> Explained
             </div>
             <p classList={{ "ai-thinking": x().text === null && !x().partial }}>{x().text ?? (x().partial || "Claude is reading…")}</p>
-            <div class="row">
-              <button class="btn small" disabled={!x().text} onClick={insertExplain}>
-                Add below as a quote
-              </button>
-              <button class="btn small" onClick={() => setExplain(null)}>
-                Close <kbd>Esc</kbd>
-              </button>
+            <div class="explain-foot">
+              <Show when={x().text}>
+                <Act key="" name="Add below as a quote" onClick={insertExplain} />
+              </Show>
+              <Act key="Esc" name={x().text ? "Close" : "Stop"} onClick={closeExplain} />
+              <span class="grow" />
+              <span>{x().usage}</span>
             </div>
-            <Show when={x().usage}>
-              <p class="ai-usage">{x().usage}</p>
-            </Show>
           </div>
         )}
       </Show>

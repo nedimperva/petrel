@@ -125,7 +125,7 @@ export function fakeApi(): Api {
   add("Prompts", "Release notes", "Write release notes for {{product}} {{version}} from these commits. Group them as New, Fixed and Changed. Plain words, no marketing.\n\n{{commits}}\n", ["ai"], 12 * DAY);
   add("Prompts", "Translate to Bosnian", "Translate this into natural Bosnian, keeping the tone:\n\n{{text}}\n", ["ai"], 20 * DAY);
   add("Snippets", "Email sign-off", ";sig\nThanks, and talk soon,\nNedim\n", [], 30 * DAY);
-  add("Snippets", "Meeting link", "Here is the link for {{day}}: https://meet.example.com/{{room}}\n", [], 14 * DAY);
+  add("Snippets", "Meeting link", ";meet\nHere is the link for {{day}}: https://meet.example.com/{{room}}\n", [], 14 * DAY);
   add("Snippets", "git undo last commit", "git reset --soft HEAD~1\n", ["git"], 40 * DAY);
   add("Songs", "Kad ja pođoh", "Capo 2\n\nAm        Dm\nKad ja pođoh na Bembašu\nE7            Am\nna Bembašu na vodu\n", [], 60 * DAY);
   add("Songs", "Wish you were here", "Intro: Em G Em G Em A Em A G\n\nC         D/F#\nSo, so you think you can tell\n", [], 90 * DAY);
@@ -177,6 +177,19 @@ export function fakeApi(): Api {
     versions.set(v.id, { v, text: n.body, note: n.id });
     n.versionCount++;
   };
+  // Earlier texts of one note, so its history has days to show.
+  const tern = [...notes.values()].find((n) => n.title === "Tern release");
+  if (tern)
+    for (const [age, reason, text] of [
+      [100 * MIN, "ai", tern.body.replace("same day?", "same day? Ask Amra.")],
+      [DAY, "edit", tern.body.replace("Windows build", "Windows build, then the AUR package")],
+      [DAY + HOUR, "edit", "The Linux beta is nearly out.\n\n## Open questions\n\n- Do we ship the AUR package the same day?\n"],
+      [3 * DAY, "before_append", "The Linux beta is nearly out.\n"],
+    ] as const) {
+      const v = { id: nextVersion++, reason, createdAt: Date.now() - age, length: text.length };
+      versions.set(v.id, { v, text, note: tern.id });
+      tern.versionCount++;
+    }
   const token = (undo: () => void): UndoToken => {
     const t = `note-${crypto.randomUUID()}`;
     undos.set(t, undo);
@@ -235,6 +248,7 @@ export function fakeApi(): Api {
     onOpenWindow: () => wait(undefined),
     onQuickBarMode: () => wait(undefined),
     showNoteInMain: () => wait(undefined),
+    findInMain: async (query) => console.info(`Ctrl K in the main window: ${query}`),
     copyText: async (text, html) => {
       try {
         await navigator.clipboard.writeText(text);
@@ -420,7 +434,7 @@ export function fakeApi(): Api {
     },
     trashItems: async () =>
       [...trash.entries()]
-        .map(([name, t]) => ({ name, title: t.n.title, from: t.n.path, at: t.at, folder: false }))
+        .map(([name, t]) => ({ name, title: t.n.title, from: t.n.path, at: t.at, folder: false, start: t.n.folder === "inbox" ? t.n.body.slice(0, 240) : "" }))
         .sort((a, b) => b.at - a.at),
     trashPeek: async (name) => trash.get(name)?.n.body.slice(0, 4000) ?? "",
     trashRestore: async (name) => {
@@ -641,7 +655,11 @@ export function fakeApi(): Api {
     aiWrite: async ({ task, text }, live) => {
       const t = text.trim();
       const out: Record<string, string> = {
-        tidy: t.replace(/\s+\n/g, "\n").replace(/^(\w)/, (c) => c.toUpperCase()),
+        tidy: t
+          .replace(/[^\S\n]+\n/g, "\n")
+          .replace(/^(\w)/, (c) => c.toUpperCase())
+          // A loose last line joins the one before it.
+          .replace(/\.\n([A-Z])([^\n]*)$/, (_, a, rest) => `, and ${a.toLowerCase()}${rest}`),
         shorten: t.split(/(?<=[.!?])\s/)[0],
         list: t.split(/(?<=[.!?,])\s+/).map((s) => `- ${s.replace(/[.,]$/, "")}`).join("\n"),
         checklist: t.split(/(?<=[.!?,])\s+/).map((s) => `- [ ] ${s.replace(/[.,]$/, "")}`).join("\n"),

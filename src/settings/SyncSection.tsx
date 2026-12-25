@@ -152,7 +152,7 @@ export default function SyncSection(p: { onOpen?(id: number): void }) {
           <div class="set-row">
             <span class="muted small grow">
               A note changed on both computers is merged when the changes are in different places; when they touch the same lines it keeps both, and the
-              library shows a card to settle it.
+              inbox shows them until you settle it.
             </span>
             <button class="link small" onClick={() => void run(null, async () => (await api()).syncSignOut(), "Signed out. Your notes stay here and in Drive.")}>
               Sign out

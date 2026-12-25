@@ -27,6 +27,7 @@ const STAMPED = /^(\d{1,2}:\d{2}) +(?=\S)/;
 
 /** `- [ ]` ↔ `- [x]`; a plain list item or line becomes an open task. */
 export const toggleTask: Command = (view) => {
+  if (view.state.readOnly) return false;
   const changes: ChangeSpec[] = [];
   let moved = false;
   for (const line of selectedLines(view)) {
@@ -65,6 +66,7 @@ export const toggleTask: Command = (view) => {
 
 /** Adds `- ` to lines that are not list items, or removes the marker when every line is one. */
 export const toggleList: Command = (view) => {
+  if (view.state.readOnly) return false;
   const lines = selectedLines(view).filter((l) => l.text.trim() !== "");
   if (!lines.length) return false;
   const all = lines.every((l) => LIST.test(l.text));
@@ -83,6 +85,7 @@ export const toggleList: Command = (view) => {
 function wrap(mark: string): Command {
   return (view) => {
     const { state } = view;
+    if (state.readOnly) return false;
     view.dispatch(
       state.changeByRange((r) => {
         const before = state.sliceDoc(r.from - mark.length, r.from);
@@ -116,6 +119,7 @@ export const toggleItalic = wrap("_");
 /** `[selection](|)`, or `[|](url)` when the selection is a URL. */
 export const insertLink: Command = (view) => {
   const { state } = view;
+  if (state.readOnly) return false;
   view.dispatch(
     state.changeByRange((r) => {
       const text = state.sliceDoc(r.from, r.to);

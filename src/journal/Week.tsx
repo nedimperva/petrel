@@ -1,31 +1,19 @@
-// "The week, when you ask" (`Ctrl J` on today's page, or the command bar). What you wrote and what is still open
-// are counted here, from the files, with no AI. Claude writes a few sentences on the week only after Enter, and
-// says first how much it will read. Enter keeps it as `journal/<year>-W<week>.md`; Esc closes and saves nothing.
+// The week, as a page in the journal (from Today's margin or Ctrl K). What you wrote and what is still open are
+// counted here, from the files, with no AI: the words in blue open their lists, and a task ticks where it stands.
+// Claude looks back on the week only after Enter, and the foot says first how much it will read. Enter then keeps the
+// look back as `journal/<year>-W<week>.md`.
 
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { api, errText, type Note } from "../api";
-import { colorOf, topOf } from "../library/faces";
-import { faces, loadFaces } from "../library/Mark";
-import { folderName, say } from "../ui";
-import { dayTitle, isDayNote, isoWeek, JOURNAL, lastWeek } from "./days";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { api, errText, type Note, type OpenTask } from "../api";
+import { topOf } from "../library/faces";
+import { plain } from "../library/preview";
+import { ChangeFoot } from "../versions/ChangeView";
+import { Act, folderName, say } from "../ui";
+import { dayShort, isDayNote, isoWeek, JOURNAL, lastWeek, today } from "./days";
+import { weekWords } from "./lookBack";
 
-interface Open {
-  text: string;
-  note: Note;
-}
-
-/** Unchecked `- [ ]` items, each with its note. */
-export function openTasks(notes: Note[], max = 8): Open[] {
-  const out: Open[] = [];
-  for (const n of notes) {
-    for (const line of n.body.split("\n")) {
-      const m = /^\s*[-*+] \[ \]\s+(.+)$/.exec(line);
-      if (m) out.push({ text: m[1].trim(), note: n });
-      if (out.length >= max) return out;
-    }
-  }
-  return out;
-}
+/** Tasks shown before the rest is one line. */
+const SHOWN = 10;
 
 /** `[[Title]]` in a sentence as pieces to draw: text, or a title to open. */
 function pieces(text: string): { text: string; link?: string }[] {
@@ -41,59 +29,81 @@ function pieces(text: string): { text: string; link?: string }[] {
   return out;
 }
 
-export default function Week(p: { aiReady: boolean; onClose(): void; onOpen(id: number): void; onAiSetup(): void; onReview(): void }) {
-  const range = lastWeek();
-  // Signals, not resources: this sits over the page, and a resource would suspend the page under it.
-  const [notes, setNotes] = createSignal<Note[] | undefined>();
+/** What Claude wrote today stays while Petrel is open: following a link and coming back does not ask again. */
+const [look, setLook] = createSignal<{ day: string; text: string } | null>(null);
+
+export default function Week(p: {
+  /** Bumped when notes change. */
+  rev: number;
+  aiReady: boolean;
+  disabled?: boolean;
+  /** Where Esc goes, for "Back to …". */
+  back: string;
+  onBack(): void;
+  onOpen(id: number): void;
+  /** `"inbox"`, `"c:<folder>"` or `"tasks"`. */
+  onPlace(place: string): void;
+  onAiSetup(): void;
+  onChanged(): void;
+}) {
+  // Up to now: a note changed while this is open is part of the week too.
+  const [range, setRange] = createSignal(lastWeek());
+  const [notes, setNotes] = createSignal<Note[]>();
   const [inbox, setInbox] = createSignal(0);
-  onMount(async () => {
+  const [tasks, setTasks] = createSignal<OpenTask[]>([]);
+  const [asking, setAsking] = createSignal(false);
+  const prose = () => (look()?.day === today() ? look()!.text : null);
+
+  const load = async () => {
     const s = await api();
-    setNotes(await s.notesBetween(range.from, range.to).catch(() => []));
-    setInbox((await s.listNotes({ folder: "inbox", limit: 1000 }).catch(() => [])).length);
-  });
-  const [prose, setProse] = createSignal<string | "asking" | null>(null);
-  onMount(() => void loadFaces());
+    const { from, to } = setRange(lastWeek());
+    const [ns, waiting, open] = await Promise.all([
+      s.notesBetween(from, to).catch(() => []),
+      s.listNotes({ folder: "inbox", limit: 1000 }).catch(() => []),
+      s.openTasks().catch(() => []),
+    ]);
+    const mine = new Set(ns.map((n) => n.id));
+    setNotes(ns);
+    setInbox(waiting.length);
+    setTasks(open.filter((t) => mine.has(t.noteId)));
+  };
+  createEffect(on(() => p.rev, () => void load()));
 
   const words = createMemo(() => (notes() ?? []).reduce((a, n) => a + n.body.split(/\s+/).filter(Boolean).length, 0));
-  /** New this week, by collection: what you caught. */
-  const caught = createMemo(() => {
+  /** New this week, by collection. */
+  const wrote = createMemo(() => {
     const by = new Map<string, number>();
     for (const n of notes() ?? []) {
-      if (n.createdAt < range.from || n.folder === JOURNAL) continue;
-      const t = n.folder === "inbox" ? "inbox" : topOf(n.folder);
+      if (n.createdAt < range().from || n.folder === JOURNAL || n.folder === "inbox") continue;
+      const t = topOf(n.folder);
       by.set(t, (by.get(t) ?? 0) + 1);
     }
-    return [...by.entries()].sort((a, b) => b[1] - a[1]);
+    return [...by.entries()].sort((a, b) => b[1] - a[1]).map(([t, n]) => ({ name: folderName(t), place: `c:${t}`, n }));
   });
-  const total = () => caught().reduce((a, [, n]) => a + n, 0);
-  const open = createMemo(() => openTasks(notes() ?? []));
+  const sentence = () => weekWords(wrote(), inbox());
 
   async function ask() {
     if (!p.aiReady) return p.onAiSetup();
-    setProse("asking");
+    if (asking() || !notes()?.length) return;
+    setAsking(true);
     try {
-      setProse(await (await api()).aiWeek(range.from, range.to));
+      setLook({ day: today(), text: await (await api()).aiWeek(range().from, Date.now() + 1) });
     } catch (e) {
-      setProse(null);
       say(errText(e), { error: true });
     }
+    setAsking(false);
   }
 
   const text = () => {
-    const out: string[] = [];
-    const pr = prose();
-    if (pr && pr !== "asking") out.push(pr.trim());
-    if (caught().length) out.push(`What I wrote: ${caught().map(([t, n]) => `${folderName(t)} ${n}`).join(", ")}.`);
-    if (open().length) out.push(`## Still open\n\n${open().map((o) => `- [ ] ${o.text} ([[${o.note.title}]])`).join("\n")}`);
+    const out = [prose()!.trim(), `${sentence().map((b) => b.text).join("")}`];
+    if (tasks().length) out.push(`## Still open\n\n${tasks().map((t) => `- ${t.text} ([[${t.title}]])`).join("\n")}`);
     return out.join("\n\n") + "\n";
   };
 
   async function keep() {
     try {
-      const s = await api();
-      const n = await s.createNote(JOURNAL, isoWeek(), text(), ["week"]);
-      say(`Kept as ${n.path}`);
-      p.onClose();
+      const n = await (await api()).createNote(JOURNAL, isoWeek(), text(), ["week"]);
+      setLook(null);
       p.onOpen(n.id);
     } catch (e) {
       say(errText(e), { error: true });
@@ -102,22 +112,32 @@ export default function Week(p: { aiReady: boolean; onClose(): void; onOpen(id: 
 
   async function follow(title: string) {
     const r = await (await api()).resolveLink(title);
-    if (r.kind === "note") {
-      p.onClose();
-      p.onOpen(r.id);
+    if (r.kind === "note") p.onOpen(r.id);
+  }
+
+  async function tick(t: OpenTask) {
+    try {
+      const s = await api();
+      const tok = await s.tickTask(t.noteId, t.line, t.text);
+      p.onChanged();
+      say(`Ticked “${plain(t.text).slice(0, 40)}”`, { undo: () => s.undo(tok.token).then(p.onChanged) });
+    } catch (e) {
+      say(errText(e), { error: true });
+      void load();
     }
   }
 
+  const copy = () => void api().then((s) => s.copyText(text(), false)).then(() => say("Copied the week"));
+
   const key = (e: KeyboardEvent) => {
-    const pr = prose();
-    if (e.key === "Escape") p.onClose();
-    else if (e.key === "Enter" && !e.ctrlKey && pr === null && (notes()?.length ?? 0) > 0) void ask();
-    else if (e.key === "Enter" && pr && pr !== "asking") void keep();
-    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c" && pr && pr !== "asking" && !getSelection()?.toString()) {
-      void api()
-        .then((s) => s.copyText(text(), false))
-        .then(() => say("Copied the week"));
-    } else if (e.key.toLowerCase() === "r" && !e.ctrlKey && pr && pr !== "asking") void ask();
+    if (p.disabled || e.altKey || document.querySelector(".scrim, .scrim-clear, .menu")) return;
+    const at = e.target as HTMLElement | null;
+    if (at?.closest("input:not([type=checkbox]), textarea")) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (e.key === "Escape" && !mod) p.onBack();
+    else if (e.key === "Enter" && !mod && !at?.closest("button, input")) void (prose() && !asking() ? keep() : ask());
+    else if (mod && e.key.toLowerCase() === "c" && prose() && !getSelection()?.toString()) copy();
+    else if (e.key === "r" && !mod && prose()) void ask();
     else return;
     e.preventDefault();
     e.stopPropagation();
@@ -125,122 +145,95 @@ export default function Week(p: { aiReady: boolean; onClose(): void; onOpen(id: 
   onMount(() => document.addEventListener("keydown", key, true));
   onCleanup(() => document.removeEventListener("keydown", key, true));
 
+  const many = (n: number, one: string) => `${n.toLocaleString("en")} ${one}${n === 1 ? "" : "s"}`;
+
   return (
-    <div class="scrim top" onMouseDown={(e) => e.target === e.currentTarget && p.onClose()}>
-      <div class="dialog week panel" role="dialog" aria-label="Your week">
-        <header class="dialog-head">
-          <h2>Your week, {range.label}</h2>
-          <span class="grow" />
-          <span class="muted small">from {notes()?.length ?? "…"} notes</span>
-        </header>
-
-        <section class="week-caught">
-          <div class="muted small">What you wrote · {total()}</div>
-          <Show when={total()} fallback={<p class="muted">Nothing new this week yet.</p>}>
-            <div class="week-bar" role="img" aria-label={caught().map(([t, n]) => `${folderName(t)} ${n}`).join(", ")}>
-              <For each={caught()}>{([t, n]) => <span class={`hue-${colorOf(t, faces())}`} style={{ flex: n }} />}</For>
+    <div class="page changing" aria-label="This week">
+      <div class="page-split">
+        <div class="page-main">
+          <div class="sheet week">
+            <div class="day-head">
+              <h1 class="day-title">This week</h1>
             </div>
-            <div class="week-legend">
-              <For each={caught()}>
-                {([t, n]) => (
-                  <span>
-                    <span class={`dot hue-${colorOf(t, faces())}`} /> {folderName(t)} {n}
-                  </span>
-                )}
-              </For>
-            </div>
-          </Show>
-        </section>
-
-        <section class="week-prose">
-          <Show
-            when={prose()}
-            fallback={
-              <div class="week-ask">
-                <span class="spark">✦</span>
-                <p>
-                  Claude can look back on it with you. It reads this week's {notes()?.length ?? 0} notes, about {words().toLocaleString()} words, and
-                  nothing else. <b>Enter</b> sends, <b>Esc</b> doesn't.
-                </p>
-              </div>
-            }
-          >
-            <Show when={prose() !== "asking"} fallback={<p class="ai-thinking">Claude is reading your week…</p>}>
-              <For each={(prose() as string).split(/\n{2,}/)}>
-                {(para) => (
-                  <p>
-                    <For each={pieces(para)}>
-                      {(x) =>
-                        x.link ? (
-                          <button class="link" onClick={() => void follow(x.link!)}>
-                            {x.text}
-                          </button>
-                        ) : (
-                          x.text
-                        )
-                      }
+            <p class="week-days">{range().label}</p>
+            <Show when={notes()}>
+              <Show when={asking() || prose()}>
+                <div class="week-prose">
+                  <Show when={!asking()} fallback={<p class="ai-thinking">Claude is reading your week…</p>}>
+                    <For each={prose()!.split(/\n{2,}/)}>
+                      {(para) => (
+                        <p>
+                          <For each={pieces(para)}>
+                            {(x) => (
+                              <Show when={x.link} fallback={x.text}>
+                                <button type="button" class="link" onClick={() => void follow(x.link!)}>
+                                  {x.text}
+                                </button>
+                              </Show>
+                            )}
+                          </For>
+                        </p>
+                      )}
                     </For>
-                  </p>
-                )}
-              </For>
+                  </Show>
+                </div>
+              </Show>
+              <p class="week-says">
+                <For each={sentence()}>
+                  {(b) => (
+                    <Show when={b.opens !== undefined} fallback={b.text}>
+                      <button type="button" class="link" onClick={() => p.onPlace(b.opens!)}>
+                        {b.text}
+                      </button>
+                    </Show>
+                  )}
+                </For>
+              </p>
+              <Show when={tasks().length}>
+                <h2 class="week-h">Still open</h2>
+                <For each={tasks().slice(0, SHOWN)}>
+                  {(t) => (
+                    <div class="week-task">
+                      <label>
+                        <input type="checkbox" onChange={() => void tick(t)} />
+                        <span>{plain(t.text)}</span>
+                      </label>
+                      <button type="button" class="week-from" title={`Open ${t.title}`} onClick={() => p.onOpen(t.noteId)}>
+                        {isDayNote(t.folder, t.title) ? dayShort(t.title) : t.title}
+                      </button>
+                    </div>
+                  )}
+                </For>
+                <Show when={tasks().length > SHOWN}>
+                  <button type="button" class="link week-more" onClick={() => p.onPlace("tasks")}>
+                    {tasks().length - SHOWN} more in Open tasks
+                  </button>
+                </Show>
+              </Show>
             </Show>
-          </Show>
-        </section>
-
-        <section class="week-open">
-          <div class="muted small">Still open</div>
-          <For each={open()}>
-            {(o) => (
-              <div class="week-task">
-                <span class="muted">☐</span>
-                <span class="grow">{o.text}</span>
-                <button class="link small" onClick={() => (p.onClose(), p.onOpen(o.note.id))}>
-                  {isDayNote(o.note.folder, o.note.title) ? dayTitle(o.note.title) : o.note.title}
-                </button>
-              </div>
-            )}
-          </For>
-          <Show when={inbox()}>
-            <div class="week-task">
-              <span class="muted">☐</span>
-              <span class="grow">
-                {inbox()} {inbox() === 1 ? "capture" : "captures"} waiting in the Inbox
-              </span>
-              <button class="link small" onClick={() => (p.onClose(), p.onReview())}>
-                Review
-              </button>
-            </div>
-          </Show>
-          <Show when={!open().length && !inbox()}>
-            <p class="muted small">Nothing left open.</p>
-          </Show>
-        </section>
-
-        <footer class="week-foot">
-          <Show
-            when={prose() && prose() !== "asking"}
-            fallback={
-              <span>
-                <kbd>Enter</kbd> ask Claude
-              </span>
-            }
-          >
-            <span>
-              <kbd>Enter</kbd> keep as {JOURNAL}/{isoWeek()}.md
-            </span>
-            <span>
-              <kbd>Ctrl C</kbd> copy
-            </span>
-            <span>
-              <kbd>R</kbd> try again
-            </span>
-          </Show>
-          <span class="grow" />
-          <span>
-            <kbd>Esc</kbd> close, nothing saved
-          </span>
-        </footer>
+          </div>
+        </div>
       </div>
+      <Show
+        when={prose() && !asking()}
+        fallback={
+          <footer class="page-foot change-foot">
+            <Show when={!asking() && notes()?.length} fallback={asking() ? <span>{`Claude is reading ${many(notes()?.length ?? 0, "note")}…`}</span> : null}>
+              <Act key="↵" name="Ask Claude to look back" onClick={() => void ask()} />
+              <span>
+                It reads {many(notes()!.length, "note")}, {many(words(), "word")}
+              </span>
+            </Show>
+            <span class="grow" />
+            <Act key="Esc" name={`Back to ${p.back}`} onClick={p.onBack} />
+          </footer>
+        }
+      >
+        <ChangeFoot main="Keep in the journal" onMain={() => void keep()} says={<Act key="Esc" name={`Back to ${p.back}`} onClick={p.onBack} />}>
+          <Act key="Ctrl C" name="Copy" onClick={copy} />
+          <Act key="r" name="Try again" onClick={() => void ask()} />
+        </ChangeFoot>
+      </Show>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pushRecent, rank, score } from "../src/palette/match.ts";
+import { pushRecent, rank, score, sortFound } from "../src/palette/match.ts";
 
 test("prefix beats word start beats substring beats letters in order", () => {
   const p = score("arc", "Archive draft");
@@ -80,4 +80,27 @@ test("letters strewn across a long name are not a match", async () => {
   assert.equal(score("petrel", "Trash: put back a deleted note, or empty the old ones"), 0);
   assert.ok(score("sttngs", "Settings") > 0);
   assert.ok(score("cpmd", "Copy as Markdown") > 0);
+});
+
+test("Ctrl K puts names that start with the words first, notes and commands together", () => {
+  const notes = (...titles: string[]) => titles.map((t) => ({ item: t, names: [t] }));
+  const commands = (...names: string[]) => names.map((name) => ({ item: name, name }));
+  const names = (r: { named: { item: string }[] }) => r.named.map((x) => x.item);
+
+  const week = sortFound("week", notes("Garden", "Week plan"), commands("New note", "This week", "Trash"));
+  assert.deepEqual(names(week), ["Week plan", "This week"]);
+  assert.deepEqual(week.inside, ["Garden"]);
+
+  // "reset" in a snippet's text has "set" inside; Settings starts with it.
+  const set = sortFound("set", notes("git undo last commit"), commands("Suggest a title", "Settings"));
+  assert.deepEqual(names(set), ["Settings"]);
+  assert.deepEqual(set.inside, ["git undo last commit"]);
+
+  // The same score: what you wrote before what Petrel does.
+  assert.deepEqual(names(sortFound("today", notes("Today"), commands("Today"))), ["Today", "Today"]);
+  assert.equal(sortFound("today", notes("Today"), commands("Today")).named[0].kind, "note");
+
+  // A command is found by what it does, after the names.
+  const del = sortFound("deleted", [], [{ item: "Trash", name: "Trash", also: "deleted restore bin" }, { item: "New note", name: "New note" }]);
+  assert.deepEqual(names(del), ["Trash"]);
 });

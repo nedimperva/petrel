@@ -1,6 +1,6 @@
-/* What is about the note, a note beside, and the read view. The main window only. */
+/* What is about the note, and a note beside. The main window only. */
 
-/* ---- the margin: headings, links and history of the note (Ctrl .) ------------------------------------------- */
+/* ---- the margin: headings and links of the note (Ctrl .), its history (Ctrl H) ------------------------------------------- */
 
 .page {
   container-type: inline-size;
@@ -38,35 +38,55 @@
   box-shadow: var(--shadow-lg);
   transition: opacity var(--d-slow) var(--ease);
 }
-.note-about.past {
-  width: 320px;
-  gap: var(--s-4);
-}
 /* Room for it: plain words in the margin, no panel. With the sidebar hidden the text starts further in, so that takes
-   a wider page. The history has two texts to compare and stays a panel. */
-@container (min-width: 960px) {
-  .app.railed .note-about:not(.past) {
+   a wider page. */
+@container (min-width: 1180px) {
+  .note-about {
+    position: absolute;
     top: 0;
-    left: calc(var(--col-left) + var(--editor-max) + var(--s-4));
-    right: var(--s-5);
+    left: calc(var(--col-left) + var(--editor-max) + var(--s-4) - 10px);
+    right: calc(var(--s-5) - 10px);
     width: auto;
-    max-width: 260px;
+    max-width: 280px;
     max-height: 100%;
-    padding: 58px 0 var(--s-5);
+    margin: 0;
+    padding: 58px 10px var(--s-5);
+    border: 0;
     border-radius: 0;
     background: none;
     box-shadow: none;
   }
 }
-@container (min-width: 1180px) {
-  .note-about:not(.past) {
+/* A list of texts to choose from never lies over the text it is about: without a margin it is a strip under it. */
+@container (max-width: 1179.98px) {
+  .page-split:has(> .past) {
+    flex-direction: column;
+  }
+  .note-about.past {
+    position: static;
+    flex: none;
+    width: calc(min(100% - var(--col-left), var(--editor-max)) - 2 * var(--s-5) + 20px);
+    max-height: 34%;
+    margin: 0 0 0 calc(var(--col-left) + var(--s-5) - 10px);
+    padding: 12px 10px 10px;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+}
+@container (min-width: 960px) {
+  .app.railed .note-about {
+    position: absolute;
     top: 0;
-    left: calc(var(--col-left) + var(--editor-max) + var(--s-4));
-    right: var(--s-5);
+    left: calc(var(--col-left) + var(--editor-max) + var(--s-4) - 10px);
+    right: calc(var(--s-5) - 10px);
     width: auto;
-    max-width: 260px;
+    max-width: 280px;
     max-height: 100%;
-    padding: 58px 0 var(--s-5);
+    margin: 0;
+    padding: 58px 10px var(--s-5);
+    border: 0;
     border-radius: 0;
     background: none;
     box-shadow: none;
@@ -112,12 +132,6 @@
 .margin-related {
   align-self: flex-start;
 }
-.about-back {
-  align-self: flex-start;
-  flex: none;
-  font-size: var(--t-md);
-  font-weight: 600;
-}
 .outline-row {
   padding: 3px 0;
   background: none;
@@ -137,90 +151,113 @@
 .outline-row.on {
   color: var(--ink);
 }
-.insp-history {
+/* ---- the texts to choose from (src/versions/) ---------------------------------------------------------------- */
+
+.note-about .texts {
+  gap: 1px;
+}
+.note-about .texts h4 {
+  margin: 0 0 8px;
+}
+.text-row {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--s-3);
-}
-.insp-empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
+  flex: none;
+  min-height: 30px;
+  padding: 5px 10px;
+  margin: 0 -10px;
+  border-radius: 6px;
   font-size: var(--t-md);
+  color: var(--ink-2);
+  text-align: left;
+  white-space: nowrap;
 }
-.insp-ver-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 180px;
-  overflow: auto;
+.text-row.on {
+  background: var(--hover);
+  color: var(--ink);
+  font-weight: 500;
 }
-.insp-diff-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-top: var(--s-2);
-  border-top: 1px solid var(--line);
+.text-row.under {
+  padding-left: 22px;
 }
-.insp-diff {
-  font: 400 var(--t-rd) / 1.6 var(--font-write);
+.text-side {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--t-sm);
+  font-weight: 400;
+  color: var(--muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .text-row:hover {
+    background: var(--hover);
+  }
 }
 
 /* ---- a note beside ------------------------------------------------------------------------------------- */
 
+/* Two pages of the same size, a thin line between. The first stays exactly where it was: its left edge is the one the
+   whole view has, not its own half's. */
 .view.split {
+  --col-left: max(0px, min(var(--rail) + 48px, (100vw - var(--editor-max)) * 0.55), 50vw - var(--editor-max) / 2);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: calc(var(--col-left) + min(var(--editor-max), (100% - var(--col-left)) / 2)) minmax(0, 1fr);
   overflow: hidden;
+}
+.app.railed .view.split {
+  --col-left: max(clamp(0px, 100vw - var(--rail) - var(--editor-max), 48px), 50vw - var(--editor-max) / 2 - var(--rail));
 }
 .view.split > .page {
   min-width: 0;
   overflow: hidden;
 }
 .beside {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border-left: 1px solid var(--line);
-  background: var(--sunk);
 }
-.beside-head,
-.beside-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding: 0 var(--s-4);
-  color: var(--faint);
-  font-size: var(--t-xs);
+.beside::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: var(--s-7);
+  bottom: 44px;
+  width: 1px;
+  background: var(--line);
 }
-.beside-head {
-  height: 40px;
-}
-.beside-foot {
-  height: 36px;
-}
-.beside-title {
-  color: var(--ink-2);
-  font: 600 var(--t-md) / 1.2 var(--font-write);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.beside-text {
+.beside-page {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  --editor-max: 688px;
-  --editor-top: var(--s-2);
+  display: flex;
+  flex-direction: column;
   cursor: text;
 }
-.beside:not(.editing) .beside-text .cm-content {
-  caret-color: transparent;
+.beside-title {
+  max-width: var(--editor-max);
+  margin: 0;
+  padding: var(--s-7) var(--s-5) 0;
+  box-sizing: border-box;
+  font: 600 30px / 1.25 var(--font-write);
+  letter-spacing: -0.015em;
 }
-.beside.editing {
-  background: var(--paper);
+.beside .cm-content {
+  margin-left: 0;
+}
+.beside .page-foot {
+  max-width: var(--editor-max);
+  box-sizing: border-box;
+}
+/* The second page's place is over its own text. */
+.titlebar-beside {
+  position: absolute;
+  left: calc(var(--col-left) + min(var(--editor-max), (100% - var(--col-left)) / 2) + var(--s-5));
+  font-size: var(--t-sm);
+  color: var(--muted);
+  pointer-events: none;
 }
 
 /* ---- Back: the last few notes while Ctrl is held ----------------------------------------------------------- */
@@ -266,28 +303,3 @@
   color: var(--accent);
 }
 
-/* In-place Read view (replaces full-screen Reading.tsx overlay) */
-.reading-inline {
-  max-width: var(--editor-max);
-  padding: var(--s-7) var(--s-5) 72px;
-  font: calc(var(--editor-size) + 1px) / 1.75 var(--editor-font);
-  color: var(--ink);
-}
-.page .reading-inline.song {
-  width: min(100% - var(--col-left), 980px);
-  max-width: none;
-}
-/* Above the title, in the space already there, so the title stays where it was while you wrote. */
-.reading-inline-head {
-  position: relative;
-  top: -30px;
-  height: 0;
-  display: flex;
-  justify-content: flex-end;
-  font: 400 var(--t-sm) / 1.5 var(--font-ui);
-}
-.reading-inline .reading-title {
-  margin: 0 0 var(--s-5);
-  font: 600 30px / 1.25 var(--font-write);
-  letter-spacing: -0.015em;
-}

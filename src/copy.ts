@@ -31,6 +31,15 @@ export function titleFrom(text: string): string {
   return (sp > 30 ? cut.slice(0, sp) : cut).replace(/[,.;:-]+$/, "");
 }
 
+/** The first words of a text, for naming it in a sentence: `Ask Amra if the Tern…`. */
+export function firstWords(text: string, max = 24): string {
+  const t = plainText(text).replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max + 1);
+  const sp = cut.lastIndexOf(" ");
+  return `${(sp > max / 3 ? cut.slice(0, sp) : t.slice(0, max)).replace(/[\s,.;:!?-]+$/, "")}…`;
+}
+
 export function wordCount(text: string): number {
   return (text.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []).length;
 }

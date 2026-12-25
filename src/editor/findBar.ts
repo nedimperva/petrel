@@ -40,10 +40,45 @@ export function findBar(view: EditorView): Panel {
   caseBox.className = "find-toggle";
   caseBox.textContent = "Aa";
   caseBox.title = "Match case";
-  const hint = document.createElement("span");
-  hint.className = "find-hint";
-  hint.innerHTML = "<kbd>Enter</kbd> next · <kbd>Ctrl Enter</kbd> replace all · <kbd>Esc</kbd>";
-  dom.append(find, info, put, caseBox, hint);
+  // What Enter does in the field you are in, as words to click too.
+  const act = (key: string, name: string, run: () => void) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "act";
+    for (const [cls, text] of [
+      ["act-key", key],
+      ["act-name", name],
+    ]) {
+      const s = document.createElement("span");
+      s.className = cls;
+      s.textContent = text;
+      b.append(s);
+    }
+    // The field keeps the focus, so the keys go on.
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("click", () => (run(), show()));
+    return b;
+  };
+  const acts = document.createElement("span");
+  acts.className = "find-acts";
+  const inFind = [act("↵", "Next", () => findNext(view))];
+  const inPut = [act("↵", "Replace", () => replaceNext(view)), act("Ctrl ↵", "Replace all", () => replaceAll(view))];
+  const actsFor = (list: HTMLElement[]) => acts.replaceChildren(...list);
+  const shut = document.createElement("button");
+  shut.type = "button";
+  shut.className = "icon-btn";
+  shut.title = "Close (Esc)";
+  shut.setAttribute("aria-label", "Close find");
+  shut.textContent = "×";
+  shut.addEventListener("click", () => close());
+  dom.append(find, info, put, caseBox, acts, shut);
+  actsFor(inFind);
+  find.addEventListener("focus", () => actsFor(inFind));
+  put.addEventListener("focus", () => actsFor(inPut));
+  const close = () => {
+    closeSearchPanel(view);
+    view.focus();
+  };
 
   let caseSensitive = false;
   const show = () => {
@@ -73,15 +108,14 @@ export function findBar(view: EditorView): Panel {
     caseBox.classList.toggle("on", caseSensitive);
     commit();
   });
-  const keys = (e: KeyboardEvent, inPut: boolean) => {
+  const keys = (e: KeyboardEvent, putting: boolean) => {
     if (e.key === "Escape") {
       e.preventDefault();
-      closeSearchPanel(view);
-      view.focus();
+      close();
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (inPut && (e.ctrlKey || e.metaKey)) replaceAll(view);
-      else if (inPut) replaceNext(view);
+      if (putting && (e.ctrlKey || e.metaKey)) replaceAll(view);
+      else if (putting) replaceNext(view);
       else if (e.shiftKey) findPrevious(view);
       else findNext(view);
       show();
