@@ -200,6 +200,8 @@ export interface TrashItem {
   from: string;
   at: number;
   folder: boolean;
+  /** How a note from the inbox starts (a capture's name is only a time); empty for the rest. */
+  start: string;
 }
 
 export interface AiUsage {

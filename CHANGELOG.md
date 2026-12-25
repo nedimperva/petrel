@@ -49,15 +49,15 @@ section fails. Keep entries short and in the user's language: what changed for t
 - `Ctrl /` shows every shortcut on one screen, in four columns with short names.
 - In Settings › Keys you click a line and press the new keys. A changed one says what it was and can be put back.
 - The trash looks like Ctrl K: the note on the right as you would read it, when each one was deleted, and one line of
-  things to do. `Enter` puts it back and opens it.
+  things to do. `Enter` puts it back and opens it. A capture is listed by its words, not by the time it was made.
 - Two notes side by side are two pages of the same size with a thin line between. The one you were in does not move.
   The other is read until you click in it, and `Ctrl .` or `Ctrl H` puts it away to show the margin.
 - A note's line in a list says its open tasks, or its first words without marks and chords. A pin is a small mark, and
   the circle that picks a row is beside its age.
 - Find and replace is a line of the page with buttons for Next, Replace and Replace all. A prompt with blanks run on a
   note is filled in in its own text, as on its card.
-- Fixed: selected text can be read on dark paper while you write, and the title bar names the right collection for a note
-  opened from the week.
+- Fixed: selected text can be read on dark paper while you write, the title bar names the right collection for a note
+  opened from the week, and Open tasks no longer counts a note changed in two places twice.
 
 ## 0.6.0
 

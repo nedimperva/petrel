@@ -62,7 +62,8 @@ pub(crate) fn tasks_in(content: &str) -> Vec<(usize, String)> {
 }
 
 impl Store {
-    /// Every unticked task in every note, the most recently changed notes first.
+    /// Every unticked task in every note, the most recently changed notes first. The other side of a note changed in two
+    /// places is left out: its tasks are the note's own, twice.
     pub fn open_tasks(&self) -> Result<Vec<OpenTask>> {
         let mut stmt = self.conn.prepare(
             "SELECT id, title, folder, modified_at, content FROM notes \
@@ -80,6 +81,9 @@ impl Store {
         let mut out = Vec::new();
         for row in rows {
             let (note_id, title, folder, modified_at, content) = row?;
+            if super::conflicts::copy_of(&title).is_some() {
+                continue;
+            }
             for (line, text) in tasks_in(&content) {
                 out.push(OpenTask {
                     note_id,
@@ -163,6 +167,15 @@ mod tests {
         s.take_task(n.id, bank.line, &bank.text).unwrap();
         assert_eq!(s.peek_note(n.id).unwrap().body, "09:00 plan\n- [ ] milk\n");
         assert!(s.take_task(n.id, bank.line, &bank.text).is_err());
+    }
+
+    #[test]
+    fn a_conflict_copy_does_not_count_twice() {
+        let dir = tmp();
+        let mut s = store_in(&dir);
+        s.create_note("", "Week", "- [ ] Dentist\n", &[]).unwrap();
+        s.create_note("", "Week (conflict 2026-11-11 2114)", "- [ ] Dentist\n- [ ] Milk\n", &[]).unwrap();
+        assert_eq!(s.open_tasks().unwrap().len(), 1);
     }
 
     #[test]

@@ -15,8 +15,10 @@ keys; `docs/design/petrel.md` is the design; this file covers state and decision
   `src/library/rowLine.ts`. There is no `<kbd>` and no `Kbd`/`KeyHints` left. The note beside is read until it is clicked.
   A page's handle is undefined once the page is gone (`ref` in `NotePage`), or the title bar names the last note's place.
   About 120 rules in `library.css` are left from the old grid library and unused. JS is 336 kB gz, every chunk together.
-  Tried in a browser against the fake store, light, dark, 820 and 600 px wide; not tried: Windows (the popup's size, the
-  Quick Bar bringing up the main window, paste), a real AI key, the margin's state after a restart.
+  Tried in a browser against the fake store (light, dark, 820 and 600 px wide) and in the real Linux window under Xvfb
+  with `xdotool` (filing, settling, history, trash, the week, two pages, a restart, the Quick Bar bringing up the main
+  window; without a window manager the keys go to the window under the pointer). Not tried: Windows, the trigger popup
+  in another app, paste, a real AI key.
 
 - **Calmer screens (owner said yes to rows 1 and 2, then to the rest, 2026-12-22, canvas
   https://claude.ai/artifact/QfMMkq7SP5SRFUZtESZ3Sd), branch `calmer-screens`:** all nine rows; summary in

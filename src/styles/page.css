@@ -37,6 +37,9 @@
   box-shadow: none !important;
   font: 600 30px/1.25 var(--font-write) !important;
   letter-spacing: -0.015em;
+  /* One line of it: WebKit makes a field as tall as the font asks for, and the title beside would stand higher. */
+  box-sizing: border-box;
+  height: calc(var(--s-7) + 1.25em);
 }
 .title-input::placeholder {
   color: var(--faint);

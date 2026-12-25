@@ -347,6 +347,7 @@ button.rail-find:focus-within .rail-key {
   -webkit-line-clamp: 2;
 }
 .ws-row-meta {
+  position: relative;
   flex: none;
   display: flex;
   align-items: center;
@@ -373,8 +374,11 @@ button.rail-find:focus-within .rail-key {
   font-size: var(--t-sm);
   color: var(--muted);
 }
-/* The circle that picks a row is beside its age, and takes room only while it is shown. */
+/* The circle that picks a row is before its age. On the row you point at it stands over the end of the name, which
+   fades under it: taking room there would wrap a name that just fits, and the rows below would jump. */
 .sel-check {
+  position: absolute;
+  right: calc(100% + 6px);
   display: none;
   place-items: center;
   width: 15px;
@@ -393,9 +397,13 @@ button.rail-find:focus-within .rail-key {
   border-color: var(--accent);
   background: var(--accent);
 }
-.selecting .sel-check,
 .sel-check:focus-visible {
   display: grid;
+}
+.selecting .sel-check {
+  position: static;
+  display: grid;
+  order: -1;
 }
 @media (hover: hover) and (pointer: fine) {
   .ws-row:hover {
@@ -406,6 +414,9 @@ button.rail-find:focus-within .rail-key {
   }
   .ws-row:hover .sel-check {
     display: grid;
+  }
+  .ws-list-rows:not(.selecting) .ws-row:has(.sel-check):hover .ws-row-title {
+    mask-image: linear-gradient(to left, transparent 16px, #000 36px);
   }
 }
 .ws-batch-bar {

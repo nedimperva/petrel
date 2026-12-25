@@ -227,7 +227,7 @@ export default function Settings(p: { section?: Section | "all"; onClose(): void
             <p class="muted small set-note">
               To have it on every computer, turn on <button class="link small" onClick={() => setAt("sync")}>Sync</button> with Google Drive. Keep the folder outside Google Drive for desktop: one sync is enough.
             </p>
-            <p class="muted small set-note">If a note changes in two places, Petrel keeps both and shows a card to settle it. The index lives outside the folder and is rebuilt from it.</p>
+            <p class="muted small set-note">If a note changes in two places, Petrel keeps both, and the inbox shows them until you settle it. The index lives outside the folder and is rebuilt from it.</p>
           </section>
           <section class="set-card">
             <Toggle

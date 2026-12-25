@@ -340,7 +340,8 @@ export default function WorkspaceList(p: {
                       title={isSel() ? undefined : "Pick it, to move or copy several at once"}
                       onClick={(e) => (e.stopPropagation(), toggleItem(n.id, e.shiftKey))}
                     >
-                      {isSel() ? "✓" : ""}
+                      {/* Never empty: without a letter in it the row would line up on the circle's edge. */}
+                      {isSel() ? "✓" : "\u200b"}
                     </button>
                   </span>
                 </div>

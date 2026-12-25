@@ -434,7 +434,7 @@ export function fakeApi(): Api {
     },
     trashItems: async () =>
       [...trash.entries()]
-        .map(([name, t]) => ({ name, title: t.n.title, from: t.n.path, at: t.at, folder: false }))
+        .map(([name, t]) => ({ name, title: t.n.title, from: t.n.path, at: t.at, folder: false, start: t.n.folder === "inbox" ? t.n.body.slice(0, 240) : "" }))
         .sort((a, b) => b.at - a.at),
     trashPeek: async (name) => trash.get(name)?.n.body.slice(0, 4000) ?? "",
     trashRestore: async (name) => {

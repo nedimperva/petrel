@@ -242,6 +242,8 @@ export default function App() {
     lastGo = Date.now();
     if (stage().kind === "note") await page?.flush();
     if (next.id !== null && next.id === beside()) await closeBeside(false);
+    // The history was asked for one note: the next one opens as it is, not as it was.
+    if (inspector() === "history" && next.id !== current()?.id) showMargin(null);
     setReadMode(false);
     setStage({ kind: "note", ...next });
     setRev((r) => r + 1);

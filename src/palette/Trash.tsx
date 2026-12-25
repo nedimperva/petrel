@@ -4,7 +4,10 @@
 
 import { createEffect, createMemo, createSignal, For, on, onMount, Show } from "solid-js";
 import { api, errText, type TrashItem } from "../api";
+import { calledBy, isCapture } from "../inbox/file";
+import { titleLine } from "../inbox/quote";
 import { listName } from "../journal/days";
+import { plainTitle } from "../notes/conflict";
 import { previewLines } from "../notes/plain";
 import { Act, agoShort, folderName, say } from "../ui";
 
@@ -33,7 +36,7 @@ export default function Trash(p: { onClose(): void; onOpen(id: number): void; on
 
   const shown = createMemo(() => {
     const words = q().toLowerCase().split(/\s+/).filter(Boolean);
-    return (items() ?? []).filter((t) => words.every((w) => `${t.title} ${t.from}`.toLowerCase().includes(w)));
+    return (items() ?? []).filter((t) => words.every((w) => `${t.title} ${t.from} ${t.start}`.toLowerCase().includes(w)));
   });
   const sel = () => shown()[i()];
   createEffect(on(i, () => list?.querySelector(".palette-row.on")?.scrollIntoView({ block: "nearest" }), { defer: true }));
@@ -52,8 +55,11 @@ export default function Trash(p: { onClose(): void; onOpen(id: number): void; on
     ),
   );
   const folderOf = (t: TrashItem) => (t.from.includes("/") ? t.from.slice(0, t.from.lastIndexOf("/")) : "");
-  /** A day's page has its day for a name, as in every list. */
-  const nameOf = (t: TrashItem) => (t.folder ? folderName(t.title) : listName({ folder: folderOf(t), title: t.title }));
+  const asNote = (t: TrashItem) => ({ folder: folderOf(t), title: t.title, body: t.start });
+  const capture = (t: TrashItem) => !t.folder && isCapture(asNote(t));
+  /** A day's page has its day for a name and a capture its own first line, as in every list. */
+  const nameOf = (t: TrashItem) =>
+    t.folder ? folderName(t.title) : capture(t) ? titleLine(t.start) || "An empty capture" : plainTitle(listName(asNote(t)));
   const count = () => {
     const n = shown().length;
     return !items() || !n ? "" : n === 1 ? `1 ${shown()[0].folder ? "collection" : "note"}` : shown().some((t) => t.folder) ? `${n} things` : `${n} notes`;
@@ -64,7 +70,7 @@ export default function Trash(p: { onClose(): void; onOpen(id: number): void; on
     try {
       const id = await (await api()).trashRestore(t.name);
       p.onChanged();
-      say(`Put back ${nameOf(t)}`);
+      say(`Put back ${capture(t) ? calledBy(asNote(t)) : nameOf(t)}`);
       if (id !== null) (p.onClose(), p.onOpen(id));
       else void load();
     } catch (e) {
@@ -119,7 +125,9 @@ export default function Trash(p: { onClose(): void; onOpen(id: number): void; on
             <Show when={sel()}>
               {(t) => (
                 <article class="palette-peek" aria-label={`Preview of ${nameOf(t())}`}>
-                  <h2 class="peek-title">{nameOf(t())}</h2>
+                  <Show when={!capture(t())}>
+                    <h2 class="peek-title">{nameOf(t())}</h2>
+                  </Show>
                   <For each={previewLines(peek()).slice(0, 30)}>
                     {(l) => (
                       <p class={`peek-text peek-${l.kind}`} style={l.depth ? { "padding-left": `${l.depth * 18}px` } : undefined}>
