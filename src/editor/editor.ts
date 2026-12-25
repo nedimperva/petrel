@@ -181,7 +181,8 @@ const theme = EditorView.theme({
   ".cm-line": { padding: "0" },
   ".cm-activeLine": { backgroundColor: "transparent" },
   ".cm-cursor": { borderLeftColor: "var(--accent)", borderLeftWidth: "2px" },
-  ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "var(--accent-soft)" },
+  // As long as the editor's own rule, or its pale violet wins while you write: on dark paper the words were gone in it.
+  ".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": { backgroundColor: "var(--accent-soft)" },
   ".cm-placeholder": { color: "var(--faint)", fontStyle: "normal" },
   ".cm-panels": { backgroundColor: "var(--sunk)", color: "var(--ink-2)", borderColor: "var(--line)" },
   ".cm-panels-top": { borderBottom: "1px solid var(--line)" },

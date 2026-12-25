@@ -56,6 +56,8 @@ section fails. Keep entries short and in the user's language: what changed for t
   the circle that picks a row is beside its age.
 - Find and replace is a line of the page with buttons for Next, Replace and Replace all. A prompt with blanks run on a
   note is filled in in its own text, as on its card.
+- Fixed: selected text can be read on dark paper while you write, and the title bar names the right collection for a note
+  opened from the week.
 
 ## 0.6.0
 

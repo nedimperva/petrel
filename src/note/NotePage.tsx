@@ -99,7 +99,8 @@ interface Props {
   /** The week, from today's margin. */
   onWeek?(): void;
   onAiSetup(): void;
-  ref(h: NotePageHandle): void;
+  /** The page's handle, and undefined once the page is gone: what is asked of it then would be about the last note. */
+  ref(h: NotePageHandle | undefined): void;
 }
 
 /** Said under the change: `Tidied by Claude`. */
@@ -176,6 +177,7 @@ export default function NotePage(p: Props) {
     running = null;
   };
   onCleanup(stopRunning);
+  onCleanup(() => p.ref(undefined));
 
   /** The day this page is, if it is a day's page: from the view, or from the note that was opened. */
   const dayPage = (): string | null => {
