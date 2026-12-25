@@ -96,6 +96,8 @@ interface Props {
   day?: string | null;
   /** Go to another day's page. */
   onDay?(day: string): void;
+  /** The week, from today's margin. */
+  onWeek?(): void;
   onAiSetup(): void;
   ref(h: NotePageHandle): void;
 }
@@ -806,11 +808,8 @@ export default function NotePage(p: Props) {
     if (key === "Enter" && past.at() >= 0) return () => void past.restore();
     return null;
   };
-  /** Back to writing, or to the margin the history was opened from. */
-  let beforePast: "about" | null = null;
-  createEffect(on(() => p.inspector, (now, was) => (beforePast = now === "history" ? (was === "about" ? "about" : null) : null)));
   const closePast = () => {
-    swap(() => p.onInspector?.(beforePast));
+    swap(() => p.onInspector?.(null));
     view().focus();
   };
 
@@ -822,6 +821,11 @@ export default function NotePage(p: Props) {
       e.preventDefault();
       e.stopPropagation();
       return act();
+    }
+    if (pastOpen() && !onPage() && e.key === "Escape" && !document.querySelector(".scrim, .menu")) {
+      e.preventDefault();
+      e.stopPropagation();
+      return closePast();
     }
     if (explain() && e.key === "Escape") {
       e.preventDefault();
@@ -981,7 +985,7 @@ export default function NotePage(p: Props) {
               fallback={
                 <>
                   <Show when={dayPage()}>
-                    {(d) => <DayMargin day={d()} state={day} onDay={(x) => p.onDay?.(x)} onOpen={p.onOpen} />}
+                    {(d) => <DayMargin day={d()} state={day} onDay={(x) => p.onDay?.(x)} onOpen={p.onOpen} onWeek={p.onWeek} />}
                   </Show>
                   <Show when={!dayPage() && heads().length}>
                     <section aria-label="On this page">

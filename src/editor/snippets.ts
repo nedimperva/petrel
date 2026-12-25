@@ -156,8 +156,9 @@ export async function snippetCompletions(ctx: CompletionContext): Promise<Comple
   const options: Completion[] = matchSnippets(list, typed)
     .slice(0, 16)
     .map((s, i) => ({
-      label: `;${s.trigger}`,
-      detail: s.version ? `${s.title} · ${s.version}` : s.title,
+      label: s.version ? `${s.title}, ${s.version}` : s.title,
+      detail: `;${s.trigger}`,
+      type: "trigger",
       info: s.body.length > 160 ? `${s.body.slice(0, 160)}…` : s.body,
       boost: 99 - i,
       apply: (view, _c, f, to) => applySnippet(view, s, f, to),

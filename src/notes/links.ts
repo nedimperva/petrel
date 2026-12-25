@@ -18,6 +18,8 @@ import {
 import type { LinkTarget, Resolved } from "../api";
 
 import { isReading } from "../editor/reading";
+import { listName } from "../journal/days";
+import { folderName } from "../ui";
 import { type ParsedLink, parseLinks } from "./parse";
 
 export { type ParsedLink, parseInner, parseLinks } from "./parse";
@@ -48,21 +50,49 @@ function linkAt(view: EditorView, pos: number): ParsedLink | undefined {
   return parseLinks(line.text, line.from).find((l) => l.from <= pos && pos <= l.to);
 }
 
-/** The look of a suggestion list (`[[`, and the capture window's `#` and `>`). It lives here, not in styles.css:
- * CodeMirror's base theme is scoped and would win. */
+/** The look of a suggestion list (`[[`, `;`, and `@` in the capture): the one small menu, `.menu.mini`, under the
+ * word you type. It lives here, not in a style file: CodeMirror's base theme is scoped and would win. */
 export const completionTheme = EditorView.theme({
   ".cm-tooltip.cm-tooltip-autocomplete": {
     border: "none",
     borderRadius: "var(--r-lg)",
     background: "var(--raised)",
-    boxShadow: "var(--shadow), 0 0 0 1px var(--line)",
-    padding: "var(--s-1)",
+    boxShadow: "var(--shadow-lg), 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent)",
+    padding: "6px",
   },
-  ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "var(--font-ui)", fontSize: "var(--t-md)", lineHeight: "1.4", maxHeight: "320px" },
-  ".cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "6px 10px", borderRadius: "var(--r-md)" },
-  ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { background: "var(--accent-soft)", color: "var(--ink)" },
-  ".cm-completionDetail": { marginLeft: "var(--s-3)", fontStyle: "normal", color: "var(--faint)" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "var(--font-ui)", width: "288px", maxWidth: "calc(100vw - 36px)", minWidth: "0", maxHeight: "324px" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li": {
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    height: "32px",
+    boxSizing: "border-box",
+    padding: "0 12px",
+    borderRadius: "6px",
+    fontSize: "var(--t-md)",
+    lineHeight: "1.4",
+    color: "var(--ink)",
+  },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { background: "var(--hover)", color: "var(--ink)" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > completion-section": { padding: "10px 12px 4px", border: "0", opacity: "1", fontSize: "var(--t-xs)", color: "var(--muted)" },
+  ".cm-completionLabel": { flex: "0 1 auto", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis" },
+  ".cm-completionDetail": { flex: "none", maxWidth: "50%", margin: "0 0 0 auto", overflow: "hidden", textOverflow: "ellipsis", fontStyle: "normal", fontSize: "var(--t-xs)", color: "var(--muted)" },
+  ".is-trigger .cm-completionDetail": { color: "var(--accent-ink)" },
+  ".cm-tooltip.cm-completionInfo": {
+    border: "none",
+    margin: "0 6px",
+    padding: "10px 14px",
+    borderRadius: "var(--r-lg)",
+    background: "var(--raised)",
+    boxShadow: "var(--shadow-lg), 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent)",
+    font: "400 var(--t-md) / 1.55 var(--font-write)",
+    color: "var(--ink-2)",
+    whiteSpace: "pre-wrap",
+  },
 });
+
+/** What every suggestion list is set up with. */
+export const smallMenu = { icons: false, optionClass: (c: Completion) => (c.type ? `is-${c.type}` : "") };
 
 export function linkExtensions(o: LinkOptions): Extension {
   const cache = new Map<string, Resolved | "pending">();
@@ -171,8 +201,8 @@ export function linkExtensions(o: LinkOptions): Extension {
       const twice = t.kind === "note" && (titles.get(t.title.toLowerCase()) ?? 0) > 1 && t.folder;
       const link = t.kind === "draft" ? (titles.has(t.title.toLowerCase()) ? `d:${t.title}` : t.title) : twice ? `${t.folder}/${t.title}` : t.title;
       return {
-        label: t.title,
-        detail: t.kind === "note" ? t.folder || "notes" : `draft · ${t.folder}`,
+        label: t.kind === "note" ? listName(t) : t.title,
+        detail: t.kind === "note" ? folderName(t.folder) : "Draft",
         type: t.kind,
         // Notes first, as typed; the engine already ordered each group.
         boost: (t.kind === "note" ? 50 : 0) - i * 0.01,
@@ -182,7 +212,7 @@ export function linkExtensions(o: LinkOptions): Extension {
     const q = text.trim();
     if (o.create && q && !targets.some((t) => t.kind === "note" && t.title.toLowerCase() === q.toLowerCase())) {
       options.push({
-        label: `Create note “${q}”`,
+        label: `New note “${q}”`,
         type: "create",
         boost: -99,
         apply: (view, _c, f, to) => {
@@ -197,7 +227,7 @@ export function linkExtensions(o: LinkOptions): Extension {
   return [
     draw,
     hover,
-    autocompletion({ override: [complete, ...(o.more ?? [])], icons: false, activateOnTyping: true }),
+    autocompletion({ override: [complete, ...(o.more ?? [])], ...smallMenu, activateOnTyping: true }),
     completionTheme,
     keymap.of([
       { key: "Alt-Enter", run: follow },

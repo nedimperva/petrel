@@ -1,76 +1,4 @@
-/* Panels and menus: the week, Ctrl K, the AI menu, tasks, keys. The main window only. */
-
-/* ---- the week -------------------------------------------------------------------------------------------- */
-
-.week {
-  width: min(680px, calc(100vw - 32px));
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-5);
-}
-.week section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-.week-bar {
-  display: flex;
-  gap: 2px;
-  height: 10px;
-  border-radius: var(--r-sm);
-  overflow: hidden;
-}
-.week-bar span {
-  background: var(--hue);
-}
-.week-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2) var(--s-4);
-  font-size: var(--t-sm);
-  color: var(--ink-2);
-}
-.week-legend .dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: var(--hue);
-}
-.week-prose p {
-  margin: 0 0 var(--s-2);
-  font: 400 var(--t-lg)/1.7 var(--font-write);
-}
-.week-prose .link {
-  font: inherit;
-}
-.week-ask {
-  display: flex;
-  gap: var(--s-3);
-  padding: var(--s-3) var(--s-4);
-  background: var(--accent-wash);
-  border-radius: var(--r-md);
-  color: var(--ink-2);
-}
-.week-ask p {
-  margin: 0;
-  font: var(--t-md) / 1.6 var(--font-ui);
-}
-.week-task {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s-3);
-  font-size: var(--t-rd);
-}
-.week-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2) var(--s-5);
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--t-xs);
-}
+/* Panels and menus: Ctrl K, the AI menu, tasks, keys. The main window only. */
 
 /* ---- Ctrl K filters -------------------------------------------------------------------------------------- */
 
@@ -210,7 +138,7 @@
     border-color: var(--accent);
   }
 }
-/* ---- one overlay that grows into a panel: Ctrl K, tasks, the week -------------------------------- */
+/* ---- one overlay that grows into a panel: Ctrl K, tasks -------------------------------- */
 
 .scrim.top > .panel {
   max-height: 78vh;

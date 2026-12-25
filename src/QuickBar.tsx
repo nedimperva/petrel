@@ -31,13 +31,13 @@ import { placeRows, targetLabel, type Row, type Target } from "./inbox/Destinati
 import { fileCapture, filedCounts } from "./inbox/file";
 import { lastLine, quoteBlock, titleLine } from "./inbox/quote";
 import { pickRoute, strip, tokens, typingToken } from "./inbox/route";
-import { dayOptions, dayTitle, dayWord, today } from "./journal/days";
+import { dayOptions, dayShort, dayWord, dayWords, listName, today } from "./journal/days";
 import { keyLabel, matches } from "./keys";
 import { kindOf } from "./library/Card";
 import { toCopy, topOf } from "./library/faces";
 import Mark, { faces, loadFaces } from "./library/Mark";
 import { blankNames, codePreview, highlightParts, subOf } from "./library/preview";
-import { completionTheme } from "./notes/links";
+import { completionTheme, smallMenu } from "./notes/links";
 import { createNoteSaver, type SaveState } from "./notes/saver";
 import { fold } from "./palette/match";
 import { applyPrefs, parsePrefs } from "./settings/prefs";
@@ -485,7 +485,7 @@ export default function QuickBar() {
         pictureExtensions(() => "inbox"),
         cleanPaste(() => say("Pasted as Markdown. Ctrl Z for plain text.")),
         snippetAutoExpand,
-        autocompletion({ override: [snippetCompletions], icons: false }),
+        autocompletion({ override: [snippetCompletions], ...smallMenu }),
         completionTheme,
       ]);
     }
@@ -525,22 +525,22 @@ export default function QuickBar() {
     };
     const fs = folders.filter((f) => !w || f.toLowerCase().includes(w));
     const days = dayOptions(w).map((d) => ({
-      label: `@${d.word}`,
-      detail: d.day === today() ? "Today's page" : `${dayTitle(d.day)}'s page`,
+      label: dayWords(d.word, d.day),
+      detail: dayShort(d.day),
       apply: pick({ kind: "day", date: d.day }),
     }));
     const ns = w ? (await (await api()).findNotes(t.word.replace(/-/g, " "), 6)).filter((n) => n.folder !== "inbox" && n.id !== note()?.id) : [];
     const options: Completion[] = [
       ...days,
-      ...fs.map((f) => ({ label: `@${f}`, detail: "collection", apply: pick({ kind: "folder", folder: f }) })),
-      ...ns.map((n) => ({ label: `@${n.title}`, detail: folderName(n.folder), section: "Add to the end of", apply: pick({ kind: "note", id: n.id, title: n.title }) })),
+      ...fs.map((f) => ({ label: f, apply: pick({ kind: "folder", folder: f }) })),
+      ...ns.map((n) => ({ label: listName(n), detail: folderName(n.folder), section: "Add to the end of", apply: pick({ kind: "note", id: n.id, title: n.title }) })),
     ];
     if (w && !folders.some((f) => f.toLowerCase() === w) && !days.length && !ns.length) {
       const make = pick({ kind: "folder", folder: t.word });
       const sure = armed === t.word;
       options.push({
-        label: `@${t.word}`,
-        detail: sure ? `Enter again: new collection “${t.word}”` : `new collection “${t.word}”?`,
+        label: `New collection “${t.word}”`,
+        detail: sure ? "Enter again" : "",
         apply: (view, comp, a, b) => {
           if (armed === t.word) return make(view, comp, a, b);
           armed = t.word;
@@ -674,7 +674,7 @@ export default function QuickBar() {
       pictureExtensions(() => "inbox"),
       cleanPaste(() => say("Pasted as Markdown. Ctrl Z for plain text.")),
       snippetAutoExpand,
-      autocompletion({ override: [suggestRoute, snippetCompletions], activateOnTyping: true, icons: false, closeOnBlur: true }),
+      autocompletion({ override: [suggestRoute, snippetCompletions], activateOnTyping: true, ...smallMenu, closeOnBlur: true }),
       completionTheme,
     ]);
     const s = await api();

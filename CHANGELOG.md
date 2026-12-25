@@ -36,6 +36,11 @@ section fails. Keep entries short and in the user's language: what changed for t
   leaves it, and where there are several texts they are listed in the margin for ↑ ↓.
 - A note changed in two places opens like any other from the inbox, and by itself after the last capture. b keeps both.
 - When Claude has nothing to change, it says so instead of offering the same text.
+- The week is a page in the journal, opened from Today's margin or Ctrl K. What you wrote is one sentence whose words open
+  their lists, open tasks tick where they stand, and Claude looks back only when you press Enter.
+- The margin beside a note stays open or closed as you left it, also after a restart. Closing History shows it again.
+- A day is written one way everywhere: Friday 25 December as a title, Fri 25 Dec in a list.
+- The lists for `@`, `[[` and `;` look like the other small menus, and say names and days instead of codes.
 
 ## 0.6.0
 

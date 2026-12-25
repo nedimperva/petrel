@@ -187,7 +187,7 @@ export function DayHead(p: { day: string; onDay(day: string): void }) {
 /** Folded until asked for, and then as it was left while Petrel is open: the day changes under it. */
 const [monthOpen, setMonthOpen] = createSignal(false);
 
-export function DayMargin(p: { day: string; state: DayState; onDay(day: string): void; onOpen(id: number): void }) {
+export function DayMargin(p: { day: string; state: DayState; onDay(day: string): void; onOpen(id: number): void; onWeek?(): void }) {
   const [viewedMonth, setViewedMonth] = createSignal(p.day);
   createEffect(on(() => p.day, (d) => setViewedMonth(d)));
 
@@ -241,8 +241,13 @@ export function DayMargin(p: { day: string; state: DayState; onDay(day: string):
         </section>
       </Show>
       <section class="day-month-box" aria-label="Calendar">
+        <Show when={p.day === today() && p.onWeek}>
+          <button type="button" class="day-row" title="What you wrote and what is still open, from the last seven days" onClick={() => p.onWeek?.()}>
+            This week <Chevron d={RIGHT} />
+          </button>
+        </Show>
         <div class="day-month-head">
-          <button type="button" class="day-month-name" aria-expanded={monthOpen()} onClick={() => setMonthOpen(!monthOpen())}>
+          <button type="button" class="day-row" aria-expanded={monthOpen()} onClick={() => setMonthOpen(!monthOpen())}>
             {month()} <Chevron d={monthOpen() ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
           </button>
           <Show when={monthOpen()}>

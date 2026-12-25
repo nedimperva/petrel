@@ -86,11 +86,12 @@ export function monthGrid(day: string): (string | null)[] {
   return out;
 }
 
-/** The last seven days up to now: from local midnight six days ago. */
+/** The last seven days up to now, from local midnight six days ago: `Sat 19 to Fri 25 December`. */
 export function lastWeek(now = new Date()): { from: number; to: number; label: string } {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
-  const fmt = (x: Date) => x.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-  return { from: start.getTime(), to: now.getTime() + 1, label: `${fmt(start)} to ${fmt(now)}` };
+  const day = (x: Date) => `${weekday(x, true)} ${x.getDate()}`;
+  const from = start.getMonth() === now.getMonth() ? day(start) : `${day(start)} ${monthTitle(start, now)}`;
+  return { from: start.getTime(), to: now.getTime() + 1, label: `${from} to ${day(now)} ${monthTitle(now, now)}` };
 }
 
 /** ISO week name for the week page's file: `2026-W46`. */
@@ -153,6 +154,13 @@ export function dayOptions(typed: string, now = new Date()): { word: string; day
   const exact = !out.length && w ? dayWord(w, now) : null;
   if (exact) out.push({ word: typed, day: exact });
   return w ? out.slice(0, 4) : out.slice(0, 2);
+}
+
+/** The words for a day in the `@` list, beside its date: `Today`, `Friday`. */
+export function dayWords(word: string, day: string): string {
+  const w = word.toLowerCase();
+  if (["today", "tomorrow", "yesterday"].includes(w)) return w.charAt(0).toUpperCase() + w.slice(1);
+  return weekday(parseDay(day) ?? new Date());
 }
 
 /** The day a task is due: an `@word` in it that names a day (`@fri`, `@nov20`, `@2026-11-20`, `@tomorrow`). A

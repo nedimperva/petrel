@@ -276,17 +276,12 @@
   font: var(--t-md) / 1.45 var(--font-ui);
   color: var(--ink);
 }
-.cm-tooltip:has(.link-card),
-.cm-tooltip-autocomplete {
+.cm-tooltip:has(.link-card) {
   border: none !important;
   border-radius: var(--r-lg);
   background: var(--raised) !important;
   box-shadow: var(--shadow-lg), 0 0 0 1px var(--line);
   overflow: hidden;
-}
-.cm-tooltip-autocomplete > ul > li[aria-selected] {
-  background: var(--accent-soft) !important;
-  color: var(--ink) !important;
 }
 .link-card-where,
 .link-card-hint {

@@ -58,6 +58,7 @@ type Stage =
   | { kind: "note"; id: number | null; folder: string; day?: string; focus?: boolean }
   | { kind: "copy"; id: number; folder: string }
   | { kind: "settle"; conflict: Conflict }
+  | { kind: "week" }
   | { kind: "inbox-clear" };
 
 /** A page to come back to. */
@@ -65,6 +66,7 @@ interface Spot {
   id: number | null;
   folder: string;
   day?: string;
+  week?: true;
   /** What it is called, for "Back to …". */
   name: string;
 }
@@ -72,6 +74,9 @@ interface Spot {
 const NEW_FOLDER = "inbox";
 const RESUME_MS = 10 * 60 * 1000;
 const SIDEBAR_DOCK_PX = 900;
+/** The window from which the margin has room beside the text, with the sidebar and without it (`margin.css`). */
+const MARGIN_BESIDE_PX = 1192;
+const MARGIN_ALONE_PX = 1180;
 const RECENT_MAX = 12;
 const SWITCH_SHOW_MS = 280;
 const LATER_KEY = "ui.review.later";
@@ -101,6 +106,18 @@ export default function App() {
   let taskLine: string | null = null;
   const [readMode, setReadMode] = createSignal(false);
   const [inspector, setInspector] = createSignal<"about" | "history" | null>(null);
+  /** The history lies over the margin: closing it shows the margin again when that was open. */
+  let underHistory = false;
+  /** The margin, remembered for the next start. */
+  const showMargin = (what: "about" | "history" | null) => {
+    if (what === "history") underHistory = inspector() === "about";
+    else if (what === null && inspector() === "history" && underHistory) what = "about";
+    setInspector(what);
+    if (what !== "history") void api().then((s) => s.setUiSetting("ui.about", what ? "1" : "0")).catch(() => {});
+  };
+  /** Beside the text, where it is part of the page; else it lies over the text, and Esc puts it away. */
+  const marginFits = () => innerWidth >= (docked() ? MARGIN_BESIDE_PX : MARGIN_ALONE_PX);
+  const toggleAbout = () => showMargin(inspector() === "about" ? null : "about");
   const [bar, setBar] = createSignal<"all" | "notes" | "beside" | "about" | null>(null);
   const [asking, setAsking] = createSignal<{ id: number; title: string; ask?: string } | null>(null);
   const [askAll, setAskAll] = createSignal("");
@@ -159,7 +176,6 @@ export default function App() {
   const [moving, setMoving] = createSignal<{ note: Note; anchor?: Anchor } | null>(null);
   const [movingMany, setMovingMany] = createSignal<NoteSummary[] | null>(null);
   const [facing, setFacing] = createSignal<string | null>(null);
-  const [week, setWeek] = createSignal(false);
   const [trashOpen, setTrash] = createSignal(false);
   const [keysOpen, setKeysOpen] = createSignal(false);
   const [laterMap, setLaterMap] = createSignal<Record<string, number>>({});
@@ -182,7 +198,7 @@ export default function App() {
 
   let barClosedAt = 0;
   let lastGo = 0;
-  const panels = { week: false, trash: false };
+  const panels = { trash: false };
   const openPanel = (which: keyof typeof panels, set: (on: boolean) => void) => {
     panels[which] = Date.now() - barClosedAt < 400;
     set(true);
@@ -224,15 +240,17 @@ export default function App() {
     if (st.kind === "note") await page?.flush();
     picked = false;
     if (pane() !== null) return;
+    if (st.kind === "week") return void setCameFrom({ id: null, folder: JOURNAL, week: true, name: "This week" });
     const n = current();
     const day = onDay() ?? undefined;
-    if (st.kind === "note") setCameFrom({ id: n?.id ?? null, folder: n?.folder ?? st.folder, day, name: day ? listName({ folder: JOURNAL, title: day }) : (n && listName(n)) || "the new page" });
+    if (st.kind === "note") setCameFrom({ id: n?.id ?? null, folder: n?.folder ?? st.folder, day, name: day ? (day === today() ? "Today" : listName({ folder: JOURNAL, title: day })) : (n && listName(n)) || "the new page" });
   };
 
   /** Back to the page the list was opened from, the cursor where it was. */
   const goBack = async () => {
     const to = cameFrom();
     setCameFrom(null);
+    if (to?.week) return showWeek();
     if (to && stage().kind === "note" && (current()?.id ?? null) === to.id && (onDay() ?? undefined) === to.day) return page?.focus();
     if (to?.day) return openDay(to.day);
     if (to && to.id === null) return newNote(to.folder);
@@ -281,6 +299,29 @@ export default function App() {
     setPane(null);
     const n = await (await api()).dayNote(day).catch(() => null);
     return setNoteStage({ id: n?.id ?? null, folder: JOURNAL, day, focus: true });
+  };
+
+  /** The week, as a page. Esc on it goes back to the page it was opened from, also after a look at one of its lists. */
+  let beforeWeek: Spot | null = null;
+  const [weekBack, setWeekBack] = createSignal("the page");
+  const showWeek = () => {
+    lastGo = Date.now();
+    setPane(null);
+    setReadMode(false);
+    setStage({ kind: "week" });
+  };
+  const openWeek = async () => {
+    if (stage().kind === "week" && pane() === null) return;
+    await markPage();
+    const from = cameFrom();
+    if (!from?.week) (beforeWeek = from), setWeekBack(from?.name ?? "the page");
+    setCameFrom(null);
+    showWeek();
+  };
+  const leaveWeek = () => {
+    setCameFrom(beforeWeek);
+    beforeWeek = null;
+    void goBack();
   };
 
   const openPlace = async (place: string) => {
@@ -379,6 +420,7 @@ export default function App() {
     if (pn?.kind === "tasks") return "tasks";
     if (pn?.kind === "list") return pn.place === "inbox" ? "inbox" : (pn.place as Place);
     const st = stage();
+    if (st.kind === "week") return `c:${JOURNAL}`;
     if (st.kind === "note" && (st.day === today() || onDay() === today())) return "today";
     const f = noteFolder() ?? (st.kind === "note" && st.folder !== NEW_FOLDER ? st.folder || null : null);
     if (f === "inbox") return "inbox";
@@ -405,7 +447,7 @@ export default function App() {
     if (current()?.id === id) return say("That note is already open here");
     if (stage().kind !== "note") await setNoteStage({ id: null, folder: NEW_FOLDER, focus: true });
     await besideH?.flush();
-    setInspector(null);
+    if (inspector() === "history") showMargin(null);
     setBeside(id);
   }
   async function closeBeside(refocus = true) {
@@ -616,7 +658,7 @@ export default function App() {
     { id: "today", label: "Today", says: "Today’s page in the journal.", also: "journal day", get keys() { return keyLabel("today"); }, run: () => void openDay(today()) },
     { id: "inbox", label: "Inbox", says: "Captures waiting to be filed.", also: "captures review file", run: () => void openPlace("inbox") },
     { id: "tasks", label: "Open tasks", says: "Every box not ticked yet, from all your notes.", also: "todo", run: () => void openTasksPane() },
-    { id: "week", label: "This week", says: "What you wrote, what is still open, and a look back by Claude if you ask.", also: "review look back", run: () => openPanel("week", setWeek) },
+    { id: "week", label: "This week", says: "What you wrote, what is still open, and a look back by Claude if you ask.", also: "review look back", run: () => void openWeek() },
     { id: "trash", label: "Trash", says: "Put back a deleted note, or empty the old ones.", also: "deleted restore bin", run: () => openPanel("trash", setTrash) },
     { id: "copy", label: "Copy as text", says: "This note without its Markdown marks, for a chat box or a form.", also: "plain", when: onNote, run: () => void copy("plain") },
     { id: "copy-md", label: "Copy as Markdown", says: "This note as it is written, with its title.", get keys() { return keyLabel("copyMd"); }, when: onNote, run: () => void copy("markdown") },
@@ -625,7 +667,7 @@ export default function App() {
     { id: "continue", label: "Continue writing", says: "Claude writes the next lines. You see them before anything changes.", also: "ai claude", when: onNote, run: () => page?.ai("continue") },
     { id: "summarize", label: "Summarize", says: "Claude says the note in a few lines.", also: "ai claude short", when: onNote, run: () => page?.ai("summarize") },
     { id: "title", label: "Suggest a title", says: "Claude reads the note and offers a name for it.", also: "ai claude rename", when: onNote, run: () => page?.ai("title") },
-    { id: "related", label: "Related notes", says: "Claude finds the notes that go with this one, in the margin.", also: "ai claude find", when: onNote, run: () => (setInspector("about"), page?.findRelated()) },
+    { id: "related", label: "Related notes", says: "Claude finds the notes that go with this one, in the margin.", also: "ai claude find", when: onNote, run: () => (showMargin("about"), page?.findRelated()) },
     { id: "move", label: "Move", says: "To a collection, onto the end of another note, or to a day.", also: "file", get keys() { return keyLabel("move"); }, when: onNote, run: () => current() && setMoving({ note: current()! }) },
     { id: "task", label: "Make or tick a task", says: "On the line you are on.", also: "todo checkbox", get keys() { return keyLabel("task"); }, when: () => stage().kind === "note", run: () => page?.task() },
     { id: "beside", label: "A note beside", says: "Opens another note next to this one.", also: "split side", get keys() { return keyLabel("beside"); }, run: () => setTimeout(() => setBar("beside")) },
@@ -641,8 +683,8 @@ export default function App() {
       },
     },
     { id: "pin", label: "Pin", says: "Keeps this note in the sidebar, or takes it out again.", also: "unpin", when: onNote, run: () => current() && void pinOne(current()!) },
-    { id: "inspector", label: "About this note", says: "Its headings and links, beside the text.", also: "margin outline", get keys() { return keyLabel("inspector"); }, when: () => stage().kind === "note", run: () => setInspector(inspector() ? null : "about") },
-    { id: "history", label: "History", says: "Earlier texts of this note, to look at or bring back.", also: "versions restore", get keys() { return keyLabel("history"); }, when: onNote, run: () => setInspector(inspector() === "history" ? null : "history") },
+    { id: "inspector", label: "About this note", says: "Its headings and links, beside the text.", also: "margin outline", get keys() { return keyLabel("inspector"); }, when: () => stage().kind === "note", run: toggleAbout },
+    { id: "history", label: "History", says: "Earlier texts of this note, to look at or bring back.", also: "versions restore", get keys() { return keyLabel("history"); }, when: onNote, run: () => showMargin(inspector() === "history" ? null : "history") },
     { id: "read", label: "Read", says: "The same page with nothing to type on.", also: "reading view", get keys() { return keyLabel("read"); }, when: onNote, run: () => setReadMode(!readMode()) },
     { id: "delete", label: "Delete", says: "Puts this note in the trash. z puts it back.", also: "remove trash", when: onNote, run: () => current() && void trashNote(current()!) },
     { id: "rescan", label: "Look for changes", says: "Reads the folder again, for files changed outside Petrel.", also: "scan refresh sync", run: () => void rescan(true) },
@@ -673,7 +715,7 @@ export default function App() {
     }
   }
 
-  const overlay = () => !!(bar() || settings() || moving() || movingMany() || facing() || week() || trashOpen() || keysOpen());
+  const overlay = () => !!(bar() || settings() || moving() || movingMany() || facing() || trashOpen() || keysOpen());
 
   const earlyKey = (e: KeyboardEvent) => {
     const mod = e.ctrlKey || e.metaKey;
@@ -709,8 +751,8 @@ export default function App() {
     else if (matches(e, "new")) void newNote();
     else if (matches(e, "library")) void (pane()?.kind === "list" ? leaveList() : openPlace(lastPlace()));
     else if (matches(e, "settings")) setSettings("all");
-    else if (matches(e, "inspector") && stage().kind === "note") setInspector(inspector() ? null : "about");
-    else if (matches(e, "history") && onNote()) setInspector(inspector() === "history" ? null : "history");
+    else if (matches(e, "inspector") && stage().kind === "note") toggleAbout();
+    else if (matches(e, "history") && onNote()) showMargin(inspector() === "history" ? null : "history");
     else if (matches(e, "read") && onNote()) setReadMode(!readMode());
     else if (matches(e, "move") && onNote()) setMoving({ note: current()! });
     else if (e.altKey && !mod && (e.key === "ArrowLeft" || e.key === "ArrowRight") && onDay()) {
@@ -723,8 +765,8 @@ export default function App() {
     } else if (e.key === "Escape" && readMode()) {
       setReadMode(false);
       page?.focus();
-    } else if (e.key === "Escape" && inspector() !== null && !typing(e)) {
-      setInspector(null);
+    } else if (e.key === "Escape" && inspector() !== null && stage().kind === "note" && beside() === null && !marginFits() && !typing(e)) {
+      showMargin(null);
       page?.focus();
     } else if (e.key === "Escape" && beside() !== null && !e.defaultPrevented && !document.querySelector(".scrim, .menu, .explain")) {
       void closeBeside();
@@ -782,6 +824,8 @@ export default function App() {
     const stored = await s.uiSettings().catch(() => ({}) as Record<string, string>);
     sidePref = stored["ui.sidebar"] !== "0";
     setSideOn(sidePref && innerWidth >= SIDEBAR_DOCK_PX);
+    // The margin as it was left, when it has room of its own: over the text it only comes when asked for.
+    if (stored["ui.about"] === "1" && marginFits()) setInspector("about");
     setCustomKeys(parseKeyMap(stored["ui.keys"] ?? "{}"));
     setLaterMap(parseLater(stored[LATER_KEY]));
     startSteps(stored[STEPS_KEY], (k, v) => s.setUiSetting(k, v));
@@ -855,6 +899,7 @@ export default function App() {
     if (st.kind === "inbox-clear") return "Inbox";
     if (st.kind === "copy") return folderName(st.folder);
     if (st.kind === "settle") return folderName(st.conflict.folder);
+    if (st.kind === "week") return folderName(JOURNAL);
     return folderName(onDay() ? JOURNAL : (noteFolder() ?? st.folder));
   };
 
@@ -957,8 +1002,8 @@ export default function App() {
           onNote={onNote() && !settings()}
           besideOpen={beside() !== null}
           onBeside={() => (beside() !== null ? void closeBeside() : setBar("beside"))}
-          aboutOpen={inspector() !== null}
-          onAbout={() => setInspector(inspector() ? null : "about")}
+          aboutOpen={inspector() !== null && beside() === null}
+          onAbout={toggleAbout}
         />
 
         {/* Main Direct Stage */}
@@ -1006,6 +1051,20 @@ export default function App() {
               )}
             </Show>
 
+            <Show when={stage().kind === "week"}>
+              <Week
+                rev={rev()}
+                aiReady={ai().ready}
+                disabled={overlay()}
+                back={weekBack()}
+                onBack={leaveWeek}
+                onOpen={(id) => void open(id)}
+                onPlace={(place) => void (place === "tasks" ? openTasksPane() : openPlace(place))}
+                onAiSetup={() => setSettings("ai")}
+                onChanged={() => setRev((r) => r + 1)}
+              />
+            </Show>
+
             <Show when={settleStage()} keyed>
               {(c) => (
                 <Settle
@@ -1028,13 +1087,14 @@ export default function App() {
                   readMode={readMode()}
                   onExitRead={() => (setReadMode(false), page?.focus())}
                   inspector={inspector()}
-                  onInspector={setInspector}
+                  onInspector={showMargin}
                   onOpen={(id) => void open(id, pane() !== null)}
                   onHome={() => void newNote()}
-                  onHistory={() => setInspector("history")}
+                  onHistory={() => showMargin("history")}
                   onAiSetup={() => setSettings("ai")}
                   day={v().day ?? null}
                   onDay={(d) => void openDay(d)}
+                  onWeek={() => void openWeek()}
                   onNoteId={(id, folder) => {
                     seen(id);
                     setNoteFolder(folder);
@@ -1154,15 +1214,6 @@ export default function App() {
         </Show>
         <Show when={trashOpen()}>
           <Trash onClose={() => closePanel("trash", setTrash)} onOpen={(id) => void open(id)} onChanged={() => setRev((r) => r + 1)} />
-        </Show>
-        <Show when={week()}>
-          <Week
-            aiReady={ai().ready}
-            onClose={() => closePanel("week", setWeek)}
-            onOpen={(id) => void open(id)}
-            onAiSetup={() => (setWeek(false), setSettings("ai"))}
-            onReview={() => (setWeek(false), void openPlace("inbox"))}
-          />
         </Show>
         <Show when={keysOpen()}>
           <Shortcuts onClose={() => setKeysOpen(false)} onSettings={() => (setKeysOpen(false), setSettings("keys"))} />

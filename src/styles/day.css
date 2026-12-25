@@ -32,30 +32,44 @@
   visibility: hidden;
 }
 
-/* ---- the month, folded behind its name ---------------------------------------------------------------------- */
+/* ---- the week, and the month folded behind its name ----------------------------------------------------------- */
 
 .day-month-box {
   display: flex;
   flex-direction: column;
-  gap: var(--s-2);
   font-size: var(--t-sm);
   color: var(--muted);
 }
 .day-month-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--s-2);
 }
-.day-month-name {
-  display: inline-flex;
+.day-row {
+  display: flex;
   align-items: center;
-  gap: 2px;
-  color: var(--muted);
+  justify-content: space-between;
+  gap: 4px;
+  flex: 1;
+  min-height: 30px;
+  padding: 0 7px 0 10px;
+  margin: 0 -10px;
+  border-radius: 6px;
+  font-size: var(--t-md);
+  color: var(--ink-2);
 }
-.day-month-name svg {
+.day-row svg {
   width: 14px;
   height: 14px;
+  color: var(--muted);
+}
+.day-row[aria-expanded="true"] {
+  justify-content: flex-start;
+}
+@media (hover: hover) and (pointer: fine) {
+  .day-row:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
 }
 .day-month-nav {
   display: inline-flex;
@@ -79,11 +93,9 @@
     background: var(--hover);
     color: var(--ink);
   }
-  .day-month-name:hover {
-    color: var(--ink);
-  }
 }
 .day-grid {
+  margin-top: var(--s-2);
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 2px;
@@ -370,4 +382,86 @@
 .first-steps .keys {
   flex: none;
   opacity: 0.8;
+}
+
+/* ---- the week as a page (src/journal/Week.tsx) ------------------------------------------------------------------ */
+
+.sheet.week {
+  padding-bottom: var(--s-7);
+}
+.sheet.week > :not(.day-head) {
+  box-sizing: border-box;
+  width: calc(min(100% - var(--col-left), var(--editor-max)) - 2 * var(--s-5));
+  margin-left: calc(var(--col-left) + var(--s-5));
+}
+.week-days {
+  margin: 4px 0 0;
+  font-size: var(--t-sm);
+  line-height: 18px;
+  color: var(--muted);
+}
+.week-says,
+.week-prose {
+  margin: 26px 0 0;
+  font: 400 var(--editor-size) / var(--editor-leading) var(--font-write);
+}
+.week-prose p {
+  margin: 0;
+}
+.week-prose p + p {
+  margin-top: var(--s-4);
+}
+.week-says .link,
+.week-prose .link {
+  font: inherit;
+}
+.week-h {
+  margin: 22px 0 8px;
+  font: 600 var(--editor-size) / var(--editor-leading) var(--font-write);
+}
+.week-task {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-4);
+}
+.week-task label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font: 400 var(--editor-size) / var(--editor-leading) var(--font-write);
+  cursor: pointer;
+}
+.week-task input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  position: relative;
+  top: 2px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.week-from {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--t-sm);
+  color: var(--muted);
+}
+.week-more {
+  align-self: flex-start;
+  margin-top: var(--s-3);
+  text-align: left;
+  font-size: var(--t-sm);
+}
+@media (hover: hover) and (pointer: fine) {
+  .week-from:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }

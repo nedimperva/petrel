@@ -117,9 +117,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The only words on its line: the place you go back to is said whole. */
-.act-name.back-to {
-  max-width: none;
+/* Said whole at the foot of a page, where there is room for it. */
+.act-name.back-to,
+.page-foot .act-name {
+  max-width: 260px;
+}
+.page-foot .act {
+  white-space: nowrap;
 }
 .act.ai,
 .act.ai .act-key {
