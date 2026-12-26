@@ -5,6 +5,10 @@ section fails. Keep entries short and in the user's language: what changed for t
 
 ## Unreleased
 
+## 0.7.1
+
+- A security update to how Petrel reads JSON (serde_json 1.0.157). Nothing else changes.
+
 ## 0.7.0
 
 - The page stays still: the text is one width and starts in one place, and lists, the margin and the reading view no
