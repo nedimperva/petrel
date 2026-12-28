@@ -5,6 +5,9 @@ section fails. Keep entries short and in the user's language: what changed for t
 
 ## Unreleased
 
+- On Linux, a security update to the library Petrel uses to talk to the desktop (zbus 5.19.1). Another program on your
+  computer could make a running Petrel deaf to `petrel --capture` and `petrel --picker` until you restarted it.
+
 ## 0.7.1
 
 - A security update to how Petrel reads JSON (serde_json 1.0.157). Nothing else changes.
