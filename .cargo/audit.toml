@@ -3,9 +3,12 @@
 [advisories]
 ignore = [
   # zbus: an odd D-Bus message can cut a program off from the bus. The copies that are built are on fixed versions. What
-  # is left is zbus 4.4.0, which has no fix: keyring 3 lists it for its async backend, and we use the sync one, so it is
-  # in Cargo.lock but not in the app (`cargo tree --target all -i zbus@4.4.0` prints nothing). Dropping keyring's
-  # `crypto-rust` would remove the entry and also send passwords to the keyring unencrypted, so don't.
-  # Remove this line when keyring 3 goes.
+  # is left is zbus 4.4.0 with zvariant 4.2.0, which have no fix: keyring 3 lists them for its async backend, and we use
+  # the sync one, so they are in Cargo.lock but not in the app (`cargo tree --target all -i zbus@4.4.0` prints nothing,
+  # and the same for zvariant@4.2.0). Dropping keyring's
+  # `crypto-rust` would remove the entries and also send passwords to the keyring unencrypted, so don't.
+  # Remove these lines when keyring 3 goes.
   "RUSTSEC-2026-0724",
+  "RUSTSEC-2026-0740",
+  "RUSTSEC-2026-0741",
 ]
