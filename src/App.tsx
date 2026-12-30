@@ -34,6 +34,7 @@ import WorkspaceList from "./library/WorkspaceList";
 import Beside, { type BesideHandle } from "./note/Beside";
 import NotePage, { type NotePageHandle } from "./note/NotePage";
 import { reveal, watchQuiet } from "./note/quiet";
+import { flushBeforeLeaving } from "./notes/saver";
 import CommandBar, { type Command } from "./palette/CommandBar";
 import { pushRecent } from "./palette/match";
 import Tasks from "./palette/Tasks";
@@ -238,10 +239,15 @@ export default function App() {
     return n && n.folder === JOURNAL && /^\d{4}-\d{2}-\d{2}$/.test(n.title) ? n.title : null;
   };
 
+  const notSaved = () => say("Could not save the note. It is still open; try again.", { error: true });
+  const flushPage = () => flushBeforeLeaving(stage().kind === "note" ? page : undefined, notSaved);
+  const flushBeside = () => flushBeforeLeaving(stage().kind === "note" ? besideH : undefined, notSaved);
+  const flushVisible = async () => await flushPage() && await flushBeside();
+
   async function setNoteStage(next: { id: number | null; folder: string; day?: string; focus?: boolean }) {
     lastGo = Date.now();
-    if (stage().kind === "note") await page?.flush();
-    if (next.id !== null && next.id === beside()) await closeBeside(false);
+    if (!(await flushPage())) return;
+    if (next.id !== null && next.id === beside() && !(await closeBeside(false))) return;
     // The history was asked for one note: the next one opens as it is, not as it was.
     if (inspector() === "history" && next.id !== current()?.id) showMargin(null);
     setReadMode(false);
@@ -253,13 +259,17 @@ export default function App() {
    * the page the first one was opened from. */
   const markPage = async () => {
     const st = stage();
-    if (st.kind === "note") await page?.flush();
+    if (!(await flushVisible())) return false;
     picked = false;
-    if (pane() !== null) return;
-    if (st.kind === "week") return void setCameFrom({ id: null, folder: JOURNAL, week: true, name: "This week" });
+    if (pane() !== null) return true;
+    if (st.kind === "week") {
+      setCameFrom({ id: null, folder: JOURNAL, week: true, name: "This week" });
+      return true;
+    }
     const n = current();
     const day = onDay() ?? undefined;
     if (st.kind === "note") setCameFrom({ id: n?.id ?? null, folder: n?.folder ?? st.folder, day, name: day ? (day === today() ? "Today" : listName({ folder: JOURNAL, title: day })) : (n && listName(n)) || "the new page" });
+    return true;
   };
 
   /** Back to the page the list was opened from, the cursor where it was. */
@@ -297,12 +307,18 @@ export default function App() {
     const place = isCapture(n) && !snoozed().has(n.path) ? "inbox" : toCopy(n.folder, faces()) ? `c:${topOf(n.folder)}` : null;
     if (!place) return openNote(id, keepPane);
     const pn = pane();
-    if (pn?.kind !== "list" || pn.place !== place) await openPlace(place);
+    if (pn?.kind !== "list" || pn.place !== place) {
+      if (!(await openPlace(place))) return;
+    }
+    if (!(await flushVisible())) return;
     setStage({ kind: "copy", id, folder: n.folder });
   };
 
   const openSettle = async (c: Conflict) => {
-    if (pane()?.kind !== "list" || (pane() as { place: string }).place !== "inbox") await openPlace("inbox");
+    if (!(await flushVisible())) return;
+    if (pane()?.kind !== "list" || (pane() as { place: string }).place !== "inbox") {
+      if (!(await openPlace("inbox"))) return;
+    }
     setStage({ kind: "settle", conflict: c });
   };
 
@@ -328,7 +344,7 @@ export default function App() {
   };
   const openWeek = async () => {
     if (stage().kind === "week" && pane() === null) return;
-    await markPage();
+    if (!(await markPage())) return;
     const from = cameFrom();
     if (!from?.week) (beforeWeek = from), setWeekBack(from?.name ?? "the page");
     setCameFrom(null);
@@ -341,15 +357,16 @@ export default function App() {
   };
 
   const openPlace = async (place: string) => {
-    await markPage();
+    if (!(await markPage())) return false;
     setLastPlace(place);
     showList({ kind: "list", place });
     setReadMode(false);
     setRev((r) => r + 1);
+    return true;
   };
 
   const openTasksPane = async () => {
-    await markPage();
+    if (!(await markPage())) return;
     showList({ kind: "tasks" });
     setReadMode(false);
     setRev((r) => r + 1);
@@ -385,6 +402,8 @@ export default function App() {
           );
 
     const st = stage();
+    // Background library refreshes must not replace an editor with unwritten text.
+    if (st.kind === "note" && (page?.dirty() || besideH?.dirty())) return;
     if (isInbox) {
       // A note changed in two places waits here too: it stays while it is not settled, and comes after the last capture.
       if (st.kind === "settle" && d.conflicts.some((c) => c.copy === st.conflict.copy)) return;
@@ -413,13 +432,14 @@ export default function App() {
     else setStage({ kind: "note", id: null, folder, focus: false });
   });
 
-  const selectFromList = (n: NoteSummary, chosen = false) => {
+  const selectFromList = async (n: NoteSummary, chosen = false) => {
     const pn = pane();
     picked = chosen;
     if (pn?.kind !== "list") return void openNote(n.id);
     const isInbox = pn.place === "inbox";
     const isCopy = !isInbox && toCopy(pn.place.slice(2), faces());
     if (isInbox || isCopy) {
+      if (!(await flushVisible())) return;
       setStage({ kind: "copy", id: n.id, folder: n.folder });
     } else {
       void setNoteStage({ id: n.id, folder: n.folder, focus: false });
@@ -462,19 +482,20 @@ export default function App() {
   async function openBeside(id: number) {
     if (current()?.id === id) return say("That note is already open here");
     if (stage().kind !== "note") await setNoteStage({ id: null, folder: NEW_FOLDER, focus: true });
-    await besideH?.flush();
+    if (!(await flushBeside())) return;
     if (inspector() === "history") showMargin(null);
     setBeside(id);
   }
   async function closeBeside(refocus = true) {
-    await besideH?.flush();
+    if (!(await flushBeside())) return false;
     besideH = undefined;
     setBeside(null);
     if (refocus) page?.focus();
+    return true;
   }
   async function swapBeside(id: number) {
     const main = current()?.id ?? null;
-    await closeBeside(false);
+    if (!(await flushPage()) || !(await closeBeside(false))) return;
     await openNote(id, pane() !== null);
     if (main !== null && main !== id) setBeside(main);
   }
@@ -523,7 +544,7 @@ export default function App() {
 
   async function fileOne(n: Note, t: Target) {
     setMoving(null);
-    if (current()?.id === n.id) await page?.flush();
+    if (current()?.id === n.id && !(await flushPage())) return;
     try {
       const { change, text, to } = await fileCapture(n, t);
       const s = await api();
@@ -556,7 +577,7 @@ export default function App() {
 
   /** A note just filed, open in its collection's list. */
   async function openFiled(folder: string, id: number) {
-    await openPlace(`c:${folder}`);
+    if (!(await openPlace(`c:${folder}`))) return;
     if (toCopy(folder, faces())) setStage({ kind: "copy", id, folder });
     else await setNoteStage({ id, folder, focus: false });
   }
@@ -603,7 +624,7 @@ export default function App() {
   }
 
   async function trashNote(n: Note) {
-    if (current()?.id === n.id) await page?.flush();
+    if (current()?.id === n.id && !(await flushPage())) return;
     const s = await api();
     try {
       const t = await s.trashNote(n.id);
@@ -987,7 +1008,7 @@ export default function App() {
               onPinMany={(ns) => void pinMany(ns)}
               onCopyMany={(ns) => void copyMany(ns)}
               onDeleteMany={(ns) => void removeMany(ns)}
-              onSettle={(c) => setStage({ kind: "settle", conflict: c })}
+              onSettle={(c) => void openSettle(c)}
               settling={settleStage()?.copy ?? null}
               onFace={(top) => setFacing(top)}
               onPin={(n) => void pinOne(n)}
@@ -1143,7 +1164,7 @@ export default function App() {
                   id={id()}
                   onClose={() => void closeBeside()}
                   onSwap={(i) => void swapBeside(i)}
-                  onFollow={(i) => (i === current()?.id ? say("That note is already open here") : setBeside(i))}
+                  onFollow={(i) => void openBeside(i)}
                   onPlace={setBesidePlace}
                   ref={(h) => (besideH = h)}
                 />

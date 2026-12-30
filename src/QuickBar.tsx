@@ -630,19 +630,31 @@ export default function QuickBar() {
 
   async function separate() {
     const old = earlier();
-    if (old === null || !editor) return;
+    if (old === null || !editor) return false;
     const text = editor.text();
     const head = `${text.slice(0, end()).replace(/\s+$/, "")}\n`;
     const tail = text.slice(end()).replace(/^\s+/, "");
-    editor.view.dispatch({ changes: { from: 0, to: editor.view.state.doc.length, insert: head } });
-    await saver.flush();
-    saver.load(null);
-    setNote(null);
-    setEarlier(null);
-    setEarlierShown(false);
-    editor.load(tail, tail.length);
-    if (tail) saver.changed();
-    say("Started a fresh capture.");
+    // Typing during the split would be thrown away when the tail is loaded.
+    editor.setReadOnly(true);
+    try {
+      editor.view.dispatch({ changes: { from: 0, to: editor.view.state.doc.length, insert: head } });
+      if (!(await saver.flush())) {
+        // Keep both parts together if saving the first part failed.
+        editor.view.dispatch({ changes: { from: 0, to: editor.view.state.doc.length, insert: text } });
+        setMsg(`Not saved: ${saver.error() ?? "try again"}`);
+        return false;
+      }
+      saver.load(null);
+      setNote(null);
+      setEarlier(null);
+      setEarlierShown(false);
+      editor.load(tail, tail.length);
+      if (tail) saver.changed();
+      say("Started a fresh capture.");
+      return true;
+    } finally {
+      editor.setReadOnly(false);
+    }
   }
 
   const goesToday = () => {
@@ -651,7 +663,7 @@ export default function QuickBar() {
   };
 
   async function toggleToday() {
-    if (earlier() !== null) await separate();
+    if (earlier() !== null && !(await separate())) return;
     if (target()?.kind === "day" && goesToday()) setTarget(null);
     else setTarget({ kind: "day", date: today() });
     editor?.view.focus();
