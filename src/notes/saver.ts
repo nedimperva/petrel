@@ -135,3 +135,13 @@ export function createNoteSaver(o: {
     error: () => failure,
   };
 }
+
+/** A failed flush must never authorize discarding or replacing an editor. Keep it open so the user can retry. */
+export async function flushBeforeLeaving(
+  saver: Pick<NoteSaver, "flush"> | undefined,
+  notify: () => void,
+): Promise<boolean> {
+  if (!saver || await saver.flush()) return true;
+  notify();
+  return false;
+}

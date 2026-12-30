@@ -13,12 +13,13 @@ import { forgetSnippets, snippetAutoExpand, snippetCompletions, warmSnippets } f
 import { dayTitle, isDayNote } from "../journal/days";
 import { dayExtensions } from "../journal/stamps";
 import { linkExtensions } from "../notes/links";
-import { createNoteSaver, type SaveState } from "../notes/saver";
+import { createNoteSaver, flushBeforeLeaving, type SaveState } from "../notes/saver";
 import { prefs } from "../settings/prefs";
 import { folderName, say } from "../ui";
 
 export interface BesideHandle {
   flush(): Promise<boolean>;
+  dirty(): boolean;
   id(): number;
 }
 
@@ -52,7 +53,7 @@ export default function Beside(p: {
   });
 
   const load = async (id: number) => {
-    await saver.flush();
+    if (!(await flushBeforeLeaving(saver, () => say("Could not save the note. It is still open; try again.", { error: true })))) return;
     try {
       const n = await (await api()).openNote(id);
       // Loading focuses the editor; the main note keeps the focus.
@@ -94,7 +95,7 @@ export default function Beside(p: {
     ]);
     editor.setReading(true);
     editor.setQuietMarks(prefs().quietMarks);
-    p.ref({ flush: () => saver.flush(), id: () => p.id });
+    p.ref({ flush: () => saver.flush(), dirty: () => saver.dirty(), id: () => p.id });
     void load(p.id);
   });
   onCleanup(() => {

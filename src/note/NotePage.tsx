@@ -22,7 +22,7 @@ import { faces } from "../library/Mark";
 import { linkExtensions } from "../notes/links";
 import { forgetSnippets, snippetAutoExpand, snippetCompletions, warmSnippets } from "../editor/snippets";
 import { parseLinks } from "../notes/parse";
-import { createNoteSaver, type NoteSaver, type SaveState } from "../notes/saver";
+import { createNoteSaver, flushBeforeLeaving, type NoteSaver, type SaveState } from "../notes/saver";
 import { prefs } from "../settings/prefs";
 import { wordCount } from "../copy";
 import { Act, ago, folderName, say } from "../ui";
@@ -213,7 +213,7 @@ export default function NotePage(p: Props) {
   };
 
   async function load(id: number | null) {
-    await saver?.flush();
+    if (!(await flushBeforeLeaving(saver, () => say("Could not save the note. It is still open; try again.", { error: true })))) return;
     keepPlace();
     setRelated(null);
     setMenu(null);

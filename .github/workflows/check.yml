@@ -60,6 +60,28 @@ jobs:
       - name: tests
         run: cargo test --workspace
 
+      # Exercise the real Drive adapter against an in-memory HTTP server. No account or external network.
+      - name: Google Drive integration (loopback)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 src-tauri/tests/fake_drive.py 8765 > "${RUNNER_TEMP}/petrel-fake-drive.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; cat "${RUNNER_TEMP}/petrel-fake-drive.log"' EXIT
+          for attempt in {1..30}; do
+            kill -0 "$server"
+            if curl --noproxy '*' --fail --silent --max-time 1 -H 'Authorization: Bearer t' \
+                http://127.0.0.1:8765/drive/v3/about >/dev/null; then
+              PETREL_DRIVE_URL=http://127.0.0.1:8765 NO_PROXY=127.0.0.1,localhost \
+                timeout 120s cargo test -p petrel drive_against_fake -- --ignored
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Fake Drive did not become ready" >&2
+          exit 1
+
       # The notes speed table at 5,000 notes. Shared runners vary from run to run, so targets get 3x: this
       # catches regressions of several times, not a slow day.
       - name: notes_bench
